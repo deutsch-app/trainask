@@ -1,0 +1,61 @@
+// Talking to the AI (Groq or Claude). Used only to understand questions – never for live updates or summaries.
+
+import { config } from "./config.js";
+
+const { ai } = config;
+
+/** Send one prompt, get the text reply. Prints the token count so you can watch usage. */
+export async function askAI(prompt, { maxTokens = 300, json = false } = {}) {
+  return ai.provider === "groq" ? askGroq(prompt, maxTokens, json) : askClaude(prompt, maxTokens);
+}
+
+async function askGroq(prompt, maxTokens, json) {
+  const thinks = ai.model.includes("gpt-oss"); // these models "think" first: give room, keep thinking short
+  const res = await fetch(ai.groqUrl, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${ai.groqKey}`, "content-type": "application/json" },
+    body: JSON.stringify({
+      model: ai.model,
+      temperature: 0.2,
+      messages: [{ role: "user", content: prompt }],
+      ...(thinks
+        ? { max_completion_tokens: maxTokens + 1500, reasoning_effort: "low", include_reasoning: false }
+        : { max_tokens: maxTokens }),
+      ...(json ? { response_format: { type: "json_object" } } : {}),
+    }),
+  });
+  if (!res.ok) throw new Error(`Groq API error ${res.status}: ${await res.text()}`);
+  const data = await res.json();
+  console.log(`AI used ${data.usage?.total_tokens ?? "?"} tokens`);
+  return data.choices?.[0]?.message?.content || "";
+}
+
+async function askClaude(prompt, maxTokens) {
+  const res = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: { "x-api-key": ai.anthropicKey, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+    body: JSON.stringify({ model: ai.model, max_tokens: maxTokens, messages: [{ role: "user", content: prompt }] }),
+  });
+  if (!res.ok) throw new Error(`Claude API error ${res.status}: ${await res.text()}`);
+  const data = await res.json();
+  console.log(`AI used ${(data.usage?.input_tokens || 0) + (data.usage?.output_tokens || 0)} tokens`);
+  return data.content.map((c) => c.text || "").join("");
+}
+
+// Kept short on purpose: every word here costs tokens on every question.
+const TRIP_PROMPT = `Extract a train trip. JSON only:
+{"from":str|null,"to":str,"day":"today"|"tomorrow"|"monday".."sunday"|"YYYY-MM-DD"|null,"clock":"HH:MM"|null,"arriveBy":bool,"lateOk":int|null,"early":int|null,"prefer":"fastest"|"fewest_changes"|null,"dticket":bool}
+"to" = destination, required. from=null if current location/none. Fix typos ("darmsatd"->"Darmstadt"). Keep addresses/businesses as given. City alone -> main station ("Hamburg Hbf"). clock is 24h ("8 pm"->"20:00"). arriveBy=true for reach/arrive/be there by. lateOk = minutes they may be late, early = minutes early they want to be. dticket=true for Deutschlandticket. Ignore filler.
+Example: "to koln dom must reach friday 9am, can be 10 min late" -> {"from":null,"to":"Köln Dom","day":"friday","clock":"09:00","arriveBy":true,"lateOk":10,"early":null,"prefer":null,"dticket":false}
+Msg: `;
+
+/** Ask the AI to read a trip question. Returns its raw JSON object (may be incomplete – see understand.js). */
+export async function readTripWithAI(text) {
+  const out = await askAI(TRIP_PROMPT + text, { json: true, maxTokens: 120 });
+  console.log("AI understood:", out.replace(/\s+/g, " ").trim());
+  try {
+    return JSON.parse(out.slice(out.indexOf("{"), out.lastIndexOf("}") + 1));
+  } catch {
+    return {};
+  }
+}

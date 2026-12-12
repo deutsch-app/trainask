@@ -1,0 +1,20 @@
+# One-click setup for Render (https://render.com): New > Blueprint > pick this repository.
+services:
+  - type: web
+    name: trainask
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: node server.js
+    healthCheckPath: /
+    envVars:
+      - key: GROQ_API_KEY
+        sync: false          # Render asks you for it; it is stored as a secret, never in the code
+      - key: MODEL
+        value: openai/gpt-oss-120b
+      - key: USER_AGENT
+        sync: false          # e.g. TrainAsk/0.1 (contact: you@example.com)
+      - key: ASK_LIMIT
+        value: "30"
+      - key: REFRESH_LIMIT
+        value: "150"

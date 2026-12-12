@@ -1,0 +1,33 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { berlinMoment, whenFrom, berlinNow } from "../src/dates.js";
+
+const berlin = (iso) => new Date(iso).toLocaleString("sv-SE", { timeZone: "Europe/Berlin" }).slice(0, 16);
+const weekday = (iso) => new Date(iso).toLocaleDateString("en-GB", { weekday: "long", timeZone: "Europe/Berlin" }).toLowerCase();
+
+test("German winter and summer time are both right", () => {
+  assert.equal(berlinMoment("2026-12-14", "08:00"), "2026-12-14T07:00:00.000Z"); // UTC+1
+  assert.equal(berlinMoment("2027-07-01", "08:00"), "2027-07-01T06:00:00.000Z"); // UTC+2
+});
+
+test("a weekday means the next such day, at that time", () => {
+  for (const day of ["monday", "wednesday", "saturday"]) {
+    const t = whenFrom(day, "08:00");
+    assert.equal(weekday(t), day);
+    assert.ok(new Date(t) > Date.now() - 864e5 * 0.5, "not in the past");
+    assert.ok(new Date(t) - Date.now() <= 7 * 864e5, "within a week");
+    assert.equal(berlin(t).slice(11), "08:00");
+  }
+});
+
+test("tomorrow and exact dates", () => {
+  const today = berlinNow().slice(0, 10);
+  const tomorrow = whenFrom("tomorrow", "09:30");
+  assert.notEqual(berlin(tomorrow).slice(0, 10), today);
+  assert.equal(berlin(tomorrow).slice(11), "09:30");
+  assert.equal(berlin(whenFrom("2027-03-02", "14:15")), "2027-03-02 14:15");
+});
+
+test("no day and no time means now", () => {
+  assert.equal(whenFrom(null, null), null);
+});

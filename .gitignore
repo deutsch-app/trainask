@@ -1,0 +1,9 @@
+# Secrets: never upload your keys
+.env
+.env.*
+!.env.example
+
+node_modules/
+.DS_Store
+Thumbs.db
+*.log

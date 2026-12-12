@@ -57,10 +57,11 @@ async function askClaude(prompt, maxTokens) {
 }
 
 // Kept short on purpose: every word here costs tokens on every question.
-const TRIP_PROMPT = `Extract a train trip. JSON only:
-{"from":str|null,"to":str,"day":"today"|"tomorrow"|"monday".."sunday"|"YYYY-MM-DD"|null,"clock":"HH:MM"|null,"arriveBy":bool,"lateOk":int|null,"early":int|null,"prefer":"fastest"|"fewest_changes"|null,"dticket":bool}
-"to" = destination, required. from=null if current location/none. Fix typos ("darmsatd"->"Darmstadt"). Keep addresses/businesses as given. City alone -> main station ("Hamburg Hbf"). clock is 24h ("8 pm"->"20:00"). arriveBy=true for reach/arrive/be there by. lateOk = minutes they may be late, early = minutes early they want to be. dticket=true for Deutschlandticket. Ignore filler.
-Example: "to koln dom must reach friday 9am, can be 10 min late" -> {"from":null,"to":"Köln Dom","day":"friday","clock":"09:00","arriveBy":true,"lateOk":10,"early":null,"prefer":null,"dticket":false}
+const TRIP_PROMPT = `Extract a train trip from a German or English message. JSON only:
+{"from":str|null,"to":str,"day":"today"|"tomorrow"|"dayaftertomorrow"|"monday".."sunday"|"YYYY-MM-DD"|null,"clock":"HH:MM"|null,"arriveBy":bool,"lateOk":int|null,"early":int|null,"prefer":"fastest"|"fewest_changes"|null,"dticket":bool}
+"to" = destination, required. from=null if current location/none. Fix typos ("darmsatd"->"Darmstadt"). Keep addresses/businesses as given, in their German spelling. City alone -> main station ("Hamburg Hbf"). day/prefer values always in English as listed (morgen->"tomorrow", übermorgen->"dayaftertomorrow", Montag->"monday"). clock is 24h ("8 pm"->"20:00", "halb 9"->"08:30", "9 Uhr abends"->"21:00"). arriveBy=true ONLY for reach/arrive/be there by/ankommen/Ankunft/da sein/bis; otherwise false. If a leave time and an arrive-by time are both given, use the arrive-by time. lateOk = minutes they may be late, early = minutes early they want to be. dticket=true for Deutschlandticket/D-Ticket. "wenig umsteigen"/"direkt" -> fewest_changes, "schnell" -> fastest. Ignore filler.
+Examples: "to koln dom must reach friday 9am, can be 10 min late" -> {"from":null,"to":"Köln Dom","day":"friday","clock":"09:00","arriveBy":true,"lateOk":10,"early":null,"prefer":null,"dticket":false}
+"von darmstadt nach frankfurt morgen um 8, möglichst schnell" -> {"from":"Darmstadt Hbf","to":"Frankfurt (Main) Hbf","day":"tomorrow","clock":"08:00","arriveBy":false,"lateOk":null,"early":null,"prefer":"fastest","dticket":false}
 Msg: `;
 
 /** Ask the AI to read a trip question. Returns its raw JSON object (may be incomplete – see understand.js). */

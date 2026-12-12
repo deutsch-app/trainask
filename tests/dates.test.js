@@ -31,3 +31,10 @@ test("tomorrow and exact dates", () => {
 test("no day and no time means now", () => {
   assert.equal(whenFrom(null, null), null);
 });
+
+test("German day words work too", () => {
+  assert.equal(weekday(whenFrom("montag", "08:00")), "monday");
+  assert.equal(weekday(whenFrom("Donnerstag", "08:00")), "thursday");
+  assert.equal(berlin(whenFrom("morgen", "09:30")), berlin(whenFrom("tomorrow", "09:30")));
+  assert.equal(whenFrom("heute", null), null);
+});

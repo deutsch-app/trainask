@@ -2,16 +2,18 @@
 
 import { $, esc, fmtSec, metersBetween } from "./util.js";
 import { isWalk, previousRide } from "./transport.js";
+import { t } from "./i18n.js";
 import { state, currentTrip } from "./state.js";
 
 /** Speeds a normal adult manages, in metres per second. */
+// `label` is read in the current language each time it is used.
 export const PACES = [
-  { max: 1.3, label: "Easy walk", icon: "🚶", color: "#1d7a3a" },
-  { max: 1.8, label: "Walk fast", icon: "🚶", color: "#7aa02c" },
-  { max: 2.8, label: "Jog", icon: "🏃", color: "#d99a00" },
-  { max: 4.2, label: "Run", icon: "🏃", color: "#d2601f" },
-  { max: Infinity, label: "Not possible", icon: "⛔", color: "#c8371e" },
-];
+  { max: 1.3, key: "easy", icon: "🚶", color: "#1d7a3a" },
+  { max: 1.8, key: "fast", icon: "🚶", color: "#7aa02c" },
+  { max: 2.8, key: "jog", icon: "🏃", color: "#d99a00" },
+  { max: 4.2, key: "run", icon: "🏃", color: "#d2601f" },
+  { max: Infinity, key: "no", icon: "⛔", color: "#c8371e" },
+].map((p) => ({ ...p, get label() { return t(`pace.${this.key}`); } }));
 const IMPOSSIBLE = PACES.length - 1;
 
 const GET_OFF_SECONDS = 45;   // time to get out of the train
@@ -54,11 +56,11 @@ function gauge(p) {
 /** The pace card shown on tight changes (HTML). */
 export function paceCard(p) {
   const detail = p.i === IMPOSSIBLE
-    ? `You can't make the ${esc(p.line)} on foot. Tap "Find another way" or ask staff.`
-    : `${fmtSec(Math.max(0, p.seconds))} for ${Math.round(p.meters)} m${p.floors ? ` + ${p.floors} floor${p.floors > 1 ? "s" : ""}` : ""}`;
+    ? esc(t("pace.cant", { line: p.line }))
+    : `${t("pace.for", { time: fmtSec(Math.max(0, p.seconds)), m: Math.round(p.meters) })}${p.floors ? t("pace.floors", { n: p.floors }) : ""}`;
   return `<div class="pace">
     <div class="ptop"><span class="plabel" style="color:${p.color}">${p.icon} ${p.label}</span>
-      <span class="pnum">${p.kmh != null && p.i < IMPOSSIBLE ? `about ${p.kmh} km/h` : ""}</span></div>
+      <span class="pnum">${p.kmh != null && p.i < IMPOSSIBLE ? t("pace.kmh", { kmh: p.kmh }) : ""}</span></div>
     ${gauge(p)}<div class="small" style="margin-top:4px">${detail}</div></div>`;
 }
 
@@ -104,12 +106,12 @@ export function updateCoach() {
   if (gpsFresh && state.mySpeed > 0.4 && p.i < IMPOSSIBLE) {
     const spare = secondsLeft - 20 - (meters * DETOUR) / state.mySpeed; // what's left when you arrive at this speed
     yourPace = spare >= 0
-      ? `<br>✓ At your pace (${(state.mySpeed * 3.6).toFixed(1)} km/h) you arrive ${fmtSec(spare)} early`
-      : `<br>⚠ At your pace you're ${fmtSec(-spare)} late – speed up!`;
+      ? `<br>${t("coach.ok", { kmh: (state.mySpeed * 3.6).toFixed(1), time: fmtSec(spare) })}`
+      : `<br>${t("coach.late", { time: fmtSec(-spare) })}`;
   }
   el.innerHTML = `<span class="cdot" style="background:${p.color}">${p.icon}</span>
-    <span>${p.i === IMPOSSIBLE ? `Too late for ${esc(ride.line)}` : `${p.label} to ${esc(ride.line)}`}
-    <small>${Math.round(meters)} m · ${fmtSec(secondsLeft)} left${yourPace}</small></span>`;
+    <span>${p.i === IMPOSSIBLE ? t("coach.tooLate", { line: esc(ride.line) }) : t("coach.go", { pace: p.label, line: esc(ride.line) })}
+    <small>${t("coach.left", { m: Math.round(meters), time: fmtSec(secondsLeft) })}${yourPace}</small></span>`;
   el.hidden = false;
 }
 

@@ -13,6 +13,7 @@ export const state = {
   picks: {},            // places chosen with "Did you mean…" { fromPick, toPick }
   lastUnderstood: null, // what the server understood
   lastQuery: null,      // places + time, used for live updates
+  answers: null,        // the summary in both languages { de, en }
 
   // the results
   trips: [],            // connections

@@ -1,17 +1,21 @@
 // Your GPS position: start point for questions, blue dot on the map, and speed for the pace coach.
 
 import { $ } from "./util.js";
+import { t } from "./i18n.js";
 import { state } from "./state.js";
 import { showMe } from "./map.js";
 import { trackSpeed, updateCoach } from "./pace.js";
 
-function setStatus(ok, text) {
+/** key: text key, so the line follows language changes (applyStatic re-reads data-i18n). */
+function setStatus(ok, key) {
+  const span = $("loc").querySelector("span");
   $("loc").className = ok ? "ok" : "";
-  $("loc").querySelector("span").textContent = text;
+  span.dataset.i18n = key;
+  span.textContent = t(key);
 }
 
 export function initLocation() {
-  const off = () => setStatus(false, 'Location off: start with "from …"');
+  const off = () => setStatus(false, "loc.off");
   if (!navigator.geolocation) return off();
 
   let first = true;
@@ -22,7 +26,7 @@ export function initLocation() {
         first = false;
         state.lastFix = fix;
         state.pos = { lat: fix.lat, lon: fix.lon };
-        setStatus(true, "Starting from your current location");
+        setStatus(true, "loc.on");
         showMe(state.pos, { center: !state.trips.length });
         return;
       }

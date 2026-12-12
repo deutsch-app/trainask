@@ -2,6 +2,8 @@
 
 **Say where you want to go. TrainAsk walks you there.**
 
+**Try it live:** [trainask.de](https://trainask.de/) · backup: [trainask.onrender.com](https://trainask.onrender.com/)
+
 TrainAsk is a public transport assistant for Germany. Type or speak a trip the way you'd tell a friend, typos included:
 
 > *"to Merck KGaA monday 8 am i have to reach there"*
@@ -10,6 +12,7 @@ You get every connection with platforms, which side of the street to stand on, c
 
 ## Features
 
+- **German and English.** The page is in German by default; switch to English with the DE | EN button (remembered). Ask in either language: *"von Darmstadt nach Köln morgen um 9"*, *"ich will nach Berlin"*, *"to Munich tomorrow at 9"*. Simple German questions ("von X nach Y", "nach Y") need no AI either. Voice input listens in the page's language.
 - **Plain-language questions.** Times ("tomorrow at 9", "Monday 8 am"), "arrive by", "fewest changes", Deutschlandticket. The AI fixes typos.
 - **"I understood" box.** It shows how your words were read, with "Did you mean…" options to correct places.
 - **Arrive-by planning.** On-time connections come first, then ones a bit late, each labelled ("10 min early", "15 min late").
@@ -27,7 +30,7 @@ You get every connection with platforms, which side of the street to stand on, c
 Requires **Node.js 18 or newer**. There are no packages to install.
 
 ```bash
-git clone https://github.com/YOUR-NAME/trainask.git
+git clone https://github.com/deutsch-app/trainask.git
 cd trainask
 cp .env.example .env      # then put your key in .env
 node server.js            # open http://localhost:3000
@@ -69,12 +72,14 @@ src/                      backend
   dates.js                "monday 8 am" -> exact time, summer/winter time
   places.js               place search, Germany first, "Did you mean…"
   routing.js              route planner calls, trip shape, Deutschlandticket filter
-  summary.js              the recommendation sentence (no AI)
+  summary.js              the recommendation sentence (no AI), German and English
+  i18n.js                 server messages in German / English
 public/                   what the browser shows
   index.html              page layout
   css/app.css             all styles
   js/main.js              starts the page, runs a search (read this first)
   js/state.js             everything the page remembers
+  js/i18n.js              all page texts in German / English, DE | EN switch
   js/search.js            search box, buttons, voice
   js/understood.js        "I understood" box
   js/options.js           connection cards

@@ -1,0 +1,37 @@
+// Server texts in German (default) and English. The page sends { lang: "de" | "en" } with every request.
+
+export const LANGS = ["de", "en"];
+
+/** Anything that isn't "en" becomes German – German is the default. */
+export const pickLang = (lang) => (lang === "en" ? "en" : "de");
+
+const TEXT = {
+  de: {
+    noText: "Gib ein, wohin du willst.",
+    noDestination: "Ich konnte nicht erkennen, wohin du willst.",
+    needStart: "Erlaube den Standortzugriff oder sag, wo du startest, z. B. „von Berlin Hbf nach Hamburg“.",
+    currentLocation: "Dein aktueller Standort",
+    noDticketTrips: "Keine Verbindungen mit dem Deutschlandticket für diese Strecke und Zeit. Versuch eine andere Zeit oder schalte Deutschlandticket aus.",
+    noTrips: "Keine Verbindungen für diese Strecke und Zeit gefunden.",
+    nothingToRefresh: "Nichts zu aktualisieren.",
+    notFound: "„{name}“ wurde in Deutschland nicht gefunden. Prüf die Schreibweise oder ergänze Stadt oder Straße (z. B. „…, Frankfurt“).",
+    notSure: "Unklar, was „{name}“ ist.",
+  },
+  en: {
+    noText: "Type where you want to go.",
+    noDestination: "I couldn't tell where you want to go.",
+    needStart: 'Allow location access, or say where you start, e.g. "from Berlin Hbf to Hamburg".',
+    currentLocation: "Your current location",
+    noDticketTrips: "No connections with the Deutschlandticket for that trip and time. Try a different time, or untick Deutschlandticket.",
+    noTrips: "No connections found for that trip and time.",
+    nothingToRefresh: "Nothing to refresh.",
+    notFound: 'I couldn\'t find "{name}" in Germany. Check the spelling, or add the city or street (e.g. "…, Frankfurt").',
+    notSure: 'Not sure what "{name}" is.',
+  },
+};
+
+/** Text for `key` in `lang`, with {placeholders} filled in. */
+export function msg(lang, key, vars = {}) {
+  const text = TEXT[pickLang(lang)][key] ?? TEXT.en[key] ?? key;
+  return text.replace(/\{(\w+)\}/g, (m, name) => (vars[name] ?? m));
+}

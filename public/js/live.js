@@ -2,6 +2,7 @@
 // cancellations and missed changes. No AI is used here.
 
 import { $, esc, hm, buzz } from "./util.js";
+import { t } from "./i18n.js";
 import { isWalk, lateBy, legKey, tripKey } from "./transport.js";
 import { state, currentTrip } from "./state.js";
 import { refreshServer } from "./api.js";
@@ -14,17 +15,21 @@ const EVERY = 60_000; // ms between checks
 let timer = null;
 let lastCheck = 0;
 let busy = false;
+let finished = false;
 
 // ---- the "● Live · checked 20 s ago" label ----
-function updateLabel() {
+export function updateLabel() {
   if (!state.lastQuery || $("journey").hidden) { $("live").innerHTML = ""; return; }
   const s = Math.round((Date.now() - lastCheck) / 1000);
-  $("live").innerHTML = `<i></i>Live · checked ${s < 10 ? "just now" : s < 60 ? `${s} s ago` : `${Math.round(s / 60)} min ago`}`;
+  if (finished) { $("live").textContent = t("live.finished"); return; }
+  const text = s < 10 ? t("live.now") : s < 60 ? t("live.s", { n: s }) : t("live.min", { n: Math.round(s / 60) });
+  $("live").innerHTML = `<i></i>${esc(text)}`;
 }
 
 export function startLive() {
   clearInterval(timer);
   lastCheck = Date.now();
+  finished = false;
   updateLabel();
   timer = setInterval(() => { if (!document.hidden) refresh(); }, EVERY);
 }
@@ -39,21 +44,21 @@ function whatChanged(before, after) {
     const was = old.get(legKey(leg));
     if (!was) return;
 
-    if (leg.cancelled && !was.cancelled) messages.push({ li, level: "bad", urgent: true, text: `${leg.line} is cancelled.` });
+    if (leg.cancelled && !was.cancelled) messages.push({ li, level: "bad", urgent: true, text: t("live.cancelled", { line: leg.line }) });
     else if (lateBy(leg) !== lateBy(was)) messages.push({
       li, level: lateBy(leg) > lateBy(was) ? "warn" : "good",
-      text: lateBy(leg) > 0 ? `${leg.line} is now ${lateBy(leg)} min late – leaves ${hm(leg.dep)}.` : `${leg.line} is back on time.`,
+      text: lateBy(leg) > 0 ? t("live.late", { line: leg.line, n: lateBy(leg), time: hm(leg.dep) }) : t("live.ontime", { line: leg.line }),
     });
 
     if (leg.track && (was.track || "") !== leg.track) {
-      messages.push({ li, level: "warn", text: `${leg.line}: platform changed to ${leg.track}${was.track ? ` (was ${was.track})` : ""}.` });
+      messages.push({ li, level: "warn", text: `${t("live.track", { line: leg.line, track: leg.track })}${was.track ? t("live.trackWas", { track: was.track }) : ""}.` });
     }
 
     // does the change before this ride now need you to jog / run – or is it impossible?
     const pace = changePace(after.legs, li), oldPace = changePace(before.legs, before.legs.indexOf(was));
     if (pace && pace.i >= 2 && (!oldPace || pace.i > oldPace.i)) messages.push(pace.i === 4
-      ? { li, level: "bad", urgent: true, text: `You can't make your change to ${leg.line} now, even running.` }
-      : { li, level: "warn", urgent: pace.i === 3, text: `To catch the ${leg.line} you now need to ${pace.label.toLowerCase()} (about ${pace.kmh} km/h).` });
+      ? { li, level: "bad", urgent: true, text: t("live.missed", { line: leg.line }) }
+      : { li, level: "warn", urgent: pace.i === 3, text: t("live.pace", { line: leg.line, pace: pace.label, kmh: pace.kmh }) });
   });
   return messages;
 }
@@ -74,7 +79,7 @@ export const hideAlert = () => { $("toast").hidden = true; };
 async function refresh() {
   if (!state.lastQuery || busy || !state.trips.length) return;
   const trip = currentTrip();
-  if (Date.now() > new Date(trip.end).getTime() + 10 * 60000) { stopLive(); $("live").innerHTML = "Trip finished"; return; }
+  if (Date.now() > new Date(trip.end).getTime() + 10 * 60000) { stopLive(); finished = true; updateLabel(); return; }
 
   busy = true;
   $("live").classList.add("busy");
@@ -84,7 +89,7 @@ async function refresh() {
     lastCheck = Date.now();
 
     const fresh = trips.find((t) => tripKey(t) === tripKey(trip));
-    if (!fresh) return showAlert([{ level: "bad", text: "Your connection has changed or was cancelled." }], { offerNewRoute: true });
+    if (!fresh) return showAlert([{ level: "bad", text: t("live.gone") }], { offerNewRoute: true });
 
     if (trip.vsTarget != null) fresh.vsTarget = trip.vsTarget + Math.round((new Date(fresh.end) - new Date(trip.end)) / 60000);
     const messages = whatChanged(trip, fresh);
@@ -93,7 +98,7 @@ async function refresh() {
       renderOptions();
       renderJourney({ flash: messages.map((m) => m.li) });
       drawTrip(fresh, { keep: true, activeLeg: state.activeLeg });
-      $("answer").innerHTML = `<span>Updated ${hm(new Date().toISOString())}: ${esc(messages.map((m) => m.text).join(" "))}</span>`;
+      $("answer").innerHTML = `<span>${esc(t("live.updated", { time: hm(new Date().toISOString()), text: messages.map((m) => m.text).join(" ") }))}</span>`;
       showAlert(messages, { offerNewRoute: messages.some((m) => m.urgent) });
     }
   } catch {
@@ -108,12 +113,13 @@ async function refresh() {
 /** "Find another way": plan again from where you are now (or the original start), leaving now. */
 async function findAnotherWay() {
   hideAlert();
-  const from = state.pos ? { name: "Your location", place: `${state.pos.lat},${state.pos.lon}` } : state.lastQuery.from;
+  const from = state.pos ? { name: t("loc.yours"), place: `${state.pos.lat},${state.pos.lon}` } : state.lastQuery.from;
   try {
     const { trips } = await refreshServer({ ...state.lastQuery, from, time: new Date().toISOString(), arriveBy: false });
-    if (!trips.length) throw new Error("No other connection found right now.");
+    if (!trips.length) throw new Error(t("live.noOther"));
     Object.assign(state, { trips, sel: 0, activeLeg: null, lastQuery: { ...state.lastQuery, from } });
-    $("answer").innerHTML = `<span>New route: ${trips.length} option${trips.length === 1 ? "" : "s"} leaving now.</span>`;
+    state.answers = null;
+    $("answer").innerHTML = `<span>${esc(t("live.newRoute", { n: trips.length }))}</span>`;
     renderOptions();
     renderJourney({ fresh: true });
     drawTrip(currentTrip());

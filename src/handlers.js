@@ -8,6 +8,7 @@ import { findPlace } from "./places.js";
 import { plan, tripKey } from "./routing.js";
 import { summarize } from "./summary.js";
 import { minutesBetween } from "./dates.js";
+import { msg, pickLang } from "./i18n.js";
 
 const DEFAULT_LATE_OK = 30; // for "arrive by": also show connections up to 30 min late
 const clampLateOk = (q) => Math.max(0, Math.min(120, q.lateOk ?? DEFAULT_LATE_OK));
@@ -17,10 +18,11 @@ const failWith = (understood) => (message) => Object.assign(new Error(message), 
 
 export async function handleAsk(body) {
   const { text, lat, lon } = body;
-  if (!text || !text.trim()) throw new Error("Type where you want to go.");
+  const lang = pickLang(body.lang);
+  if (!text || !text.trim()) throw new Error(msg(lang, "noText"));
 
   let q = await understand(text);
-  if (!q.to) throw new Error("I couldn't tell where you want to go.");
+  if (!q.to) throw new Error(msg(lang, "noDestination"));
 
   const understood = { from: null, to: null, time: null, arriveBy: false, prefer: null, dticket: false };
   const fail = failWith(understood);
@@ -38,12 +40,12 @@ export async function handleAsk(body) {
     const strict = !!q.usedQuickReader;
     let from;
     if (body.fromPick) from = { ...body.fromPick, options: [] };                // tapped "Did you mean…"
-    else if (q.from) from = await findPlace(q.from, { strict, near: gps });
-    else if (gps) from = { name: "Your current location", kind: "gps", place: gps, options: [] };
-    else throw new Error('Allow location access, or say where you start, e.g. "from Berlin Hbf to Hamburg".');
+    else if (q.from) from = await findPlace(q.from, { strict, near: gps, lang });
+    else if (gps) from = { name: msg(lang, "currentLocation"), kind: "gps", place: gps, options: [] };
+    else throw new Error(msg(lang, "needStart"));
     understood.from = from;
 
-    const to = body.toPick ? { ...body.toPick, options: [] } : await findPlace(q.to, { strict, near: from.place });
+    const to = body.toPick ? { ...body.toPick, options: [] } : await findPlace(q.to, { strict, near: from.place, lang });
     understood.to = to;
     return [from, to];
   }
@@ -63,9 +65,7 @@ export async function handleAsk(body) {
   if (q.arriveBy && q.time) trips = await addSlightlyLateOptions(trips, from, to, q);
 
   if (!trips.length) {
-    throw fail(q.dticket
-      ? "No connections with the Deutschlandticket for that trip and time. Try a different time, or untick Deutschlandticket."
-      : "No connections found for that trip and time.");
+    throw fail(msg(lang, q.dticket ? "noDticketTrips" : "noTrips"));
   }
 
   // ---- 3. order, summary, and what the page needs for live updates ----
@@ -79,10 +79,13 @@ export async function handleAsk(body) {
     from: from.name,
     to: to.name,
     trips: ordered,
-    answer: summarize(ordered, { dticket: q.dticket, arriveBy: q.arriveBy ? q.time : null }),
+    answer: summarize(ordered, { ...summaryOptions(q), lang }),
+    answers: { de: summarize(ordered, { ...summaryOptions(q), lang: "de" }), en: summarize(ordered, { ...summaryOptions(q), lang: "en" }) },
     ai: q.usedQuickReader ? null : config.ai.provider,
   };
 }
+
+const summaryOptions = (q) => ({ dticket: q.dticket, arriveBy: q.arriveBy ? q.time : null });
 
 /** "Arrive by 8:00": also look for connections arriving a bit later, and label each one early/late (vsTarget). */
 async function addSlightlyLateOptions(trips, from, to, q) {
@@ -111,7 +114,7 @@ function orderTrips(trips, q) {
 /** Live updates: plan the same trip again with fresh real-time data. */
 export async function handleRefresh(body) {
   const { from, to, time, arriveBy, prefer, dticket } = body;
-  if (!from?.place || !to?.place) throw new Error("Nothing to refresh.");
+  if (!from?.place || !to?.place) throw new Error(msg(body.lang, "nothingToRefresh"));
   const trips = await plan(from.place, to.place, { time, arriveBy, prefer, dticket });
   return { trips, checked: new Date().toISOString() };
 }

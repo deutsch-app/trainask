@@ -10,45 +10,75 @@ import { readTripWithAI } from "./ai.js";
 import { berlinNow, whenFrom } from "./dates.js";
 import { DTICKET_WORDS } from "./routing.js";
 
-// Words that mean the question is more than "from X to Y" – those go to the AI.
-const NEEDS_AI = /\b(tomorrow|today|tonight|morning|evening|afternoon|night|at\s*\d|\d{1,2}[:.]\d{2}|\d{1,2}\s*(am|pm|uhr)|by|before|after|arriv\w*|leav\w*|fast\w*|quick\w*|chang\w*|transfer\w*|direct\w*|regional\w*|ticket\w*|cheap\w*|late|spare|early|reach\w*|monday|tuesday|wednesday|thursday|friday|saturday|sunday|morgen|heute|ankunft|nach|von|umsteig\w*)\b/i;
-const HAS_TO = /(^|\s)to\s+\S/i;
+// Questions can be German or English.
+// Words that mean the question is more than "from X to Y" / "von X nach Y" – those go to the AI.
+// (?<!\p{L}) … (?!\p{L}) are word edges that also work with ä, ö, ü, ß.
+const NEEDS_AI = new RegExp("(?<!\\p{L})(" + [
+  // English
+  "tomorrow", "today", "tonight", "morning", "evening", "afternoon", "night", "at\\s*\\d", "by", "before", "after",
+  "arriv\\p{L}*", "leav\\p{L}*", "fast\\p{L}*", "quick\\p{L}*", "chang\\p{L}*", "transfer\\p{L}*", "direct\\p{L}*",
+  "regional\\p{L}*", "ticket\\p{L}*", "cheap\\p{L}*", "late", "spare", "early", "reach\\p{L}*",
+  "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday",
+  // German
+  "heute", "morgen\\p{L}*", "übermorgen", "abends?", "nachmittags?", "mittags?", "vormittags?", "nachts?", "früh\\p{L}*",
+  "um\\s*\\d", "gegen\\s*\\d", "bis", "vor", "spätestens", "ankunft", "ankommen", "anzukommen", "abfahrt", "losfahren",
+  "schnell\\p{L}*", "umsteig\\p{L}*", "direkt\\p{L}*", "günstig\\p{L}*", "billig\\p{L}*", "spät\\p{L}*", "verspät\\p{L}*",
+  "montags?", "dienstags?", "mittwochs?", "donnerstags?", "freitags?", "samstags?", "sonntags?", "wochenende",
+  // times in both
+  "\\d{1,2}[:.]\\d{2}", "\\d{1,2}\\s*(am|pm|uhr|h)",
+].join("|") + ")(?!\\p{L})", "iu");
+
+// "to Y" in English, "nach Y" / "zum Y" / "zur Y" / "zu Y" in German
+const TO_WORDS = "to|nach|zum|zur|zu|in\\s+die|in\\s+den";
+const HAS_TO = new RegExp(`(^|\\s)(${TO_WORDS})\\s+\\S`, "i");
 
 export function needsAI(text) {
   return !HAS_TO.test(text) || NEEDS_AI.test(text);
 }
 
 /**
- * The quick reader: understands "from X to Y", "X to Y", "to Y", "i want to go to Y",
- * "how do i get to Y", "take me to Y" – no AI needed.
+ * The quick reader: understands simple questions without AI, in English or German:
+ *   "from X to Y", "X to Y", "to Y", "i want to go to Y", "how do i get to Y", "take me to Y",
+ *   "von X nach Y", "X nach Y", "nach Y", "ich will nach Y", "wie komme ich zum Y", "bring mich zur Y".
  */
 export function readSimple(text) {
   let t = text.replace(/[?.!]+$/, "").trim();
 
-  // openers like "i want to go", "how do i get", "take me"
+  // openers like "i want to go", "how do i get", "take me" / "ich will", "wie komme ich", "bring mich"
   t = t
     .replace(/^(i|we)\s+(want|need|have|would like|wanna|must)\s+(to\s+)?(go|get|travel|be|reach|drive|ride)\s+/i, "")
-    .replace(/^(please\s+)?(take me|bring me|get me|how (do|can|should) i (get|go|travel)|route|directions)\s+/i, "");
+    .replace(/^(please\s+)?(take me|bring me|get me|how (do|can|should) i (get|go|travel)|route|directions)\s+/i, "")
+    .replace(/^(ich|wir)\s+(will|wollen|möchte|möchten|muss|müssen|würde|würden|fahre|fahren|gehe|gehen)\s+(gerne?\s+|heute\s+|jetzt\s+)?/i, "")
+    .replace(/^(bitte\s+)?(bring|bringt|führ|fahr)\s+(mich|uns)\s+/i, "")
+    .replace(/^(wie\s+(komme|kommen|gelange|fahre)\s+(ich|wir)|route|weg)\s+/i, "")
+    .replace(/\s+(fahren|gehen|kommen|reisen|gelangen|kommen\s*\?)$/i, "");
 
-  // filler like "… i have to reach on monday" – only cut it if a "to <place>" part is still left
-  const withoutFiller = t.replace(/[,;]?\s+(i|we)\s+(have|need|want|must|should|would)\b.*$/i, "");
+  // filler like "… i have to reach on monday" / "…, ich muss um 9 da sein" – only cut it if a "to <place>" part is still left
+  const FILLER = /[,;]?\s+(i|we|ich|wir)\s+(have|need|want|must|should|would|muss|müssen|will|möchte|sollte)(?![\p{L}]).*$/iu;
+  const withoutFiller = t.replace(FILLER, "");
   if (HAS_TO.test(withoutFiller)) t = withoutFiller;
 
   // cut trailing time words and questions off a place name
   const tidy = (x) => x && x
-    .replace(/[,;]?\s+(i|we)\s+(have|need|want|must|should|would)\b.*$/i, "")
-    .replace(/[,;]?\s+(on|at|by|before|tomorrow|today|tonight|which|what|how|when|please|asap|morgen|heute|um)\b.*$/i, "")
-    .replace(/[,;]?\s+\d{1,2}\s*(am|pm|uhr)\b.*$/i, "")
+    .replace(FILLER, "")
+    .replace(/[,;]?\s+(on|at|by|before|tomorrow|today|tonight|which|what|how|when|please|asap|morgen|übermorgen|heute|um|gegen|bitte|welche[rsn]?|wann|wie|jetzt|sofort)(?![\p{L}]).*$/iu, "")
+    .replace(/[,;]?\s+\d{1,2}\s*(am|pm|uhr)(?![\p{L}]).*$/iu, "")
+    .replace(/\s+(mit|with|using)\s+(dem\s+|the\s+)?(deutschland\s*-?ticket|d-?ticket)$/i, "")
     .trim();
 
-  const base = { time: null, arriveBy: /arriv|before|by\s+\d/i.test(t), prefer: null, dticket: DTICKET_WORDS.test(t) };
-  const m = t.match(/^(?:(?:from\s+)?(.+?)\s+)?to\s+(.+?)(?:\s+(?:at|tomorrow|today|now|arriv\w*|by|before)\b.*)?$/i);
+  const base = {
+    time: null,
+    arriveBy: /arriv|before|by\s+\d|ankunft|ankommen|anzukommen|da\s+sein|spätestens|bis\s+\d/i.test(t),
+    prefer: null,
+    dticket: DTICKET_WORDS.test(t),
+  };
+  const m = t.match(new RegExp(
+    `^(?:(?:from|von|ab)?\\s*(.+?)\\s+)?(?:${TO_WORDS})\\s+(.+?)(?:\\s+(?:at|tomorrow|today|now|arriv\\w*|by|before|um|morgen|heute|jetzt|bis|ankunft)(?![\\p{L}]).*)?$`, "iu"));
   if (!m) return { ...base, from: null, to: tidy(t) };
 
-  let from = tidy(m[1]) || null;
-  if (from && /^(here|my location|me)$/i.test(from)) from = null;
-  const to = tidy(m[2]).replace(/\s+(with|using)\s+(the\s+)?(deutschland\s*ticket|d-?ticket)$/i, "");
-  return { ...base, from, to };
+  let from = tidy(m[1]?.replace(/^(from|von|ab)\s+/i, "")) || null;
+  if (from && /^(here|my location|me|hier|meinem standort|mein standort)$/i.test(from)) from = null;
+  return { ...base, from, to: tidy(m[2]) };
 }
 
 /** Safety net: if the AI's answer is missing or misplaces something, repair it from the sentence. */
@@ -56,8 +86,8 @@ export function repairAIAnswer(q, text) {
   q = q && typeof q === "object" ? { ...q } : {};
   q.to = q.to || q.destination || q.dest || null;
   q.from = q.from ?? q.origin ?? null;
-  if (typeof q.from === "string" && /^(null|none|here|current location|my location)$/i.test(q.from.trim())) q.from = null;
-  if (!q.to && q.from && /^\s*to\b/i.test(text)) [q.to, q.from] = [q.from, null]; // put in the wrong field
+  if (typeof q.from === "string" && /^(null|none|here|current location|my location|hier|aktueller standort|mein standort)$/i.test(q.from.trim())) q.from = null;
+  if (!q.to && q.from && /^\s*(to|nach|zum|zur|zu)\s/i.test(text)) [q.to, q.from] = [q.from, null]; // put in the wrong field
   if (!q.to || !String(q.to).trim()) {
     const simple = readSimple(text);
     q.to = simple.to;

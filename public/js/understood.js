@@ -2,6 +2,7 @@
 
 import { $, esc } from "./util.js";
 import { state } from "./state.js";
+import { t, locale } from "./i18n.js";
 
 let alternatives = {}; // { fromPick: [...], toPick: [...] }
 
@@ -13,26 +14,26 @@ function placeRow(label, place, key, isLast) {
     : "";
   return `<div><div class="dot${isLast ? " end" : ""}"></div>${isLast ? "" : '<div class="bar"></div>'}</div>
     <div class="place" style="padding-bottom:${isLast ? 0 : 10}px"><span class="small">${label}</span><br>
-      <b>${esc(place.name)}</b><span class="kind">${esc(place.kind || "place")}</span>${didYouMean}</div>`;
+      <b>${esc(place.kind === "gps" ? t("loc.current") : place.name)}</b><span class="kind">${esc(t(`kindp.${place.kind || "place"}`))}</span>${didYouMean}</div>`;
 }
 
 function whenText(u) {
-  if (!u.time) return u.arriveBy ? "Arrive soon" : "Leaving now";
-  const when = new Date(u.time).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" });
-  return `${u.arriveBy ? "Arrive by" : "Leave at"} ${when}`;
+  if (!u.time) return t(u.arriveBy ? "und.soon" : "und.now");
+  const when = new Date(u.time).toLocaleString(locale(), { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" });
+  return `${t(u.arriveBy ? "und.arriveBy" : "und.leaveAt")} ${when}`;
 }
 
 export function showUnderstood(u) {
   if (!u) { $("und").innerHTML = ""; return; }
   const details = [
     whenText(u),
-    u.prefer === "fastest" ? "fastest" : u.prefer === "fewest_changes" ? "fewest changes" : "",
+    u.prefer === "fastest" ? t("und.fastest") : u.prefer === "fewest_changes" ? t("und.fewest") : "",
     u.dticket ? "Deutschlandticket" : "",
-    u.early ? `${u.early} min buffer` : "",
-    u.lateOk ? `also showing up to ${u.lateOk} min late` : "",
+    u.early ? t("und.buffer", { n: u.early }) : "",
+    u.lateOk ? t("und.lateOk", { n: u.lateOk }) : "",
   ].filter(Boolean).join(" · ");
-  $("und").innerHTML = `<div class="und anim"><div class="lbl">I UNDERSTOOD</div>
-    <div class="route">${placeRow("From", u.from, "fromPick")}${placeRow("To", u.to, "toPick", true)}</div>
+  $("und").innerHTML = `<div class="und anim"><div class="lbl">${t("und.label")}</div>
+    <div class="route">${placeRow(t("und.from"), u.from, "fromPick")}${placeRow(t("und.to"), u.to, "toPick", true)}</div>
     <div class="said">${esc(details)} · <i>"${esc(state.lastText)}"</i></div></div>`;
 }
 

@@ -1,7 +1,8 @@
 // "Guide me": one big step at a time, with the map following along. Swipe or use arrow keys.
 
 import { $, esc, hm, dur, isPhone, buzz } from "./util.js";
-import { colorOf, isWalk, isRoad, stopWord, vehiclesWord, STEP_TEXT, sign } from "./transport.js";
+import { colorOf, isWalk, isRoad, stopWord, vehiclesWord, stepText, sign } from "./transport.js";
+import { t } from "./i18n.js";
 import { state, currentTrip } from "./state.js";
 import { changePace } from "./pace.js";
 import { walkTitle, renderJourney } from "./journey.js";
@@ -22,28 +23,29 @@ function buildSteps(trip) {
       const pace = changePace(legs, li + 1);
       out.push({
         li, focus: "walk", icon: "🚶", color: "#8a847d", title,
-        text: sub + (firstTurn ? ` · ${STEP_TEXT[firstTurn.dir] || ""}${firstTurn.street ? " – " + firstTurn.street : ""}` : ""),
+        text: sub + (firstTurn ? ` · ${stepText(firstTurn.dir)}${firstTurn.street ? " – " + firstTurn.street : ""}` : ""),
         signs: [
           next?.track ? [stopWord(next), next.track] : null,
-          next?.track && next.fromLevel ? ["Level", String(next.fromLevel)] : null,
-          pace ? ["Pace", pace.i === 4 ? "Too late" : pace.label] : null,
+          next?.track && next.fromLevel ? [t("g.level"), String(next.fromLevel)] : null,
+          pace ? [t("g.pace"), pace.i === 4 ? t("g.tooLate") : pace.label] : null,
         ].filter(Boolean),
       });
     } else {
+      const towards = leg.headsign || leg.to;
       out.push({
-        li, focus: "board", icon: esc(leg.line), color: colorOf(leg.mode), title: `Board ${leg.line} towards ${leg.headsign || leg.to}`,
-        text: `${hm(leg.dep)} from ${leg.from}` + (isRoad(leg) ? ` · stand on the side for ${vehiclesWord(leg)} towards ${leg.headsign || leg.to}` : ""),
-        signs: [leg.track ? [stopWord(leg), leg.track] : null, ["Leaves", hm(leg.dep)]].filter(Boolean),
+        li, focus: "board", icon: esc(leg.line), color: colorOf(leg.mode), title: t("g.board", { line: leg.line, to: towards }),
+        text: t("g.from", { time: hm(leg.dep), from: leg.from }) + (isRoad(leg) ? ` · ${t("g.roadSide", { vehicles: vehiclesWord(leg), to: towards })}` : ""),
+        signs: [leg.track ? [stopWord(leg), leg.track] : null, [t("g.leaves"), hm(leg.dep)]].filter(Boolean),
       });
       const lastStop = leg.stops[leg.stops.length - 1];
       out.push({
-        li, focus: "path", icon: esc(leg.line), color: colorOf(leg.mode), title: `Get off at ${leg.to}`,
-        text: `${leg.stops.length ? `Ride ${leg.stops.length + 1} stops` : "Ride"} · ${dur(leg.minutes)}${lastStop ? ` · next to last: ${lastStop.name}` : ""}`,
-        signs: [["Arrive", hm(leg.arr)], leg.toTrack ? [stopWord(leg), leg.toTrack] : null].filter(Boolean),
+        li, focus: "path", icon: esc(leg.line), color: colorOf(leg.mode), title: t("g.getOff", { to: leg.to }),
+        text: `${leg.stops.length ? t("g.rideStops", { n: leg.stops.length + 1 }) : t("g.ride")} · ${dur(leg.minutes)}${lastStop ? ` · ${t("g.beforeLast", { name: lastStop.name })}` : ""}`,
+        signs: [[t("g.arrive"), hm(leg.arr)], leg.toTrack ? [stopWord(leg), leg.toTrack] : null].filter(Boolean),
       });
     }
   });
-  out.push({ li: null, focus: "end", icon: "🏁", color: "#1a1817", title: "You've arrived", text: `${legs[legs.length - 1].to} · ${hm(trip.end)}`, signs: [] });
+  out.push({ li: null, focus: "end", icon: "🏁", color: "#1a1817", title: t("arrived"), text: `${legs[legs.length - 1].to} · ${hm(trip.end)}`, signs: [] });
   return out;
 }
 
@@ -62,7 +64,7 @@ function showStep() {
   $("gtext").textContent = step.text;
   $("gsign").innerHTML = step.signs.map(([label, value]) => sign(label, value)).join("");
   $("gprev").disabled = index === 0;
-  $("gnext").textContent = index === steps.length - 1 ? "Done" : "Next";
+  $("gnext").textContent = t(index === steps.length - 1 ? "guide.done" : "guide.next");
 
   if (isPhone()) setCover(document.querySelector(".gcard").offsetHeight + 20); // keep the map point above the card
   if (step.li != null) {
@@ -94,6 +96,14 @@ function openGuide() {
   document.body.classList.add("guiding");
   setSnap("hidden");
   requestAnimationFrame(() => { showStep(); $("gnext").focus(); });
+}
+
+/** Language changed while the guide is open: rebuild the steps in the new language. */
+export function refreshGuide() {
+  if ($("guide").hidden || !currentTrip()) return;
+  steps = buildSteps(currentTrip());
+  index = Math.min(index, steps.length - 1);
+  showStep();
 }
 
 export function closeGuide() {

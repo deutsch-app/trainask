@@ -2,6 +2,7 @@
 
 import { $, esc, hm, dur, dayLabel, changesText, minutesFromNow, buzz } from "./util.js";
 import { colorOf, isWalk } from "./transport.js";
+import { t } from "./i18n.js";
 import { state, currentTrip } from "./state.js";
 import { renderJourney } from "./journey.js";
 import { drawTrip } from "./map.js";
@@ -17,17 +18,17 @@ const firstDeparture = (trip) => (trip.legs.find((l) => !isWalk(l)) || trip.legs
 
 export function countdown(iso) {
   const m = minutesFromNow(iso);
-  if (m < 0) return "departed";
-  if (m === 0) return "leaves now";
-  if (m < 60) return `leaves in ${m} min`;
-  return `leaves ${dayLabel(iso) ? dayLabel(iso) + " " : ""}at ${hm(iso)}`;
+  if (m < 0) return t("cd.departed");
+  if (m === 0) return t("cd.now");
+  if (m < 60) return t("cd.in", { n: m });
+  return t("cd.at", { day: dayLabel(iso) ? dayLabel(iso) + " " : "", time: hm(iso) });
 }
 
 /** For "arrive by" questions: green "10 min early" or orange "15 min late". */
 function arrivalTag(trip) {
   if (trip.vsTarget == null) return "";
-  if (trip.vsTarget > 0) return `<span class="tag lt">${trip.vsTarget} min late</span>`;
-  return `<span class="tag ok">${trip.vsTarget < 0 ? `${-trip.vsTarget} min early` : "on time"}</span>`;
+  if (trip.vsTarget > 0) return `<span class="tag lt">${t("tag.late", { n: trip.vsTarget })}</span>`;
+  return `<span class="tag ok">${trip.vsTarget < 0 ? t("tag.early", { n: -trip.vsTarget }) : t("tag.ontime")}</span>`;
 }
 
 export function renderOptions() {
@@ -36,17 +37,17 @@ export function renderOptions() {
   const fewest = Math.min(...trips.map((t) => t.transfers));
   const differ = (f) => new Set(trips.map(f)).size > 1; // only label "Fastest" when options actually differ
 
-  $("opts").innerHTML = trips.map((t, i) => {
+  $("opts").innerHTML = trips.map((trip, i) => {
     const tags = [
-      t.minutes === fastest && differ((x) => x.minutes) ? "Fastest" : "",
-      t.transfers === fewest && differ((x) => x.transfers) ? "Fewest changes" : "",
+      trip.minutes === fastest && differ((x) => x.minutes) ? t("tag.fastest") : "",
+      trip.transfers === fewest && differ((x) => x.transfers) ? t("tag.fewest") : "",
     ].filter(Boolean);
-    const dep = firstDeparture(t), soon = minutesFromNow(dep);
+    const dep = firstDeparture(trip), soon = minutesFromNow(dep);
     return `<button type="button" class="opt anim" style="--d:${i * 70}ms" data-i="${i}" aria-pressed="${i === state.sel}">
-      ${dayLabel(t.start) ? `<div class="small" style="font-weight:700">${esc(dayLabel(t.start))}</div>` : ""}
-      <div class="t">${hm(t.start)} – ${hm(t.end)}</div>
-      ${journeyBar(t)}
-      <div class="m">${arrivalTag(t)}<span>${dur(t.minutes)}</span><span>${changesText(t.transfers)}</span>${tags.map((x) => `<span class="tag">${x}</span>`).join("")}</div>
+      ${dayLabel(trip.start) ? `<div class="small" style="font-weight:700">${esc(dayLabel(trip.start))}</div>` : ""}
+      <div class="t">${hm(trip.start)} – ${hm(trip.end)}</div>
+      ${journeyBar(trip)}
+      <div class="m">${arrivalTag(trip)}<span>${dur(trip.minutes)}</span><span>${changesText(trip.transfers)}</span>${tags.map((x) => `<span class="tag">${x}</span>`).join("")}</div>
       <div class="cd${soon >= 0 && soon <= 10 ? " soon" : ""}" data-cd="${esc(dep)}">${countdown(dep)}</div>
     </button>`;
   }).join("");

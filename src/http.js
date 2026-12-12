@@ -41,7 +41,7 @@ function readJson(req) {
 
 async function handleApi(req, res, route) {
   if (!allowed(route, visitorIp(req))) {
-    return sendJson(res, 429, { error: "Too many requests – please wait a few minutes and try again." });
+    return sendJson(res, 429, { error: "Zu viele Anfragen – bitte warte ein paar Minuten. / Too many requests – please wait a few minutes." });
   }
   try {
     sendJson(res, 200, await API[route](await readJson(req)));

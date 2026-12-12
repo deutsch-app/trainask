@@ -1,6 +1,7 @@
 // Finding places ("Neckarstraße 15, Darmstadt", "Frankfurt Hbf", a company …) with the route planner's map search.
 
 import { routerGet } from "./routing.js";
+import { msg } from "./i18n.js";
 
 const KIND = { STOP: "station", ADDRESS: "address", PLACE: "place" };
 
@@ -34,9 +35,10 @@ const km = (a, b) => {
  * @param {object} options
  * @param {boolean} options.strict  throw if the best match doesn't look like `name` (used without AI)
  * @param {string}  options.near    "lat,lon" – prefer results within 150 km of this point
+ * @param {string}  options.lang    "de" | "en" – language of error messages
  * @returns {{name, kind, place: "lat,lon", searched, options: Array}} best match + "Did you mean…" alternatives
  */
-export async function findPlace(name, { strict = false, near = null } = {}) {
+export async function findPlace(name, { strict = false, near = null, lang = "de" } = {}) {
   const results = await routerGet(`/api/v1/geocode?text=${encodeURIComponent(name)}&language=de`);
   let list = Array.isArray(results) ? results.filter(inRegion) : [];
 
@@ -49,10 +51,10 @@ export async function findPlace(name, { strict = false, near = null } = {}) {
       .map((x) => x.p);
   }
   if (!list.length) {
-    throw new Error(`I couldn't find "${name}" in Germany. Check the spelling, or add the city or street (e.g. "…, Frankfurt").`);
+    throw new Error(msg(lang, "notFound", { name }));
   }
 
   const options = list.slice(0, 4).map((p) => ({ name: placeLabel(p), kind: KIND[p.type] || "place", place: `${p.lat},${p.lon}` }));
-  if (strict && !looksRight(name, options[0].name)) throw new Error(`Not sure what "${name}" is.`);
+  if (strict && !looksRight(name, options[0].name)) throw new Error(msg(lang, "notSure", { name }));
   return { ...options[0], searched: name, options: options.slice(1) };
 }

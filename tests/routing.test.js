@@ -26,9 +26,14 @@ test("same trains give the same trip key", () => {
 });
 
 test("summary for arrive-by shows the early and the slightly late option", () => {
-  const s = summarize([trip({ vsTarget: -10 }), trip({ vsTarget: 15, start: "2026-12-14T06:15:00Z", end: "2026-12-14T07:15:00Z" })],
-    { arriveBy: "2026-12-14T07:00:00Z" });
+  const trips = [trip({ vsTarget: -10 }), trip({ vsTarget: 15, start: "2026-12-14T06:15:00Z", end: "2026-12-14T07:15:00Z" })];
+  const s = summarize(trips, { arriveBy: "2026-12-14T07:00:00Z", lang: "en" });
   assert.match(s, /To be there by 08:00/);
   assert.match(s, /10 min early/);
   assert.match(s, /If you can be a bit late: .*15 min late/);
+
+  const de = summarize(trips, { arriveBy: "2026-12-14T07:00:00Z" }); // German is the default
+  assert.match(de, /Für Ankunft bis .*08:00: Abfahrt/);
+  assert.match(de, /10 min früher/);
+  assert.match(de, /Wenn du etwas später sein darfst: .*15 min zu spät/);
 });

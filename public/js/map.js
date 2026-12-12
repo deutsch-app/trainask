@@ -4,6 +4,7 @@ import { $, esc, hm, isPhone } from "./util.js";
 import { colorOf, isWalk, stopWord } from "./transport.js";
 import { getCover } from "./sheet.js";
 import { getConfig } from "./api.js";
+import { t } from "./i18n.js";
 
 let map = null;
 let routeLayer = null;
@@ -75,15 +76,15 @@ export function drawTrip(trip, { keep = false, activeLeg = null } = {}) {
           .bindTooltip(`${esc(s.name)} · ${hm(s.time)}`).addTo(group);
       }
       if (leg.fromPos) L.marker(leg.fromPos, { icon: dotIcon(colorOf(leg.mode)), zIndexOffset: 500 })
-        .bindTooltip(`<b>Board ${esc(leg.line)}</b>${leg.track ? ` · ${stopWord(leg)} ${esc(leg.track)}` : ""}`, { direction: "top", offset: [0, -14] })
+        .bindTooltip(`<b>${t("map.board", { line: esc(leg.line) })}</b>${leg.track ? ` · ${stopWord(leg)} ${esc(leg.track)}` : ""}`, { direction: "top", offset: [0, -14] })
         .on("click", () => onLegClick(li)).addTo(group);
     }
     legLayers.push(group);
   });
 
   const first = trip.legs[0], last = trip.legs[trip.legs.length - 1];
-  if (first?.fromPos) L.marker(first.fromPos, { icon: dotIcon("#1a1817", "A"), zIndexOffset: 900 }).bindTooltip("Start").addTo(routeLayer);
-  if (last?.toPos) L.marker(last.toPos, { icon: dotIcon("#1a1817", "B"), zIndexOffset: 900 }).bindTooltip("Destination").addTo(routeLayer);
+  if (first?.fromPos) L.marker(first.fromPos, { icon: dotIcon("#1a1817", "A"), zIndexOffset: 900 }).bindTooltip(t("map.start")).addTo(routeLayer);
+  if (last?.toPos) L.marker(last.toPos, { icon: dotIcon("#1a1817", "B"), zIndexOffset: 900 }).bindTooltip(t("map.dest")).addTo(routeLayer);
 
   routeBounds = all.length ? L.latLngBounds(all) : null;
   $("fitBtn").hidden = false;
@@ -151,11 +152,11 @@ export const setHint = (html) => { $("maphint").innerHTML = html; };
 /** Your position: a pulsing blue dot. */
 export function showMe(pos, { center = false } = {}) {
   if (!map) return;
-  if (meMarker) meMarker.setLatLng([pos.lat, pos.lon]);
+  if (meMarker) meMarker.setLatLng([pos.lat, pos.lon]).setTooltipContent(t("map.you"));
   else {
     meMarker = L.marker([pos.lat, pos.lon], {
       icon: L.divIcon({ className: "", html: '<div class="me"></div>', iconSize: [18, 18], iconAnchor: [9, 9] }), zIndexOffset: 1000,
-    }).bindTooltip("You are here").addTo(map);
+    }).bindTooltip(t("map.you")).addTo(map);
   }
   if (center) flyTo([pos.lat, pos.lon], 14);
 }

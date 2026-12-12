@@ -2,17 +2,21 @@
 
 import { $, esc, storage } from "./util.js";
 import { state } from "./state.js";
+import { t, getLang } from "./i18n.js";
 
-const EXAMPLES = [
-  ["to Munich tomorrow at 9", "Plain language, any time"],
-  ["from Berlin Hbf to Hamburg, fewest changes", "Tell it what you prefer"],
-  ["to Frankfurt airport, arrive by 18:00", "Arrive-by planning"],
-];
+const EXAMPLES = ["ex.1", "ex.2", "ex.3"]; // text keys; "ex.1h" is the hint below
 const ARROW = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
 
+/** Draw the example questions (again after a language change). */
+export function renderExamples() {
+  $("ex").innerHTML = EXAMPLES.map((key) => {
+    const q = t(key), hint = t(key + "h");
+    return `<button type="button" data-q="${esc(q)}">${ARROW}<div>${esc(q)}<span>${esc(hint)}</span></div></button>`;
+  }).join("");
+}
+
 function initExamples(ask) {
-  $("ex").innerHTML = EXAMPLES.map(([q, hint]) =>
-    `<button type="button" data-q="${esc(q)}">${ARROW}<div>${esc(q)}<span>${esc(hint)}</span></div></button>`).join("");
+  renderExamples();
   $("ex").addEventListener("click", (e) => {
     const b = e.target.closest("button");
     if (b) { $("q").value = b.dataset.q; ask(); }
@@ -48,7 +52,7 @@ function initVoice(ask) {
   mic.addEventListener("click", () => {
     if (rec) { rec.stop(); return; }
     rec = new Recognition();
-    rec.lang = navigator.language || "en-US";
+    rec.lang = getLang() === "de" ? "de-DE" : "en-US"; // listen in the page's language
     rec.interimResults = true;
     mic.classList.add("on");
     rec.onresult = (e) => {

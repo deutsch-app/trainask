@@ -89,7 +89,6 @@ body.osm .leaflet-tile-pane{filter:saturate(.55) contrast(.95) brightness(1.04)}
   .st{grid-template-columns:46px minmax(0,1fr);gap:0 10px}
   .guide{padding:10px 10px calc(10px + env(safe-area-inset-bottom))}
 }
-}
 .brand{display:flex;align-items:center;gap:10px;margin-bottom:14px}
 .brand b{font-size:26px;font-weight:800;letter-spacing:-.02em}.brand b span{color:var(--red)}
 .brand svg{flex:none}
@@ -209,3 +208,8 @@ body.osm .leaflet-tile-pane{filter:saturate(.55) contrast(.95) brightness(1.04)}
 .gnav button.next{background:var(--ink);color:var(--bg);flex:2}
 .gnav button[disabled]{opacity:.4}
 .mapdot{width:30px;height:30px;border-radius:50%;background:#fff;border:4px solid;display:grid;place-items:center;font:800 11px "Schibsted Grotesk",sans-serif;box-shadow:0 2px 8px rgb(0 0 0/.3)}
+.langsw{margin-left:auto;display:flex;align-items:center;font-size:12px;letter-spacing:.04em}
+.langsw button{color:var(--mute);font-weight:500;padding:6px 4px;line-height:1}
+.langsw button+button::before{content:"|";color:var(--line);margin-right:8px;font-weight:400}
+.langsw button[aria-pressed=true]{color:var(--ink);font-weight:800}
+.langsw button:hover{color:var(--ink)}

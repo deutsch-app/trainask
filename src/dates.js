@@ -4,6 +4,9 @@
 const TZ = "Europe/Berlin";
 const pad = (n) => String(n).padStart(2, "0");
 const WEEKDAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
+const WOCHENTAGE = ["sonntag", "montag", "dienstag", "mittwoch", "donnerstag", "freitag", "samstag"];
+/** German words the AI (or a person) might use for a day -> the English ones below. */
+const GERMAN_DAYS = { heute: "today", morgen: "tomorrow", "übermorgen": "day after tomorrow", dayaftertomorrow: "day after tomorrow", sonnabend: "saturday" };
 
 /** Current German local time as "YYYY-MM-DDTHH:MM:SS". */
 export function berlinNow() {
@@ -31,7 +34,7 @@ function addDays(ymd, n) {
 /**
  * Turn what the AI understood ("monday" + "08:00") into an exact moment.
  * The AI never does date maths itself – it got that wrong too often.
- * @param {string|null} day   "today" | "tomorrow" | "monday".."sunday" | "YYYY-MM-DD" | null
+ * @param {string|null} day   "today" | "tomorrow" | "dayaftertomorrow" | "monday".."sunday" | "YYYY-MM-DD" | null (German words work too)
  * @param {string|null} clock "HH:MM" (24h) | null
  * @returns {string|null} ISO timestamp, or null for "now"
  */
@@ -41,13 +44,16 @@ export function whenFrom(day, clock) {
   const hhmm = m ? `${pad(+m[1])}:${m[2]}` : null;
   const now = berlinNow();
   const today = now.slice(0, 10);
-  const d = String(day || "today").toLowerCase().trim();
+  let d = String(day || "today").toLowerCase().trim();
+  d = GERMAN_DAYS[d] || d;
 
   let ymd = today;
   if (/^\d{4}-\d{2}-\d{2}$/.test(d)) ymd = d;
   else if (d === "tomorrow") ymd = addDays(today, 1);
-  else {
-    const want = WEEKDAYS.findIndex((w) => d.startsWith(w.slice(0, 3)));
+  else if (d === "day after tomorrow") ymd = addDays(today, 2);
+  else if (d !== "today") {
+    let want = WEEKDAYS.findIndex((w) => d.startsWith(w.slice(0, 3)));
+    if (want < 0) want = WOCHENTAGE.findIndex((w) => d.startsWith(w.slice(0, 3)));
     if (want >= 0) {
       const todayIndex = new Date(today + "T12:00:00Z").getUTCDay();
       let add = (want - todayIndex + 7) % 7;
@@ -68,13 +74,14 @@ export function clockTime(iso) {
   return new Date(iso).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit", timeZone: TZ });
 }
 
-/** "today" | "tomorrow" | "Mon 14 Dec". */
-export function dayName(iso) {
+/** "heute" | "morgen" | "Mo., 14. Dez." – or in English: "today" | "tomorrow" | "Mon 14 Dec". */
+export function dayName(iso, lang = "de") {
+  const de = lang !== "en";
   const ymd = (x) => new Date(x).toLocaleDateString("en-CA", { timeZone: TZ });
   const that = ymd(iso);
-  if (that === ymd(Date.now())) return "today";
-  if (that === ymd(Date.now() + 864e5)) return "tomorrow";
-  return new Date(iso).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: TZ });
+  if (that === ymd(Date.now())) return de ? "heute" : "today";
+  if (that === ymd(Date.now() + 864e5)) return de ? "morgen" : "tomorrow";
+  return new Date(iso).toLocaleDateString(de ? "de-DE" : "en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: TZ });
 }
 
 /** Whole minutes from a to b (ISO strings or Dates). */

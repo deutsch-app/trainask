@@ -1,6 +1,7 @@
 // Words, colours and small helpers about trains, buses and walking.
 
 import { esc, mins } from "./util.js";
+import { t, getLang } from "./i18n.js";
 
 const KINDS = {
   HIGHSPEED_RAIL: "train", LONG_DISTANCE: "train", NIGHT_RAIL: "train", REGIONAL_FAST_RAIL: "train", REGIONAL_RAIL: "train", RAIL: "train",
@@ -8,31 +9,33 @@ const KINDS = {
 };
 const COLORS = { train: "#d23c1f", "S-Bahn": "#2f6fd6", "U-Bahn": "#2f6fd6", tram: "#2f6fd6", ferry: "#2f6fd6", bus: "#1f8a4c", walk: "#8a847d" };
 
-/** "train" | "S-Bahn" | "U-Bahn" | "tram" | "bus" | "ferry" | "walk" */
+/** "train" | "S-Bahn" | "U-Bahn" | "tram" | "bus" | "ferry" | "walk" (internal key, not shown) */
 export const kindOf = (mode) => KINDS[mode] || "train";
+/** The kind's name to show: "Zug" / "train", "Bus" / "bus" … */
+export const kindName = (mode) => t(`kind.${kindOf(mode)}`);
 export const colorOf = (mode) => COLORS[kindOf(mode)];
 
 export const isWalk = (leg) => leg.mode === "WALK";
 export const isRoad = (leg) => ["bus", "tram"].includes(kindOf(leg.mode)); // boards at a street stop
-export const stopWord = (leg) => (isRoad(leg) ? "Stop" : "Platform");
-export const vehiclesWord = (leg) => (kindOf(leg.mode) === "bus" ? "buses" : "trams");
+export const stopWord = (leg) => t(isRoad(leg) ? "stop.stop" : "stop.platform");
+/** The same word inside a sentence ("platform 3" in English, "Gleis 3" in German – nouns stay capitalised). */
+export const stopWordInline = (leg) => (getLang() === "en" ? stopWord(leg).toLowerCase() : stopWord(leg));
+export const vehiclesWord = (leg) => t(kindOf(leg.mode) === "bus" ? "vehicles.bus" : "vehicles.tram");
 
 /** "level -2 (underground)" / "street level" / "level 1 (upstairs)". */
-export const levelText = (n) => (n == null ? "" : n < 0 ? `level ${n} (underground)` : n > 0 ? `level ${n} (upstairs)` : "street level");
+export const levelText = (n) => (n == null ? "" : n < 0 ? t("level.under", { n }) : n > 0 ? t("level.up", { n }) : t("level.street"));
 
-/** Walking directions from the route planner, in plain words. */
-export const STEP_TEXT = {
-  DEPART: "Start", CONTINUE: "Go straight", LEFT: "Turn left", RIGHT: "Turn right", SLIGHTLY_LEFT: "Keep left", SLIGHTLY_RIGHT: "Keep right",
-  HARD_LEFT: "Turn sharp left", HARD_RIGHT: "Turn sharp right", UTURN_LEFT: "Turn around", UTURN_RIGHT: "Turn around",
-  CIRCLE_CLOCKWISE: "Go around", CIRCLE_COUNTERCLOCKWISE: "Go around", ELEVATOR: "Take the lift", STAIRS: "Take the stairs",
-  ESCALATOR: "Take the escalator", FOLLOW_SIGNS: "Follow the signs",
-};
+const knownDir = (dir) => !!dir && t(`dir.${dir}`) !== `dir.${dir}`;
+/** Walking directions from the route planner, in plain words ("" if the direction is unknown). */
+export const stepText = (dir) => (knownDir(dir) ? t(`dir.${dir}`) : "");
+/** Same, but never empty: unknown directions become "Weiter" / "Continue". */
+export const stepTextOr = (dir) => (knownDir(dir) ? t(`dir.${dir}`) : t("dir.other"));
 
 /** " +5" in red, or " on time" in green (HTML). */
 export function delayBadge(actual, planned) {
   if (!planned || !actual) return "";
   const d = mins(planned, actual);
-  return d > 0 ? ` <span class="late">+${d}</span>` : ` <span class="ontime">on time</span>`;
+  return d > 0 ? ` <span class="late">+${d}</span>` : ` <span class="ontime">${t("ontime")}</span>`;
 }
 
 /** Minutes a ride leaves late (0 if on time). */

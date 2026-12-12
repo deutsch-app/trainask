@@ -31,7 +31,35 @@ test("only questions with times or wishes need the AI", () => {
   assert.equal(needsAI("Darmstadt to Frankfurt"), false);
   assert.equal(needsAI("to Munich tomorrow at 9"), true);
   assert.equal(needsAI("from Berlin to Hamburg, fewest changes"), true);
-  assert.equal(needsAI("ich will nach Köln"), true); // no "to" -> AI
+  assert.equal(needsAI("ich will nach Köln"), false); // German "nach" works like "to"
+  assert.equal(needsAI("von Darmstadt nach Köln"), false);
+  assert.equal(needsAI("nach München morgen um 9"), true);
+  assert.equal(needsAI("nach Köln, Ankunft bis 18 Uhr"), true);
+  assert.equal(needsAI("zum Flughafen, wenig umsteigen"), true);
+  assert.equal(needsAI("übermorgen nach Bonn"), true);
+});
+
+test("quick reader understands simple German questions", () => {
+  const cases = {
+    "von Berlin Hbf nach Hamburg": ["Berlin Hbf", "Hamburg"],
+    "Darmstadt nach Frankfurt am Main": ["Darmstadt", "Frankfurt am Main"],
+    "nach München": [null, "München"],
+    "ich will nach Berlin": [null, "Berlin"],
+    "ich möchte gerne zum Hauptbahnhof Frankfurt": [null, "Hauptbahnhof Frankfurt"],
+    "wie komme ich zur Uni Mannheim?": [null, "Uni Mannheim"],
+    "bring mich nach Köln Dom": [null, "Köln Dom"],
+    "ich muss nach Bonn fahren": [null, "Bonn"],
+    "von hier nach Hamburg": [null, "Hamburg"],
+  };
+  for (const [text, [from, to]] of Object.entries(cases)) {
+    const q = readSimple(text);
+    assert.equal(q.from, from, `from of "${text}"`);
+    assert.equal(q.to, to, `to of "${text}"`);
+  }
+  const d = readSimple("nach Köln mit dem Deutschlandticket");
+  assert.equal(d.to, "Köln");
+  assert.equal(d.dticket, true);
+  assert.equal(readSimple("nach Köln, Ankunft bis 9 Uhr").arriveBy, true);
 });
 
 test("a broken AI answer is repaired from the sentence", () => {
@@ -43,4 +71,6 @@ test("a broken AI answer is repaired from the sentence", () => {
   );
   assert.equal(repairAIAnswer({ destination: "Köln Hbf" }, "x").to, "Köln Hbf"); // other key name
   assert.equal(repairAIAnswer({ from: "current location", to: "Bonn" }, "x").from, null);
+  assert.equal(repairAIAnswer({ from: "Köln Dom", to: null }, "nach Köln Dom morgen").to, "Köln Dom");
+  assert.equal(repairAIAnswer({ from: "aktueller Standort", to: "Bonn" }, "x").from, null);
 });

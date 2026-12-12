@@ -1,5 +1,7 @@
 // Small helpers used everywhere.
 
+import { t, locale } from "./i18n.js";
+
 const TZ = "Europe/Berlin";
 
 /** Element by id. */
@@ -22,16 +24,16 @@ export const minutesFromNow = (iso) => mins(new Date().toISOString(), iso);
 /** "1:08 min" / "45 s". */
 export const fmtSec = (s) => (s >= 60 ? `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")} min` : `${Math.max(0, Math.round(s))} s`);
 
-/** "direct" / "1 change" / "2 changes". */
-export const changesText = (n) => (n === 0 ? "direct" : `${n} change${n === 1 ? "" : "s"}`);
+/** "direkt" / "1 Umstieg" / "2 Umstiege" (or English). */
+export const changesText = (n) => (n === 0 ? t("direct") : t("changes", { n }));
 
-/** "" for today, "tomorrow", or "Mon 14 Dec". */
+/** "" for today, "morgen"/"tomorrow", or "Mo., 14. Dez." / "Mon 14 Dec". */
 export function dayLabel(iso) {
   const ymd = (x) => new Date(x).toLocaleDateString("en-CA", { timeZone: TZ });
   const that = ymd(iso);
   if (that === ymd(Date.now())) return "";
-  if (that === ymd(Date.now() + 864e5)) return "tomorrow";
-  return new Date(iso).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: TZ });
+  if (that === ymd(Date.now() + 864e5)) return t("tomorrow");
+  return new Date(iso).toLocaleDateString(locale(), { weekday: "short", day: "numeric", month: "short", timeZone: TZ });
 }
 
 /** Straight-line distance in metres between two [lat, lon] points. */

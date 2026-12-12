@@ -46,7 +46,7 @@ Other hosts that run Node.js (Railway, Fly.io, Koyeb) also work: the start comma
 | Setting | What it does |
 |---|---|
 | `GROQ_API_KEY` | AI for understanding questions (or `ANTHROPIC_API_KEY`) |
-| `MODEL` | AI model, e.g. `openai/gpt-oss-120b`, `openai/gpt-oss-20b`, `llama-3.1-8b-instant` |
+| `MODEL` | AI model, e.g. `openai/gpt-oss-120b`, `openai/gpt-oss-20b`, `qwen/qwen3.8-27b` |
 | `USER_AGENT` | App name and **your contact email**, required by Transitous |
 | `ASK_LIMIT` / `REFRESH_LIMIT` | Requests per visitor per hour (protects your AI key) |
 | `TRANSITOUS_URL` | Route planner. Point it at your own MOTIS server for heavy or commercial use |

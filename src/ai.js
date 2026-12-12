@@ -9,13 +9,31 @@ export async function askAI(prompt, { maxTokens = 300, json = false } = {}) {
   return ai.provider === "groq" ? askGroq(prompt, maxTokens, json) : askClaude(prompt, maxTokens);
 }
 
+// Used when the configured Groq model has been retired (Groq removes old models from time to time).
+const GROQ_FALLBACK_MODEL = "openai/gpt-oss-120b";
+
 async function askGroq(prompt, maxTokens, json) {
-  const thinks = ai.model.includes("gpt-oss"); // these models "think" first: give room, keep thinking short
-  const res = await fetch(ai.groqUrl, {
+  const res = await groqRequest(ai.model, prompt, maxTokens, json);
+  if (res.status === 404 && ai.model !== GROQ_FALLBACK_MODEL) {
+    const body = await res.text();
+    if (!body.includes("model_not_found")) throw new Error(`Groq API error 404: ${body}`);
+    console.warn(`Groq model "${ai.model}" is not available – switching to "${GROQ_FALLBACK_MODEL}". Update MODEL in .env.`);
+    ai.model = GROQ_FALLBACK_MODEL;
+    return askGroq(prompt, maxTokens, json);
+  }
+  if (!res.ok) throw new Error(`Groq API error ${res.status}: ${await res.text()}`);
+  const data = await res.json();
+  console.log(`AI used ${data.usage?.total_tokens ?? "?"} tokens`);
+  return data.choices?.[0]?.message?.content || "";
+}
+
+function groqRequest(model, prompt, maxTokens, json) {
+  const thinks = model.includes("gpt-oss"); // these models "think" first: give room, keep thinking short
+  return fetch(ai.groqUrl, {
     method: "POST",
     headers: { Authorization: `Bearer ${ai.groqKey}`, "content-type": "application/json" },
     body: JSON.stringify({
-      model: ai.model,
+      model,
       temperature: 0.2,
       messages: [{ role: "user", content: prompt }],
       ...(thinks
@@ -24,10 +42,6 @@ async function askGroq(prompt, maxTokens, json) {
       ...(json ? { response_format: { type: "json_object" } } : {}),
     }),
   });
-  if (!res.ok) throw new Error(`Groq API error ${res.status}: ${await res.text()}`);
-  const data = await res.json();
-  console.log(`AI used ${data.usage?.total_tokens ?? "?"} tokens`);
-  return data.choices?.[0]?.message?.content || "";
 }
 
 async function askClaude(prompt, maxTokens) {

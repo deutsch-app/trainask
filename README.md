@@ -23,6 +23,7 @@ You get every connection with platforms, which side of the street to stand on, c
 - **Catch-it pace coach.** It tells you whether to walk, walk fast, jog or run to make a change, and uses GPS to track your speed live.
 - **Deutschlandticket mode.** Regional trains only.
 - **Low AI use.** Simple questions need no AI; answers are cached; live updates and summaries never use AI.
+- **Install it as an app** on Android, iPhone and computers – no app store needed (see below).
 - **Phone-first design.** Full-screen map with a bottom sheet you drag; dark mode; voice input.
 
 ## Run it on your computer
@@ -43,6 +44,16 @@ Get a free AI key at <https://console.groq.com/keys> and set `GROQ_API_KEY` in `
 **Render** (https://render.com): push this repository to GitHub, then go to *New → Blueprint* and pick the repository. `render.yaml` sets everything up. Render asks for your `GROQ_API_KEY` and stores it as a secret. You get an `https://…onrender.com` address, so GPS and the microphone work on phones.
 
 Other hosts that run Node.js (Railway, Fly.io, Koyeb) also work: the start command is `node server.js`, and the settings are the variables in `.env.example`.
+
+## Install as an app (Android, iPhone, computer)
+
+TrainAsk is a Progressive Web App: open the website once and add it to your home screen. It then opens full-screen with its own icon, like any other app, and updates itself whenever the site changes.
+
+- **Android (Chrome):** tap **+ App** at the top of the page (or menu ⋮ → *Install app*).
+- **iPhone / iPad:** in Safari tap *Share* (□↑) at the bottom; in Chrome, Edge or Firefox tap *Share* (□↑) in the address bar at the top (iOS 16.4 or newer). Then **Add to Home Screen**. The **+ App** button shows the right steps for the browser.
+- **Computer (Chrome / Edge):** click **+ App**, or the install icon in the address bar.
+
+Installing needs **HTTPS** (trainask.de and Render both have it; `localhost` works for testing). The files: `public/manifest.webmanifest` (name, colours, icons), `public/icons/`, `public/sw.js` (lets the page open offline; questions and live data always come fresh from the network) and `public/js/pwa.js` (the + App button).
 
 ## Settings (`.env`)
 
@@ -80,6 +91,9 @@ public/                   what the browser shows
   js/main.js              starts the page, runs a search (read this first)
   js/state.js             everything the page remembers
   js/i18n.js              all page texts in German / English, DE | EN switch
+  js/pwa.js               "install as app" button, starts the service worker
+  sw.js                   service worker: offline copy of the page (never of timetables)
+  manifest.webmanifest    app name, colours, icons for the home screen
   js/search.js            search box, buttons, voice
   js/understood.js        "I understood" box
   js/options.js           connection cards

@@ -9,7 +9,8 @@ import { handleAsk, handleRefresh } from "./handlers.js";
 const PUBLIC = path.join(ROOT, "public");
 const API = { "/api/ask": handleAsk, "/api/refresh": handleRefresh };
 const TYPES = { ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8",
-  ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon", ".json": "application/json" };
+  ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon", ".json": "application/json",
+  ".webmanifest": "application/manifest+json" };
 const MAX_BODY = 20_000; // bytes
 
 const sendJson = (res, status, data) => res.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(data));
@@ -56,7 +57,9 @@ function serveFile(res, urlPath) {
   if (!file.startsWith(PUBLIC + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) {
     return res.writeHead(404).end("Not found");
   }
-  res.writeHead(200, { "content-type": TYPES[path.extname(file)] || "application/octet-stream" });
+  const headers = { "content-type": TYPES[path.extname(file)] || "application/octet-stream" };
+  if (urlPath === "/sw.js") headers["cache-control"] = "no-cache"; // so app updates are picked up right away
+  res.writeHead(200, headers);
   fs.createReadStream(file).pipe(res);
 }
 

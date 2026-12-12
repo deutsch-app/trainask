@@ -31,6 +31,10 @@ const TEXT = {
     "guide.next": "Weiter",
     "guide.done": "Fertig",
     "lang.aria": "Sprache",
+    "install.btn": "+ App",
+    "install.aria": "Als App installieren",
+    "install.ios": "So installierst du TrainAsk als App: Tippe in Safari unten auf „Teilen“ (□↑) und dann auf „Zum Home-Bildschirm“.",
+    "install.iosOther": "So installierst du TrainAsk als App: Tippe oben in der Adressleiste auf „Teilen“ (□↑) und dann auf „Zum Home-Bildschirm“. (Braucht iOS 16.4 oder neuer – sonst in Safari öffnen.)",
 
     // examples
     "ex.1": "nach München morgen um 9",
@@ -189,6 +193,10 @@ const TEXT = {
     "guide.next": "Next",
     "guide.done": "Done",
     "lang.aria": "Language",
+    "install.btn": "+ App",
+    "install.aria": "Install as an app",
+    "install.ios": "To install TrainAsk as an app: in Safari, tap “Share” (□↑) at the bottom, then “Add to Home Screen”.",
+    "install.iosOther": "To install TrainAsk as an app: tap “Share” (□↑) in the address bar at the top, then “Add to Home Screen”. (Needs iOS 16.4 or newer – otherwise open it in Safari.)",
 
     "ex.1": "to Munich tomorrow at 9",
     "ex.1h": "Plain language, any time",

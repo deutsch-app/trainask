@@ -5,12 +5,12 @@
 
 import { hm, metersBetween } from "./util.js";
 import { t } from "./i18n.js";
-import { isWalk, stopWord, tripKey } from "./transport.js";
+import { isWalk, stopWord } from "./transport.js";
+import { paceFor } from "./pace.js";
 
 const TAG = "trainask-trip";
 const DETOUR = 1.3;                                  // real paths are ~30% longer than a straight line
-const SPEEDS = [["walk", 1.3], ["jog", 2.8], ["run", 4.2]]; // m/s
-let on = false, last = "", lastShown = 0, warnedExit = "";
+let on = false, last = "";
 
 const supported = () => "Notification" in window && "serviceWorker" in navigator;
 
@@ -20,6 +20,9 @@ export async function startNotify() {
   if (Notification.permission === "default") { try { await Notification.requestPermission(); } catch {} }
   on = Notification.permission === "granted";
   last = "";
+  // only ever one notification: clear anything older from this app
+  const reg = await navigator.serviceWorker.getRegistration();
+  (await reg?.getNotifications())?.forEach((n) => n.close());
 }
 
 export async function stopNotify() {
@@ -29,50 +32,108 @@ export async function stopNotify() {
   (await reg?.getNotifications({ tag: TAG }))?.forEach((n) => n.close());
 }
 
-function leaveBy(meters, dep) {
-  const need = (s) => new Date(new Date(dep) - 20000 - (meters * DETOUR / s) * 1000);
-  const now = Date.now();
-  const parts = SPEEDS.map(([k, s]) => [k, need(s)]).filter(([, d]) => d > now - 30000);
-  return parts.length ? parts.map(([k, d]) => `${t(`ntf.${k}`)} ${hm(d.toISOString())}`).join(" · ") : t("ntf.tooLate");
+/** Text progress bar, like a ride-hailing card: 🚶━━━━●┈┈┈┈ 🚆 */
+function bar(f, from, to) {
+  const N = 12, k = Math.round(Math.min(1, Math.max(0, f)) * (N - 1));
+  return `${from} ${"━".repeat(k)}●${"┈".repeat(N - 1 - k)} ${to}`;
 }
+
+// ---- The Uber-style picture: drawn on a canvas each update (Android puts it in the notification) ----
+const canvas = (w, h) => Object.assign(document.createElement("canvas"), { width: w, height: h });
+const minText = (n) => (n === "!" ? "!" : String(n));
+
+/** Small square icon: the minutes left, big. */
+function minutesIcon(c) {
+  const el = canvas(192, 192), g = el.getContext("2d");
+  g.fillStyle = c.color; g.beginPath(); g.roundRect(0, 0, 192, 192, 44); g.fill();
+  g.fillStyle = "#fff"; g.textAlign = "center";
+  g.font = "800 96px Inter, system-ui, sans-serif"; g.fillText(minText(c.n), 96, c.n === "!" ? 130 : 112);
+  if (c.n !== "!") { g.font = "700 34px Inter, system-ui, sans-serif"; g.fillText("min", 96, 156); }
+  return el.toDataURL("image/png");
+}
+
+/** Wide card: headline, one line of detail, and a progress track with the moving icon. */
+function cardImage(title, c) {
+  const W = 720, H = 300, el = canvas(W, H), g = el.getContext("2d");
+  g.fillStyle = "#fff"; g.fillRect(0, 0, W, H);
+  g.fillStyle = "#111827"; g.font = "800 44px Inter, system-ui, sans-serif";
+  const [head, ...rest] = title.split(" ");                           // "6 min until …": number in colour
+  g.fillStyle = c.color; g.fillText(head, 40, 78);
+  const hw = g.measureText(head + " ").width;
+  g.fillStyle = "#111827"; g.font = "700 40px Inter, system-ui, sans-serif";
+  g.fillText(fit(g, rest.join(" "), W - 80 - hw), 40 + hw, 78);
+  g.fillStyle = "#6b7280"; g.font = "500 30px Inter, system-ui, sans-serif";
+  g.fillText(fit(g, c.sub, W - 80), 40, 130);
+  const x0 = 70, x1 = W - 90, y = 215, f = Math.min(1, Math.max(0, c.f)), x = x0 + (x1 - x0) * f;
+  g.lineCap = "round";
+  g.strokeStyle = "#d1d5db"; g.lineWidth = 8; g.setLineDash([2, 18]);     // the way still to go: dots
+  g.beginPath(); g.moveTo(x, y); g.lineTo(x1, y); g.stroke();
+  g.setLineDash([]); g.strokeStyle = c.color; g.lineWidth = 14;          // done: solid colour
+  g.beginPath(); g.moveTo(x0, y); g.lineTo(x, y); g.stroke();
+  g.fillStyle = "#e5e7eb"; g.beginPath(); g.arc(x0, y, 10, 0, 7); g.fill(); // start
+  g.fillStyle = "#fff"; g.strokeStyle = c.color; g.lineWidth = 6;         // you
+  g.beginPath(); g.arc(x, y, 34, 0, 7); g.fill(); g.stroke();
+  g.font = "38px system-ui, 'Apple Color Emoji', 'Segoe UI Emoji', sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
+  g.fillText(c.a, x, y + 2);
+  g.fillText(c.b, x1 + 40, y + 2);                                      // where you're going
+  return el.toDataURL("image/png");
+}
+function fit(g, s, w) {
+  if (g.measureText(s).width <= w) return s;
+  while (s.length > 1 && g.measureText(s + "…").width > w) s = s.slice(0, -1);
+  return s + "…";
+}
+
+const startDist = new Map(); // how far you were from each boarding point when the guide began (for the bar)
+const RIDE = { BUS: "🚌", COACH: "🚌", TRAM: "🚊", SUBWAY: "🚇", SUBURBAN: "🚈", FERRY: "⛴️" };
+const rideIcon = (leg) => RIDE[leg.mode] || "🚆";
 
 /** Called by the coach on every update. `where` from tracker.js (may be null without GPS). */
 export async function updateNotify(trip, where, pos, now = Date.now()) {
   if (!on || !trip || Notification.permission !== "granted") return;
   const legs = trip.legs;
-  let li = where && where.li >= 0 ? where.li : legs.findIndex((l) => !isWalk(l) && new Date(l.dep) > now);
+  const li = where && where.li >= 0 ? where.li : legs.findIndex((l) => !isWalk(l) && new Date(l.dep) > now);
   const ride = legs[li];
   if (!ride || where?.state === "done") return stopNotify();
   const state = where?.state || "plan";
-  const track = ride.track ? ` · ${stopWord(ride)} ${ride.track}` : "";
   const mins = (iso) => Math.max(0, Math.round((new Date(iso) - now) / 60000));
+  const where2 = ride.track ? `${stopWord(ride)} ${ride.track}` : ride.from;
 
-  let title, body, loud = false;
+  let title, body, card; // card: the picture (Android) – { n, sub, f, a, b, color }
   if (state === "onboard") {
-    title = t("ntf.onboard", { line: ride.line, to: ride.to, time: hm(ride.arr) });
-    body = t("ntf.exitIn", { n: mins(ride.arr) });
-    const exitKey = `${tripKey(trip)}#${li}`;
-    if (mins(ride.arr) <= 2 && warnedExit !== exitKey) { warnedExit = exitKey; loud = true; title = t("ntf.exitNow", { to: ride.to }); }
+    const n = mins(ride.arr);
+    title = n <= 1 ? t("ntf.exitNow", { to: ride.to }) : t("ntf.toStop", { n, to: ride.to });
+    const f = (now - new Date(ride.dep)) / Math.max(1, new Date(ride.arr) - new Date(ride.dep));
+    body = `${t("ntf.onLine", { line: ride.line, time: hm(ride.arr) })}\n${bar(f, rideIcon(ride), "🏁")}`;
+    card = { n, sub: t("ntf.onLine", { line: ride.line, time: hm(ride.arr) }), f, a: rideIcon(ride), b: "🏁", color: "#2563eb" };
   } else if (state === "missed") {
     title = t("ntf.missed", { line: ride.line });
     body = t("ntf.missedTap");
-    loud = true;
+    card = { n: "!", sub: body, f: 0, a: "⛔", b: rideIcon(ride), color: "#d62828" };
   } else {
-    title = t("ntf.catch", { line: ride.line, time: hm(ride.dep), from: ride.from }) + track;
-    if (state === "atStop") body = t("ntf.atStop", { n: mins(ride.dep) });
-    else if (pos && ride.fromPos) {
-      const m = metersBetween([pos.lat, pos.lon], ride.fromPos);
-      body = `${t("ntf.in", { n: mins(ride.dep), m: Math.round(m * DETOUR) })}\n${t("ntf.leaveBy")} ${leaveBy(m, ride.dep)}`;
-    } else body = t("ntf.inOnly", { n: mins(ride.dep) });
+    const n = mins(ride.dep);
+    title = t("ntf.leaves", { n, line: ride.line });
+    if (state === "atStop" || !pos || !ride.fromPos) {
+      body = `${state === "atStop" ? t("ntf.here") : ride.from} · ${where2}\n${bar(state === "atStop" ? 1 : 0, "🚶", rideIcon(ride))}`;
+      card = { n, sub: body.split("\n")[0], f: state === "atStop" ? 1 : 0, a: "🚶", b: rideIcon(ride), color: "#1d7a3a" };
+    } else {
+      const m = metersBetween([pos.lat, pos.lon], ride.fromPos) * DETOUR;
+      const k = `${li}@${ride.dep}`;
+      if (!startDist.has(k) || startDist.get(k) < m) startDist.set(k, m);
+      const p = paceFor(m, (new Date(ride.dep) - now) / 1000 - 20);
+      body = `${p.icon} ${p.label} · ${t("ntf.to", { m: Math.round(m / 10) * 10, where: where2 })}\n${bar(1 - m / startDist.get(k), p.icon, rideIcon(ride))}`;
+      card = { n, sub: body.split("\n")[0], f: 1 - m / startDist.get(k), a: p.icon, b: rideIcon(ride), color: p.color };
+    }
   }
 
-  const key = title + body;
-  if (key === last && now - lastShown < 60000 && !loud) return; // nothing new
-  last = key; lastShown = now;
+  if (title + body === last) return; // nothing changed
+  last = title + body;
+  // same tag = the one notification is replaced in place, silently (no sound, no pop-up, no vibration)
   const reg = await navigator.serviceWorker.ready;
   reg.showNotification(title, {
-    body, tag: TAG, renotify: loud, silent: !loud, requireInteraction: false,
-    icon: "/icons/icon-192.png", badge: "/icons/favicon-32.png", vibrate: loud ? [200, 100, 200] : undefined,
+    body, tag: TAG, renotify: false, silent: true,
+    icon: card ? minutesIcon(card) : "/icons/icon-192.png", badge: "/icons/favicon-32.png",
+    image: card ? cardImage(title, card) : undefined, // Android shows it as a big picture; iPhone ignores it
     data: { url: location.pathname + location.search },
   }).catch(() => {});
 }

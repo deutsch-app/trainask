@@ -55,12 +55,12 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .app{display:grid;grid-template-columns:minmax(0,460px) minmax(0,1fr);height:100vh}
 .side{overflow-y:auto;overflow-x:clip;padding:20px 20px 40px;scroll-behavior:smooth;border-right:1px solid var(--line);background:var(--bg)}
 .mapcol{position:relative}
-#map{position:absolute;inset:0;background:light-dark(#e5e7eb,#15181e)}
+#map{position:absolute;inset:0;background:light-dark(#e5e7eb,#1f232b)}
 .mapbtns{position:absolute;right:12px;top:12px;z-index:500;display:flex;flex-direction:column;gap:8px}
 .mapbtns button{background:var(--panel);box-shadow:var(--shadow);border-radius:12px;padding:10px 14px;font-weight:700;font-size:14px;min-height:44px}
 /* plain OpenStreetMap tiles: softer colours so the route stands out, and a dark version in dark mode */
-body.osm .leaflet-tile-pane{filter:saturate(.55) contrast(.95) brightness(1.04)}
-@media (prefers-color-scheme:dark){body.osm .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) saturate(.4) brightness(.9) contrast(.9)}}
+body.osm .leaflet-tile-pane{filter:grayscale(.85) contrast(.9) brightness(1.07)}
+@media (prefers-color-scheme:dark){body.osm .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) grayscale(.85) brightness(.8) contrast(.85)}}
 .maphint{position:absolute;left:12px;bottom:24px;z-index:500;background:var(--panel);box-shadow:var(--shadow);border-radius:12px;padding:8px 12px;font-size:14px;max-width:min(360px,70%)}
 .maphint:empty,body.guiding .maphint{display:none}
 .grab{display:none}
@@ -286,3 +286,5 @@ h1,h2,h3,.opt .t,.brand b{font-weight:700;letter-spacing:-.015em}
 .pickbox button:hover{border-color:var(--red)}
 .pickbg{background:rgb(15 17 21/.5);backdrop-filter:blur(2px)}
 .installbtn{border-radius:8px}
+/* Dark mode: OpenFreeMap's dark style is very dark – lift it a little so streets and names are easier to see */
+@media (prefers-color-scheme:dark){.leaflet-gl-layer{filter:brightness(1.12)}}

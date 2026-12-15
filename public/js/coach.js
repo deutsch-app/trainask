@@ -11,6 +11,7 @@ import { paceFor, PACES } from "./pace.js";
 import { whereAmI, nextStop } from "./tracker.js";
 import { showAlert, findAnotherWay } from "./live.js";
 import { followGuide } from "./guide.js";
+import { updateNotify, initNotify } from "./notify.js";
 
 const DETOUR = 1.3; // real paths are ~30% longer than a straight line
 const IMPOSSIBLE = PACES.length - 1;
@@ -74,12 +75,14 @@ export function updateCoach() {
   const hide = () => { el.hidden = true; el.classList.remove("tap"); };
   const now = Date.now();
   const gpsFresh = state.lastFix && now - state.lastFix.t < 60_000 && (state.accuracy ?? 0) < 300;
-  if (!state.pos || !gpsFresh) { setMeIcon(null); return hide(); }
+  const hasTrip = state.trips.length && state.lastQuery;
+  if (!state.pos || !gpsFresh) { setMeIcon(null); if (hasTrip) updateNotify(currentTrip(), null, null, now); return hide(); }
   if (!state.trips.length || !state.lastQuery) { setMeIcon(travelIcon(null)); return hide(); }
 
   const trip = currentTrip(), legs = trip.legs;
   const where = whereAmI(legs, state.pos, now, { accuracy: state.accuracy ?? 30, speed: state.moveSpeed });
   setMeIcon(travelIcon(where, legs));
+  updateNotify(trip, where, state.pos, now);
   if (where.li < 0) return hide();
   const ride = legs[where.li];
 
@@ -111,5 +114,6 @@ export function updateCoach() {
 
 export function initCoach() {
   setInterval(updateCoach, 5000);
+  initNotify(updateCoach);
   $("coach").addEventListener("click", () => { if ($("coach").classList.contains("tap")) findAnotherWay(); });
 }

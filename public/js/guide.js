@@ -1,6 +1,7 @@
 // "Guide me": one big step at a time, with the map following along. Swipe or use arrow keys.
 
 import { $, esc, hm, dur, isPhone, buzz } from "./util.js";
+import { startNotify, stopNotify } from "./notify.js";
 import { colorOf, isWalk, isRoad, stopWord, vehiclesWord, stepText, sign } from "./transport.js";
 import { t } from "./i18n.js";
 import { state, currentTrip } from "./state.js";
@@ -89,6 +90,7 @@ function go(delta) {
 }
 
 function openGuide() {
+  startNotify(); // trip in the notification bar (asks permission the first time)
   steps = buildSteps(currentTrip());
   index = 0;
   direction = "next";
@@ -120,6 +122,7 @@ export function refreshGuide() {
 export function closeGuide() {
   if ($("guide").hidden) return;
   $("guide").hidden = true;
+  stopNotify();
   document.body.classList.remove("guiding");
   state.activeLeg = null;
   setSnap("half");

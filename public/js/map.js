@@ -29,16 +29,27 @@ export function initMap() {
 
 /** Put the map background (CARTO or OpenStreetMap) on a Leaflet map – also used by the small live-position map. */
 export function addTiles(m) {
+  // Clean CARTO styles that match the app: Positron (light grey) / Dark Matter (charcoal), following light/dark mode.
+  // Default: OpenFreeMap (free, no key, no limits) – "positron" light grey / "dark", following light/dark mode.
+  // CARTO_KEY on the server: CARTO instead. If the vector map can't run (no WebGL): OpenStreetMap in grey.
   getConfig().then(({ cartoKey }) => {
     const osm = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
-    if (cartoKey) {
-      const style = matchMedia("(prefers-color-scheme: dark)").matches ? "dark_all" : "voyager";
-      L.tileLayer(`https://basemaps.cartocdn.com/rastertiles/${style}/{z}/{x}/{y}{r}.png?key=${encodeURIComponent(cartoKey)}`,
-        { maxZoom: 20, attribution: `${osm} &copy; <a href="https://carto.com/attributions">CARTO</a>` }).addTo(m);
-    } else {
+    const dark = matchMedia("(prefers-color-scheme: dark)");
+    if (!cartoKey && L.maplibreGL && window.maplibregl?.supported?.() !== false) {
+      const style = () => `https://tiles.openfreemap.org/styles/${dark.matches ? "fiord" : "positron"}`;
+      const gl = L.maplibreGL({ style: style(), attribution: `<a href="https://openfreemap.org">OpenFreeMap</a> &copy; <a href="https://www.openmaptiles.org/">OpenMapTiles</a> ${osm}` }).addTo(m);
+      dark.addEventListener?.("change", () => gl.getMaplibreMap().setStyle(style()));
+      return;
+    }
+    if (!cartoKey) {
       L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: osm }).addTo(m);
       document.body.classList.add("osm"); // softer colours / dark version via CSS
+      return;
     }
+    const key = `?key=${encodeURIComponent(cartoKey)}`;
+    const url = () => `https://{s}.basemaps.cartocdn.com/rastertiles/${dark.matches ? "dark_all" : "light_all"}/{z}/{x}/{y}{r}.png${key}`;
+    const layer = L.tileLayer(url(), { maxZoom: 20, subdomains: "abcd", attribution: `${osm} &copy; <a href="https://carto.com/attributions">CARTO</a>` }).addTo(m);
+    dark.addEventListener?.("change", () => layer.setUrl(url())); // phone switched to dark mode
   });
 }
 

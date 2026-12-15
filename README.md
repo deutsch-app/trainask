@@ -64,7 +64,7 @@ Installing needs **HTTPS** (trainask.de and Render both have it; `localhost` wor
 | `USER_AGENT` | App name and **your contact email**, required by Transitous |
 | `ASK_LIMIT` / `REFRESH_LIMIT` | Requests per visitor per hour (protects your AI key) |
 | `TRANSITOUS_URL` | Route planner. Point it at your own MOTIS server for heavy or commercial use |
-| `CARTO_KEY` | Optional, for a nicer map style |
+| `CARTO_KEY` | Optional. The map uses [OpenFreeMap](https://openfreemap.org) by default (free, no key). Set this to use CARTO instead |
 
 **Never commit `.env`.** It's in `.gitignore`.
 
@@ -122,7 +122,7 @@ search box -> main.js ask() -> POST /api/ask -> handlers.js
 ## Data and credits
 
 - **Routing and live data:** [Transitous](https://transitous.org), a community-run service built on [MOTIS](https://github.com/motis-project/motis), using open timetable data. Transitous is meant for **open-source, non-commercial** apps with light use. For heavy or commercial use, run your own MOTIS server.
-- **Maps:** © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors. Tiles follow the [OSM tile usage policy](https://operations.osmfoundation.org/policies/tiles/). For a busy public app, use a tile provider (`CARTO_KEY`, or another provider).
+- **Maps:** © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, map style by [OpenFreeMap](https://openfreemap.org) © [OpenMapTiles](https://www.openmaptiles.org/). Free, no key, commercial use allowed.
 - **Map library:** [Leaflet](https://leafletjs.com).
 - **AI:** Groq or Anthropic Claude, for understanding questions only.
 

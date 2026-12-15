@@ -3,7 +3,9 @@
 export const state = {
   // you
   pos: null,            // { lat, lon } from GPS
-  mySpeed: null,        // metres per second, smoothed (for the pace coach)
+  mySpeed: null,        // walking speed, metres per second, smoothed (for the pace coach)
+  moveSpeed: null,      // any speed incl. trains, m/s (to tell "on board" from "on foot")
+  accuracy: null,       // GPS accuracy in metres
   lastFix: null,        // last GPS fix { lat, lon, t }
 
   // the search

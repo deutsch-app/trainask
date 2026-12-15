@@ -32,8 +32,13 @@ const NEEDS_AI = new RegExp("(?<!\\p{L})(" + [
 const TO_WORDS = "to|nach|zum|zur|zu|in\\s+die|in\\s+den";
 const HAS_TO = new RegExp(`(^|\\s)(${TO_WORDS})\\s+\\S`, "i");
 
+// Signs the sentence is more than the quick reader can handle safely:
+//   "to X from Y" (start said last), "work: …", "my location", "home", long rambling place names.
+const COMPLEX = new RegExp(`[:;]|(^|\\s)(${TO_WORDS})\\s.+\\s(from|von|ab)\\s|\\b(work|office|home|my location|arbeit|büro|zuhause|nach hause|mein standort)\\b`, "i");
+const looksBroken = (q) => [q.from, q.to].some((x) => x && (x.split(/\s+/).length > 6 || /^(i|we|ich|wir)\b|\b(want|will|möchte)\b/i.test(x)));
+
 export function needsAI(text) {
-  return !HAS_TO.test(text) || NEEDS_AI.test(text);
+  return !HAS_TO.test(text) || NEEDS_AI.test(text) || COMPLEX.test(text) || looksBroken(readSimple(text));
 }
 
 /**
@@ -81,13 +86,35 @@ export function readSimple(text) {
   return { ...base, from, to: tidy(m[2]) };
 }
 
+// "work", "home", "my location" … are labels, not places. If the AI returns one as the destination,
+// take the place named with it: "to work my location: Monkey Drive Printing from …" -> "Monkey Drive Printing".
+const LABEL = /^(my\s+)?(work|office|job|home|location|my location|arbeit|büro|zuhause|mein standort|meine arbeit)$/i;
+function placeAfterLabel(text) {
+  const m = text.match(/:\s*(.+?)(?:\s+(?:from|von|ab)\s+.*)?$/i)
+    || text.match(/\b(?:work|office|job|arbeit|büro)\b[\s,]+(?:is|ist|at|bei|also|=)\s+(.+?)(?:\s+(?:from|von|ab)\s+.*)?$/i);
+  return m ? m[1].replace(/[,.;]+$/, "").trim() : null;
+}
+
 /** Safety net: if the AI's answer is missing or misplaces something, repair it from the sentence. */
+// "here" / "my current location (in Darmstadt)" = where the phone is
+const HERE = /^(here|hier|(my )?(current )?location|(my )?current position|mein( aktueller)? standort|aktueller standort|meine?( aktuelle)? position)(\s+(in|im)\s+[\p{L} .-]+)?$/iu;
+
 export function repairAIAnswer(q, text) {
   q = q && typeof q === "object" ? { ...q } : {};
   q.to = q.to || q.destination || q.dest || null;
   q.from = q.from ?? q.origin ?? null;
-  if (typeof q.from === "string" && /^(null|none|here|current location|my location|hier|aktueller standort|mein standort)$/i.test(q.from.trim())) q.from = null;
+  if (typeof q.from === "string" && (/^(null|none)$/i.test(q.from.trim()) || HERE.test(q.from.trim()))) q.from = null;
+  // "from my current location in Darmstadt" -> the AI may answer "Darmstadt Hbf", but they mean where the phone is
+  const hereIn = text.match(/(?:current location|my location|aktuellen? standort|mein(?:em)? standort)\s+(?:in|im)\s+([\p{L}-]+)/iu);
+  if (hereIn && typeof q.from === "string" && q.from.toLowerCase().startsWith(hereIn[1].toLowerCase())) q.from = null;
   if (!q.to && q.from && /^\s*(to|nach|zum|zur|zu)\s/i.test(text)) [q.to, q.from] = [q.from, null]; // put in the wrong field
+  if (typeof q.to === "string" && LABEL.test(q.to.trim())) q.to = placeAfterLabel(text) || q.to; // "work" -> the place named
+  if (!q.from) { // start said at the end ("to X from Y") but the AI dropped it
+    // only for one short sentence – in a long text "from …" is usually something else ("memories from my childhood")
+    const m = text.match(/(?:^|\s)(?:to|nach|zum|zur|zu)\s[^.!?;\n]+?\s(?:from|von|ab)\s+([^.!?;\n]+?)[\s.!?]*$/i);
+    const start = m && m[1].replace(/\s+/g, " ");
+    if (start && start.split(" ").length <= 6 && !HERE.test(start)) q.from = start;
+  }
   if (!q.to || !String(q.to).trim()) {
     const simple = readSimple(text);
     q.to = simple.to;
@@ -97,10 +124,19 @@ export function repairAIAnswer(q, text) {
 }
 
 /** AI reading + repair + real dates. */
-async function readWithAI(text) {
-  const q = repairAIAnswer(await readTripWithAI(text), text);
+function withTime(q) {
   q.time = whenFrom(q.day, q.clock) || (q.time && !isNaN(new Date(q.time)) ? q.time : null);
   if (q.time && q.arriveBy && q.early > 0) q.time = new Date(new Date(q.time) - q.early * 60000).toISOString(); // "be there 10 min early"
+  return q;
+}
+
+async function readWithAI(text) {
+  const raw = await readTripWithAI(text);
+  const q = withTime(repairAIAnswer(raw, text));
+  delete q.trips;
+  // Several trips in one message ("to X … and to Y …"): keep them all, the user picks one.
+  const trips = (raw.trips || []).filter((x) => x.to).map((x) => withTime(repairAIAnswer(x, text)));
+  if (trips.length > 1) q.trips = trips;
   return q;
 }
 

@@ -4,7 +4,8 @@ import { $ } from "./util.js";
 import { t } from "./i18n.js";
 import { state } from "./state.js";
 import { showMe } from "./map.js";
-import { trackSpeed, updateCoach } from "./pace.js";
+import { trackSpeed } from "./pace.js";
+import { updateCoach } from "./coach.js";
 
 /** key: text key, so the line follows language changes (applyStatic re-reads data-i18n). */
 function setStatus(ok, key) {
@@ -22,6 +23,7 @@ export function initLocation() {
   navigator.geolocation.watchPosition(
     (p) => {
       const fix = { lat: p.coords.latitude, lon: p.coords.longitude, t: p.timestamp || Date.now() };
+      state.accuracy = p.coords.accuracy; // metres – rough inside stations and trains
       if (first) {
         first = false;
         state.lastFix = fix;

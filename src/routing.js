@@ -62,7 +62,7 @@ export function decodePolyline(str, precision = 6) {
 const latLon = (p) => (p && p.lat != null ? [p.lat, p.lon] : null);
 
 /** One leg of a trip: a ride (train, bus …) or a walk. */
-function toLeg(l) {
+export function toLeg(l) {
   return {
     mode: l.mode,                                   // WALK, BUS, SUBWAY, REGIONAL_RAIL …
     tripId: l.tripId || "",
@@ -70,6 +70,8 @@ function toLeg(l) {
     headsign: l.headsign || "",                     // "towards …"
     from: l.from?.name,
     to: l.to?.name,
+    fromStopId: l.from?.stopId || "",                // for "I took another one" (departures at this stop)
+    toStopId: l.to?.stopId || "",
     fromPos: latLon(l.from),                        // exact boarding point (each side of a street is its own stop)
     toPos: latLon(l.to),
     fromLevel: l.from?.level ?? null,               // floor inside a station: 0 street, -1/-2 underground
@@ -103,7 +105,7 @@ function toLeg(l) {
   };
 }
 
-function toTrip(it) {
+export function toTrip(it) {
   const legs = (it.legs || []).map(toLeg);
   return {
     start: it.startTime,

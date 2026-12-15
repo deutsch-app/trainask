@@ -7,7 +7,7 @@ const KINDS = {
   HIGHSPEED_RAIL: "train", LONG_DISTANCE: "train", NIGHT_RAIL: "train", REGIONAL_FAST_RAIL: "train", REGIONAL_RAIL: "train", RAIL: "train",
   SUBURBAN: "S-Bahn", SUBWAY: "U-Bahn", TRAM: "tram", BUS: "bus", COACH: "bus", FERRY: "ferry", WALK: "walk",
 };
-const COLORS = { train: "#d23c1f", "S-Bahn": "#2f6fd6", "U-Bahn": "#2f6fd6", tram: "#2f6fd6", ferry: "#2f6fd6", bus: "#1f8a4c", walk: "#8a847d" };
+const COLORS = { train: "#2563eb", "S-Bahn": "#0e9ac0", "U-Bahn": "#0e9ac0", tram: "#0e9ac0", ferry: "#0e9ac0", bus: "#1f8a4c", walk: "#8a847d" };
 
 /** "train" | "S-Bahn" | "U-Bahn" | "tram" | "bus" | "ferry" | "walk" (internal key, not shown) */
 export const kindOf = (mode) => KINDS[mode] || "train";

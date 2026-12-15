@@ -12,7 +12,7 @@ export const PACES = [
   { max: 1.8, key: "fast", icon: "🚶", color: "#7aa02c" },
   { max: 2.8, key: "jog", icon: "🏃", color: "#d99a00" },
   { max: 4.2, key: "run", icon: "🏃", color: "#d2601f" },
-  { max: Infinity, key: "no", icon: "⛔", color: "#c8371e" },
+  { max: Infinity, key: "no", icon: "⛔", color: "#d62828" },
 ].map((p) => ({ ...p, get label() { return t(`pace.${this.key}`); } }));
 const IMPOSSIBLE = PACES.length - 1;
 
@@ -64,9 +64,9 @@ export function paceCard(p) {
     ${gauge(p)}<div class="small" style="margin-top:4px">${detail}</div></div>`;
 }
 
-// ---- live coach: while you head to a platform, how fast must you go right now? ----
+// ---- your speed from GPS (used by coach.js) ----
 
-/** Feed a new GPS fix in; keeps a smoothed walking speed. */
+/** Feed a new GPS fix in. Keeps a smoothed walking speed (mySpeed) and any speed (moveSpeed – shows when you're on a train). */
 export function trackSpeed(fix, phoneSpeed) {
   let v = phoneSpeed;                                                      // m/s, many phones report it
   const last = state.lastFix;
@@ -74,47 +74,6 @@ export function trackSpeed(fix, phoneSpeed) {
     v = metersBetween([last.lat, last.lon], [fix.lat, fix.lon]) / ((fix.t - last.t) / 1000);
   }
   if (v != null && v >= 0 && v < 12) state.mySpeed = state.mySpeed == null ? v : state.mySpeed * 0.6 + v * 0.4; // smooth GPS jumps
+  if (v != null && v >= 0 && v < 90) state.moveSpeed = state.moveSpeed == null ? v : state.moveSpeed * 0.6 + v * 0.4;
   state.lastFix = fix;
-}
-
-/** The next ride you still have to board (not one you're already sitting on). */
-function nextRideToCatch(legs, now) {
-  return legs.findIndex((leg, i) => {
-    if (isWalk(leg) || !leg.fromPos || new Date(leg.dep) <= now) return false;
-    const prev = previousRide(legs, i);
-    return prev < 0 || new Date(legs[prev].arr) - 60000 <= now;
-  });
-}
-
-export function updateCoach() {
-  const el = $("coach");
-  const hide = () => { el.hidden = true; };
-  if (!state.pos || !state.trips.length || !state.lastQuery) return hide();
-
-  const legs = currentTrip().legs, now = Date.now();
-  const li = nextRideToCatch(legs, now);
-  if (li < 0) return hide();
-
-  const ride = legs[li];
-  const meters = metersBetween([state.pos.lat, state.pos.lon], ride.fromPos);
-  const secondsLeft = (new Date(ride.dep) - now) / 1000;
-  if (meters < 25 || meters > 3000 || secondsLeft > 45 * 60) return hide(); // already there, too far, or not leaving soon
-
-  const p = paceFor(meters * DETOUR, secondsLeft - 20);
-  let yourPace = "";
-  const gpsFresh = state.lastFix && now - state.lastFix.t < 15000;
-  if (gpsFresh && state.mySpeed > 0.4 && p.i < IMPOSSIBLE) {
-    const spare = secondsLeft - 20 - (meters * DETOUR) / state.mySpeed; // what's left when you arrive at this speed
-    yourPace = spare >= 0
-      ? `<br>${t("coach.ok", { kmh: (state.mySpeed * 3.6).toFixed(1), time: fmtSec(spare) })}`
-      : `<br>${t("coach.late", { time: fmtSec(-spare) })}`;
-  }
-  el.innerHTML = `<span class="cdot" style="background:${p.color}">${p.icon}</span>
-    <span>${p.i === IMPOSSIBLE ? t("coach.tooLate", { line: esc(ride.line) }) : t("coach.go", { pace: p.label, line: esc(ride.line) })}
-    <small>${t("coach.left", { m: Math.round(meters), time: fmtSec(secondsLeft) })}${yourPace}</small></span>`;
-  el.hidden = false;
-}
-
-export function initCoach() {
-  setInterval(updateCoach, 5000);
 }

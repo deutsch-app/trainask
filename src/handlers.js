@@ -23,6 +23,11 @@ export async function handleAsk(body) {
 
   let q = await understand(text);
   if (!q.to) throw new Error(msg(lang, "noDestination"));
+  if (q.trips) { // several trips in one message: plan the one the user picked, or ask which one
+    const pick = q.trips[Number(body.trip)];
+    if (!pick) return { choose: q.trips.map((x) => ({ from: x.from || null, to: x.to })) };
+    q = { ...pick };
+  }
 
   const understood = { from: null, to: null, time: null, arriveBy: false, prefer: null, dticket: false };
   const fail = failWith(understood);

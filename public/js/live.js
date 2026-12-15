@@ -63,6 +63,13 @@ function whatChanged(before, after) {
   return messages;
 }
 
+/** The ride you're on + a freshly planned rest = one trip. */
+function withHead(head, t) {
+  const legs = [...head, ...t.legs];
+  return { ...t, legs, start: head[0].dep, minutes: Math.round((new Date(t.end) - new Date(head[0].dep)) / 60000),
+    transfers: Math.max(0, legs.filter((l) => !isWalk(l)).length - 1) };
+}
+
 // ---- the alert at the top ----
 let hideTimer = null;
 export function showAlert(messages, { offerNewRoute = false } = {}) {
@@ -84,8 +91,12 @@ async function refresh() {
   busy = true;
   $("live").classList.add("busy");
   try {
-    const time = new Date(new Date(trip.start).getTime() - 5 * 60000).toISOString(); // a bit before, so it's surely included
-    const { trips } = await refreshServer({ ...state.lastQuery, time, arriveBy: false });
+    // After "I took another one" the ride you're on (head) stays in front; only the rest is planned again.
+    const { head = [], ...query } = state.lastQuery;
+    const restStart = trip.legs[head.length]?.dep || trip.start;
+    const time = new Date(new Date(restStart).getTime() - 5 * 60000).toISOString(); // a bit before, so it's surely included
+    const { trips: planned } = await refreshServer({ ...query, time, arriveBy: false });
+    const trips = head.length ? planned.map((t) => withHead(head, t)) : planned;
     lastCheck = Date.now();
 
     const fresh = trips.find((t) => tripKey(t) === tripKey(trip));
@@ -111,13 +122,14 @@ async function refresh() {
 }
 
 /** "Find another way": plan again from where you are now (or the original start), leaving now. */
-async function findAnotherWay() {
+export async function findAnotherWay() {
   hideAlert();
   const from = state.pos ? { name: t("loc.yours"), place: `${state.pos.lat},${state.pos.lon}` } : state.lastQuery.from;
+  const { head, ...query } = state.lastQuery; // a new plan from here: forget the ride from "I took another one"
   try {
-    const { trips } = await refreshServer({ ...state.lastQuery, from, time: new Date().toISOString(), arriveBy: false });
+    const { trips } = await refreshServer({ ...query, from, time: new Date().toISOString(), arriveBy: false });
     if (!trips.length) throw new Error(t("live.noOther"));
-    Object.assign(state, { trips, sel: 0, activeLeg: null, lastQuery: { ...state.lastQuery, from } });
+    Object.assign(state, { trips, sel: 0, activeLeg: null, lastQuery: { ...query, from } });
     state.answers = null;
     $("answer").innerHTML = `<span>${esc(t("live.newRoute", { n: trips.length }))}</span>`;
     renderOptions();

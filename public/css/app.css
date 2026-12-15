@@ -1,14 +1,14 @@
 :root{color-scheme:light dark;
-  --bg:light-dark(#f1eee9,#121110);--panel:light-dark(#fff,#1d1b19);--ink:light-dark(#1a1817,#f3efe9);--mute:light-dark(#6b655f,#a39c94);
-  --line:light-dark(#e2ddd6,#2e2a26);--red:#d23c1f;--soft:light-dark(#fbe9e4,#3a1d16);--ok:light-dark(#1d7a3a,#5cc17c);--warn:light-dark(#fff3cd,#3b3015);
-  --train:#d23c1f;--city:#2f6fd6;--bus:#1f8a4c;--walk:#8a847d;--r:16px;--shadow:0 1px 2px rgb(0 0 0/.06),0 8px 24px rgb(0 0 0/.08)}
+  --bg:light-dark(#f3f4f6,#0f1115);--panel:light-dark(#fff,#181b21);--ink:light-dark(#111827,#f3f4f6);--mute:light-dark(#6b7280,#9ca3af);--field:light-dark(#f1f3f5,#22262e);
+  --line:light-dark(#e5e7eb,#2a2e36);--red:light-dark(#2563eb,#60a5fa);--late:light-dark(#d62828,#ff6b6b);--soft:light-dark(#eff4ff,#1a2438);--ok:light-dark(#1d7a3a,#5cc17c);--warn:light-dark(#fff3cd,#3b3015);
+  --train:#2563eb;--city:#0e9ac0;--bus:#1f8a4c;--walk:#8a847d;--r:14px;--shadow:0 1px 2px rgb(16 24 40/.05),0 4px 12px rgb(16 24 40/.06)}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,-apple-system,"Segoe UI",Roboto,system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:clip}
 button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 :focus-visible{outline:3px solid var(--red);outline-offset:2px;border-radius:8px}
 .small{font-size:14px;color:var(--mute)}
-.late{color:var(--red);font-weight:700}.ontime{color:var(--ok);font-weight:700}
+.late{color:var(--late);font-weight:700}.ontime{color:var(--ok);font-weight:700}
 @keyframes rise{from{opacity:0;transform:translateY(14px)}}
 .anim{animation:rise .45s cubic-bezier(.2,.9,.3,1) both;animation-delay:var(--d,0ms)}
 .draw{stroke-dasharray:1;stroke-dashoffset:1;animation:draw 1.2s cubic-bezier(.4,0,.2,1) forwards;animation-delay:var(--d,0ms)}
@@ -55,7 +55,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .app{display:grid;grid-template-columns:minmax(0,460px) minmax(0,1fr);height:100vh}
 .side{overflow-y:auto;overflow-x:clip;padding:20px 20px 40px;scroll-behavior:smooth;border-right:1px solid var(--line);background:var(--bg)}
 .mapcol{position:relative}
-#map{position:absolute;inset:0;background:light-dark(#e8e4de,#1b1a18)}
+#map{position:absolute;inset:0;background:light-dark(#e5e7eb,#15181e)}
 .mapbtns{position:absolute;right:12px;top:12px;z-index:500;display:flex;flex-direction:column;gap:8px}
 .mapbtns button{background:var(--panel);box-shadow:var(--shadow);border-radius:12px;padding:10px 14px;font-weight:700;font-size:14px;min-height:44px}
 /* plain OpenStreetMap tiles: softer colours so the route stands out, and a dark version in dark mode */
@@ -76,6 +76,7 @@ body.osm .leaflet-tile-pane{filter:saturate(.55) contrast(.95) brightness(1.04)}
     background:var(--bg);box-shadow:0 -10px 40px rgb(0 0 0/.22);
     transform:translateY(var(--y,45%));transition:transform .55s cubic-bezier(.2,1.15,.3,1);will-change:transform}
   .side.dragging{transition:none}
+  .side.kb{bottom:auto;border-radius:0;transition:none}
   .sheethead{flex:none;padding:8px 18px 4px;touch-action:none;cursor:grab}
   .grab{display:block;width:46px;height:5px;border-radius:3px;background:var(--mute);opacity:.45;margin:0 auto 10px}
   .brand{margin-bottom:6px;gap:8px}.brand b{font-size:19px}.brand svg{width:24px;height:24px}
@@ -92,18 +93,23 @@ body.osm .leaflet-tile-pane{filter:saturate(.55) contrast(.95) brightness(1.04)}
 .brand{display:flex;align-items:center;gap:10px;margin-bottom:14px}
 .brand b{font-size:26px;font-weight:800;letter-spacing:-.02em}.brand b span{color:var(--red)}
 .brand svg{flex:none}
-  .search{display:flex;align-items:center;gap:6px;background:var(--panel);border:2px solid var(--ink);border-radius:999px;padding:5px 5px 5px 18px;box-shadow:var(--shadow)}
-  .search input{flex:1;border:0;background:none;color:var(--ink);font:inherit;font-size:17px;padding:10px 0;outline:none}
-  .search input::placeholder{color:var(--mute)}
+  .search{display:flex;align-items:flex-end;gap:6px;background:var(--panel);border:2px solid var(--ink);border-radius:26px;padding:5px 5px 5px 18px;box-shadow:var(--shadow)}
+  .search textarea{flex:1;align-self:center;border:0;background:none;color:var(--ink);font:inherit;font-size:17px;line-height:1.35;padding:10px 0;outline:none;resize:none;overflow-y:auto;max-height:6.9em;display:block;scrollbar-width:none}
+  .search textarea::-webkit-scrollbar{display:none}
+  .search.multi{flex-wrap:wrap;justify-content:flex-end;border-radius:22px;padding:8px 6px 6px 18px;row-gap:2px}
+  .search.multi textarea{flex-basis:100%;padding:4px 12px 0 0}
+  .search textarea::placeholder{color:var(--mute)}
+  .clearq{color:var(--mute);width:36px}
+  .iconbtn[hidden]{display:none}
   .iconbtn{width:46px;height:46px;border-radius:999px;display:grid;place-items:center;flex:none}
   #mic{color:var(--mute)}#mic.on{background:var(--soft);color:var(--red);animation:pulse 1.2s infinite}
-  @keyframes pulse{50%{box-shadow:0 0 0 8px rgb(210 60 31/.15)}}
+  @keyframes pulse{50%{box-shadow:0 0 0 8px rgb(29 95 209/.15)}}
   #go{background:var(--red);color:#fff}
   #go[disabled]{opacity:.6}
   .toggles{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 0}
   .tg{border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:8px 14px;font-size:14px;font-weight:500;min-height:40px;display:inline-flex;gap:6px;align-items:center}
   .tg[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-  .tg.dt[aria-pressed=true]{background:#ffd400;color:#1a1817;border-color:#ffd400}
+  .tg.dt[aria-pressed=true]{background:var(--red);color:#fff;border-color:var(--red)}
   #loc{font-size:13px;color:var(--mute);margin-top:10px;display:flex;align-items:center;gap:6px}
   #loc i{width:8px;height:8px;border-radius:50%;background:var(--mute);display:inline-block}
   #loc.ok i{background:var(--ok);box-shadow:0 0 0 4px rgb(29 122 58/.15)}
@@ -152,7 +158,7 @@ body.osm .leaflet-tile-pane{filter:saturate(.55) contrast(.95) brightness(1.04)}
   
   .jhead{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0 4px}
   .jhead h2{font-size:20px;margin:0}
-  .guideBtn{background:var(--red);color:#fff;border-radius:999px;padding:12px 18px;font-weight:700;display:inline-flex;gap:8px;align-items:center;min-height:46px;box-shadow:0 6px 18px rgb(210 60 31/.3)}
+  .guideBtn{background:var(--red);color:#fff;border-radius:999px;padding:12px 18px;font-weight:700;display:inline-flex;gap:8px;align-items:center;min-height:46px;box-shadow:0 6px 18px rgb(29 95 209/.3)}
   .tl{position:relative;margin-top:8px}
   .st{position:relative;display:grid;grid-template-columns:54px minmax(0,1fr);gap:0 12px;padding:0 0 4px}
   .st .rail{display:flex;flex-direction:column;align-items:center}
@@ -207,7 +213,7 @@ body.osm .leaflet-tile-pane{filter:saturate(.55) contrast(.95) brightness(1.04)}
 .gnav button{flex:1;min-height:52px;border-radius:14px;font-weight:800;font-size:16px;background:var(--bg)}
 .gnav button.next{background:var(--ink);color:var(--bg);flex:2}
 .gnav button[disabled]{opacity:.4}
-.mapdot{width:30px;height:30px;border-radius:50%;background:#fff;border:4px solid;display:grid;place-items:center;font:800 11px "Schibsted Grotesk",sans-serif;box-shadow:0 2px 8px rgb(0 0 0/.3)}
+.mapdot{width:30px;height:30px;border-radius:50%;background:#fff;border:4px solid;display:grid;place-items:center;font:700 11px Inter,system-ui,sans-serif;box-shadow:0 2px 8px rgb(0 0 0/.3)}
 .installbtn{margin-left:auto;font-size:12px;font-weight:700;color:var(--red);border:1px solid currentColor;border-radius:999px;padding:3px 9px;line-height:1.2}
 .installbtn:hover{background:var(--soft)}
 .installbtn[hidden]{display:none}
@@ -217,3 +223,66 @@ body.osm .leaflet-tile-pane{filter:saturate(.55) contrast(.95) brightness(1.04)}
 .langsw button+button::before{content:"|";color:var(--line);margin-right:8px;font-weight:400}
 .langsw button[aria-pressed=true]{color:var(--ink);font-weight:800}
 .langsw button:hover{color:var(--ink)}
+
+.coach.tap{cursor:pointer}
+.me.big{width:36px;height:36px;display:grid;place-items:center;font-size:19px;line-height:1;background:#fff;border-color:#2f6fd6}
+#switch{margin-top:12px}
+.swbox{background:var(--panel);border:2px solid var(--ink);border-radius:var(--r);padding:12px 14px;box-shadow:var(--shadow)}
+.swhead{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.swlist{display:grid;gap:6px;margin-top:8px;max-height:52vh;overflow-y:auto}
+.swlist button{display:flex;align-items:center;gap:10px;text-align:left;border:1px solid var(--line);border-radius:12px;padding:8px 10px;min-height:48px}
+.swlist button:hover{border-color:var(--ink)}
+.swlist button.gone{opacity:.8}
+.swto{display:flex;flex-direction:column;font-weight:600;line-height:1.25}.swto small{font-weight:400;color:var(--mute)}
+/* "Which trip?" popup when one question names several trips */
+.pickbg{position:fixed;inset:0;z-index:4000;background:rgb(0 0 0/.45);display:grid;place-items:center;padding:16px}
+.pickbox{background:var(--panel);color:var(--ink);border-radius:20px;box-shadow:var(--shadow);width:min(420px,100%);padding:18px;display:flex;flex-direction:column;gap:10px}
+.pickbox b{font-size:18px}
+.pickbox button{text-align:left;border:1px solid var(--line);border-radius:14px;padding:12px 14px;font-size:16px;font-weight:600;color:var(--ink);background:var(--bg)}
+.pickbox button span{color:var(--red)}
+.pickbox .pickno{text-align:center;border:0;background:none;color:var(--mute);font-weight:500}
+/* "Where is it now?" live-position popup */
+.vbox{width:min(520px,100%);gap:8px}
+.vhead{display:flex;align-items:center;gap:8px}.vhead b{flex:1}
+.pickbox .vx{border:0;background:none;padding:4px 8px;font-size:18px;color:var(--mute)}
+.vmap{height:min(50vh,340px);border-radius:14px;overflow:hidden}
+.vtxt{font-size:15px}.vtxt .late{color:var(--late)}.vtxt .ok{color:var(--ok)}
+.vnote{color:var(--mute);font-size:12px}
+.veh{border-color:var(--ink)}
+
+/* ---- Theme: calm, modern transit-app look (neutral surfaces, one blue accent) ---- */
+h1,h2,h3,.opt .t,.brand b{font-weight:700;letter-spacing:-.015em}
+.brand b{font-size:22px}.brand b span{color:var(--red)}
+.search{background:var(--field);border:1.5px solid transparent;border-radius:14px;box-shadow:none;padding:4px 4px 4px 16px;transition:border-color .15s,background .15s}
+.search:focus-within{background:var(--panel);border-color:var(--red);box-shadow:0 0 0 4px rgb(37 99 235/.12)}
+.search.multi{border-radius:14px}
+.iconbtn{width:42px;height:42px;border-radius:10px}
+#go{border-radius:10px}
+.tg{border-radius:10px;font-weight:600;background:var(--panel)}
+.tg[aria-pressed=true],.tg.dt[aria-pressed=true]{background:var(--soft);color:var(--red);border-color:var(--red)}
+.empty h1{font-size:28px}
+.ex button{border-radius:12px}
+.ex button:hover,.alts button:hover,.acts button:hover,.acts a:hover,.swlist button:hover{border-color:var(--red)}
+.und{box-shadow:none;border:1px solid var(--line)}
+.und .lbl{letter-spacing:.06em;font-size:11px}
+.route .dot{border-color:var(--red)}.route .dot.end{background:var(--red)}
+.ai{background:var(--soft);color:var(--ink);border:1px solid light-dark(#dbe6ff,#26375a);font-size:15px;line-height:1.5}
+.ai svg{color:var(--red)}
+.opt{border:1.5px solid var(--line);box-shadow:none}
+.opt[aria-pressed=true]{border-color:var(--red);box-shadow:0 0 0 3px rgb(37 99 235/.12)}
+.opt .t{font-size:20px}
+.card{border:1.5px solid var(--line)}
+.card.on{border-color:var(--red);box-shadow:0 0 0 3px rgb(37 99 235/.10)}
+.arrive .card{background:var(--soft);color:var(--ink);border-color:transparent}
+.sign{background:var(--ink);color:var(--panel)}
+.guideBtn{border-radius:12px;box-shadow:0 4px 14px rgb(37 99 235/.25)}
+.gnav button{border-radius:12px;font-weight:700}
+.gnav button.next{background:var(--red);color:#fff}
+.dots i.done{background:var(--red);opacity:.45}
+.gcard{border-radius:18px;box-shadow:0 12px 40px rgb(0 0 0/.22)}
+.swbox{border:1px solid var(--line)}
+.pickbox{border-radius:16px;box-shadow:0 12px 40px rgb(0 0 0/.25)}
+.pickbox button{border-radius:12px;background:var(--panel)}
+.pickbox button:hover{border-color:var(--red)}
+.pickbg{background:rgb(15 17 21/.5);backdrop-filter:blur(2px)}
+.installbtn{border-radius:8px}

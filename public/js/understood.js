@@ -34,7 +34,7 @@ export function showUnderstood(u) {
   ].filter(Boolean).join(" · ");
   $("und").innerHTML = `<div class="und anim"><div class="lbl">${t("und.label")}</div>
     <div class="route">${placeRow(t("und.from"), u.from, "fromPick")}${placeRow(t("und.to"), u.to, "toPick", true)}</div>
-    <div class="said">${esc(details)} · <i>"${esc(state.lastText)}"</i></div></div>`;
+    <div class="said">${esc(details)}</div></div>`;
 }
 
 /** onPick(): search again after the user chose a "Did you mean…" place. */

@@ -11,6 +11,7 @@ let routeLayer = null;
 let legLayers = [];      // one layer group per leg, so a step can be highlighted
 let routeBounds = null;
 let meMarker = null;
+let meIcon = null;       // emoji on your position (🚆 🚌 🚶 …) or null for the plain blue dot
 let onLegClick = () => {};
 
 /** What happens when a leg on the map is tapped (set by main.js). */
@@ -23,14 +24,19 @@ export function initMap() {
   $("fitBtn").addEventListener("click", showWholeRoute);
 
   // Map style: CARTO if a CARTO_KEY is set on the server, otherwise standard OpenStreetMap (no key needed)
+  addTiles(map);
+}
+
+/** Put the map background (CARTO or OpenStreetMap) on a Leaflet map – also used by the small live-position map. */
+export function addTiles(m) {
   getConfig().then(({ cartoKey }) => {
     const osm = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
     if (cartoKey) {
       const style = matchMedia("(prefers-color-scheme: dark)").matches ? "dark_all" : "voyager";
       L.tileLayer(`https://basemaps.cartocdn.com/rastertiles/${style}/{z}/{x}/{y}{r}.png?key=${encodeURIComponent(cartoKey)}`,
-        { maxZoom: 20, attribution: `${osm} &copy; <a href="https://carto.com/attributions">CARTO</a>` }).addTo(map);
+        { maxZoom: 20, attribution: `${osm} &copy; <a href="https://carto.com/attributions">CARTO</a>` }).addTo(m);
     } else {
-      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: osm }).addTo(map);
+      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: osm }).addTo(m);
       document.body.classList.add("osm"); // softer colours / dark version via CSS
     }
   });
@@ -101,6 +107,13 @@ function animateDrawing(line, li) {
   el.style.setProperty("--d", `${li * 180}ms`);
 }
 
+/** Change the symbol on your position (only redrawn when it changes). */
+export function setMeIcon(icon) {
+  if (icon === meIcon) return;
+  meIcon = icon;
+  meMarker?.setIcon(meDivIcon(icon));
+}
+
 export function clearRoute() {
   routeLayer?.clearLayers();
   legLayers = [];
@@ -149,14 +162,16 @@ export function focusLeg(leg, li, mode) {
 /** The small label in the map's corner. */
 export const setHint = (html) => { $("maphint").innerHTML = html; };
 
-/** Your position: a pulsing blue dot. */
+const meDivIcon = (icon) => icon
+  ? L.divIcon({ className: "", html: `<div class="me big">${icon}</div>`, iconSize: [36, 36], iconAnchor: [18, 18] })
+  : L.divIcon({ className: "", html: '<div class="me"></div>', iconSize: [18, 18], iconAnchor: [9, 9] });
+
+/** Your position: a pulsing blue dot, or how you travel right now (🚆 🚊 🚌 🏃 🚶). */
 export function showMe(pos, { center = false } = {}) {
   if (!map) return;
   if (meMarker) meMarker.setLatLng([pos.lat, pos.lon]).setTooltipContent(t("map.you"));
   else {
-    meMarker = L.marker([pos.lat, pos.lon], {
-      icon: L.divIcon({ className: "", html: '<div class="me"></div>', iconSize: [18, 18], iconAnchor: [9, 9] }), zIndexOffset: 1000,
-    }).bindTooltip(t("map.you")).addTo(map);
+    meMarker = L.marker([pos.lat, pos.lon], { icon: meDivIcon(meIcon), zIndexOffset: 1000 }).bindTooltip(t("map.you")).addTo(map);
   }
   if (center) flyTo([pos.lat, pos.lon], 14);
 }

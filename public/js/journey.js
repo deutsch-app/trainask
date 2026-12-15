@@ -7,6 +7,8 @@ import { state, currentTrip } from "./state.js";
 import { changePace, paceCard } from "./pace.js";
 import { focusLeg, showWholeRoute, setHint, flyTo } from "./map.js";
 import { getSnap, setSnap } from "./sheet.js";
+import { openSwitch } from "./switch.js";
+import { openVehicle } from "./vehicle.js";
 
 // ---- texts shared with guide mode ----
 
@@ -102,6 +104,8 @@ function rideCard(legs, li, ctx) {
       ${stops}
       <div class="sub" style="margin-top:8px">${t("ride.getOff", { to: esc(ride.to), time: hm(ride.arr) })}${ride.realTime ? delayBadge(ride.arr, ride.arrPlanned) : ""}${ride.toTrack ? ` · ${stopWordInline(ride)} ${esc(ride.toTrack)}` : ""}</div>
       <div class="acts"><button type="button" data-act="board" data-leg="${li}">${t("ride.where")}</button>
+        ${ride.tripId ? `<button type="button" data-act="veh" data-leg="${li}">${t("veh.btn")}</button>` : ""}
+        <button type="button" data-act="switch" data-leg="${li}">${t("switch.btn", { kind: kind })}</button>
         ${!open && ride.stops.length ? `<button type="button" data-leg="${li}">${t("ride.stops", { n: ride.stops.length })}</button>` : ""}</div>
     </div></div>`;
 }
@@ -167,6 +171,8 @@ function onTimelineClick(e) {
   const action = e.target.closest("[data-act]");
   if (action) {
     const li = +action.dataset.leg, leg = legs[li];
+    if (action.dataset.act === "switch") return openSwitch(li);
+    if (action.dataset.act === "veh") return openVehicle(leg);
     lowerSheet();
     focusLeg(leg, li, action.dataset.act);
     setHint(action.dataset.act === "board"

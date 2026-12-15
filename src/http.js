@@ -5,9 +5,11 @@ import fs from "node:fs";
 import path from "node:path";
 import { config, ROOT } from "./config.js";
 import { handleAsk, handleRefresh } from "./handlers.js";
+import { handleDepartures, handleSwitch } from "./switch.js";
+import { handleVehicle } from "./vehicle.js";
 
 const PUBLIC = path.join(ROOT, "public");
-const API = { "/api/ask": handleAsk, "/api/refresh": handleRefresh };
+const API = { "/api/ask": handleAsk, "/api/refresh": handleRefresh, "/api/departures": handleDepartures, "/api/switch": handleSwitch, "/api/vehicle": handleVehicle };
 const TYPES = { ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8",
   ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon", ".json": "application/json",
   ".webmanifest": "application/manifest+json" };

@@ -37,6 +37,10 @@ test("only questions with times or wishes need the AI", () => {
   assert.equal(needsAI("nach Köln, Ankunft bis 18 Uhr"), true);
   assert.equal(needsAI("zum Flughafen, wenig umsteigen"), true);
   assert.equal(needsAI("übermorgen nach Bonn"), true);
+  // labels like "work" / "my location", start said last, typos the quick reader can't untangle -> AI
+  assert.equal(needsAI("i want to fo to wokr my location : monkey drive primnting factory from neckastra 15 darmstad"), true);
+  assert.equal(needsAI("to Frankfurt Hbf from Darmstadt"), true);
+  assert.equal(needsAI("ich will zur Arbeit"), true);
 });
 
 test("quick reader understands simple German questions", () => {
@@ -73,4 +77,19 @@ test("a broken AI answer is repaired from the sentence", () => {
   assert.equal(repairAIAnswer({ from: "current location", to: "Bonn" }, "x").from, null);
   assert.equal(repairAIAnswer({ from: "Köln Dom", to: null }, "nach Köln Dom morgen").to, "Köln Dom");
   assert.equal(repairAIAnswer({ from: "aktueller Standort", to: "Bonn" }, "x").from, null);
+  // "work" is a label: use the place named after it
+  const friend = "i want to to go work my location: monkey drive printing factoey from neckastrasse 15  darmstadt";
+  assert.equal(repairAIAnswer({ from: "Neckarstraße 15, Darmstadt", to: "work" }, friend).to, "monkey drive printing factoey");
+  assert.equal(repairAIAnswer({ to: "Arbeit" }, "ich muss zur Arbeit, also Merck KGaA").to, "Merck KGaA");
+  assert.equal(repairAIAnswer({ to: "Bonn" }, "to work: Bonn").to, "Bonn"); // real places stay
+  assert.equal(repairAIAnswer({ from: null, to: "work" }, friend).from, "neckastrasse 15 darmstadt"); // start said last, AI dropped it
+  assert.equal(repairAIAnswer({ from: null, to: "Köln" }, "to Köln from here").from, null);
+});
+
+test("long story: 'from my childhood' is not the start, 'my current location in X' means here", () => {
+  const text = "I found a photo that reminded me of memories from my childhood. I also wanted to visit Monkeydrive Printing Factory in Frankfurt from my current location in Darmstadt. Then I went home.";
+  const q = repairAIAnswer({ from: "Darmstadt Hbf", to: "Monkeydrive Printing Factory, Frankfurt" }, text);
+  assert.equal(q.from, null);
+  assert.equal(q.to, "Monkeydrive Printing Factory, Frankfurt");
+  assert.equal(repairAIAnswer({ from: null, to: "Monkeydrive Printing Factory" }, text).from, null);
 });

@@ -18,12 +18,13 @@ import { initSearch, renderExamples } from "./search.js";
 import { initUnderstood, showUnderstood } from "./understood.js";
 import { initOptions, renderOptions } from "./options.js";
 import { initJourney, renderJourney, selectLeg } from "./journey.js";
-import { initGuide, refreshGuide } from "./guide.js";
+import { initGuide, refreshGuide, closeGuide } from "./guide.js";
 import { initLive, startLive, stopLive, hideAlert, updateLabel } from "./live.js";
-import { initCoach, updateCoach } from "./pace.js";
+import { initCoach, updateCoach } from "./coach.js";
 import { initPwa } from "./pwa.js";
+import { initSwitch, setSwitchHandler } from "./switch.js";
 
-const SPARKLE = '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l2.4 6.6L21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4z"/></svg>';
+const SPARKLE = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="5" r="2.5"/><path d="M8.5 19H16a3.5 3.5 0 0 0 0-7H8a3.5 3.5 0 0 1 0-7h7.5"/></svg>'; // route icon
 
 /** Clear everything from the previous search. */
 function resetResults() {
@@ -80,6 +81,14 @@ async function ask(keepPicks = false) {
 
   try {
     const { ok, data } = await askServer({ text, dticket: state.dticket, prefer: state.prefer, ...state.picks, ...(state.pos || {}) });
+    if (ok && data.choose) { // the question named several trips: let the user pick one, then search again
+      $("loading").hidden = true;
+      const i = await chooseTrip(data.choose);
+      if (i == null) return;
+      state.picks = { trip: i };
+      await ask(true);
+      return;
+    }
     state.lastUnderstood = data.understood;
     showUnderstood(data.understood);
     if (!ok) throw new Error(data.error || t("err.generic"));
@@ -90,6 +99,25 @@ async function ask(keepPicks = false) {
     $("loading").hidden = true;
     $("go").disabled = false;
   }
+}
+
+/** "Which trip?" popup. Resolves to the chosen index, or null when cancelled. */
+function chooseTrip(list) {
+  return new Promise((done) => {
+    const box = document.createElement("div");
+    box.className = "pickbg";
+    box.innerHTML = `<div class="pickbox" role="dialog" aria-modal="true"><b>${t("choose.title")}</b>
+      ${list.map((x, i) => `<button data-i="${i}">${esc(x.from || t("choose.here"))} <span>→</span> ${esc(x.to)}</button>`).join("")}
+      <button class="pickno">${t("choose.cancel")}</button></div>`;
+    box.addEventListener("click", (e) => {
+      const b = e.target.closest("button");
+      if (!b && e.target !== box) return;
+      box.remove();
+      done(b && b.dataset.i != null ? +b.dataset.i : null);
+    });
+    document.body.append(box);
+    box.querySelector("button").focus();
+  });
 }
 
 /** Language switched: redraw everything on screen in the new language (no new search needed). */
@@ -122,3 +150,5 @@ initGuide();
 initLive();
 initCoach();
 initPwa();
+initSwitch();
+setSwitchHandler((data) => { closeGuide(); hideAlert(); showResults(data); }); // "I took another one" -> new route

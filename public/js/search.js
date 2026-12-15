@@ -19,7 +19,7 @@ function initExamples(ask) {
   renderExamples();
   $("ex").addEventListener("click", (e) => {
     const b = e.target.closest("button");
-    if (b) { $("q").value = b.dataset.q; ask(); }
+    if (b) { $("q").value = b.dataset.q; fitQuestion(); ask(); }
   });
 }
 
@@ -42,6 +42,20 @@ function initToggles(askAgain) {
   });
 }
 
+/** Make the question box exactly as tall as its text (up to a few lines, then it scrolls). */
+export function fitQuestion() {
+  const q = $("q"), f = $("f");
+  // Long question: text gets the full width and the buttons move to a row underneath.
+  f.classList.remove("multi");
+  q.style.height = "auto";
+  if (q.scrollHeight > parseFloat(getComputedStyle(q).lineHeight) * 1.6 + 20) {
+    f.classList.add("multi");
+    q.style.height = "auto";
+  }
+  q.style.height = `${q.scrollHeight}px`;
+  $("clearq").hidden = !q.value;
+}
+
 /** Speak your question (Chrome, Edge, Safari). The button only shows where the browser supports it. */
 function initVoice(ask) {
   const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -54,12 +68,25 @@ function initVoice(ask) {
     rec = new Recognition();
     rec.lang = getLang() === "de" ? "de-DE" : "en-US"; // listen in the page's language
     rec.interimResults = true;
+    rec.continuous = true; // don't stop at the first short pause
     mic.classList.add("on");
+    // Search only after ~2.5 s of silence (or when the mic is tapped again), not at the first pause.
+    let quiet = null, heard = false;
+    const me = rec;
     rec.onresult = (e) => {
-      $("q").value = [...e.results].map((r) => r[0].transcript).join("");
-      if (e.results[e.results.length - 1].isFinal) ask();
+      heard = true;
+      $("q").value = [...e.results].map((r) => r[0].transcript).join("").trim();
+      fitQuestion();
+      clearTimeout(quiet);
+      quiet = setTimeout(() => me.stop(), 2500);
     };
-    rec.onend = rec.onerror = () => { mic.classList.remove("on"); rec = null; };
+    rec.onend = () => {
+      clearTimeout(quiet);
+      mic.classList.remove("on");
+      rec = null;
+      if (heard && $("q").value.trim()) ask();
+    };
+    rec.onerror = () => { heard = false; };
     rec.start();
   });
 }
@@ -70,6 +97,16 @@ function initVoice(ask) {
  */
 export function initSearch(ask, askAgain) {
   $("f").addEventListener("submit", (e) => { e.preventDefault(); $("q").blur(); ask(); });
+  // The box grows with the text so the whole question stays visible; Enter searches, Shift+Enter is a new line.
+  const q = $("q");
+  q.addEventListener("input", fitQuestion);
+  addEventListener("resize", fitQuestion);
+  document.fonts?.ready.then(fitQuestion); // the web font changes the text width
+  // ✕ empties the box so you can type a new place right away.
+  $("clearq").addEventListener("click", () => { q.value = ""; fitQuestion(); q.focus(); });
+  q.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); $("f").requestSubmit(); }
+  });
   initExamples(ask);
   initToggles(askAgain);
   initVoice(ask);

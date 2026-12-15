@@ -42,6 +42,18 @@ export function setSnap(name, { quiet = false } = {}) {
   cover = Math.max(0, sheet.offsetHeight - sheetY);
 }
 
+// iOS doesn't shrink the page when the keyboard opens – it slides the page up and hides the search box.
+// While the keyboard is open, pin the sheet to the part of the screen you can actually see.
+let kbOpen = false;
+function fitKeyboard() {
+  const vv = visualViewport;
+  kbOpen = isPhone() && innerHeight - vv.height > 120;
+  sheet.classList.toggle("kb", kbOpen);
+  sheet.style.top = kbOpen ? `${vv.offsetTop}px` : "";
+  sheet.style.height = kbOpen ? `${vv.height}px` : "";
+  if (kbOpen) moveTo(0); else setSnap(snap, { quiet: true });
+}
+
 export function initSheet() {
   sheet = $("side");
   scroller = $("scroller");
@@ -49,7 +61,7 @@ export function initSheet() {
   let drag = null;
 
   head.addEventListener("pointerdown", (e) => {
-    if (!isPhone() || e.target.closest("button,input,a")) return;
+    if (!isPhone() || e.target.closest("button,input,textarea,a")) return;
     drag = { y0: e.clientY, s0: sheetY, t0: performance.now(), moved: false };
     sheet.classList.add("dragging");
     head.setPointerCapture(e.pointerId);
@@ -84,7 +96,16 @@ export function initSheet() {
   head.addEventListener("pointerup", release);
   head.addEventListener("pointercancel", release);
 
-  $("q").addEventListener("focus", () => { if (isPhone() && snap !== "full") setSnap("full"); }); // room for the keyboard
-  addEventListener("resize", () => setSnap(snap, { quiet: true }));
+  // Open the sheet fully *before* the keyboard comes up, so iOS doesn't scroll the page to an input that is still moving.
+  const toFull = () => {
+    if (!isPhone() || snap === "full") return;
+    sheet.classList.add("dragging"); setSnap("full");
+    requestAnimationFrame(() => sheet.classList.remove("dragging"));
+  };
+  $("q").addEventListener("pointerdown", toFull);
+  $("q").addEventListener("focus", () => { toFull(); setTimeout(() => scrollTo(0, 0), 50); });
+  addEventListener("resize", () => { if (!kbOpen) setSnap(snap, { quiet: true }); });
+  visualViewport?.addEventListener("resize", fitKeyboard);
+  visualViewport?.addEventListener("scroll", fitKeyboard);
   requestAnimationFrame(() => setSnap("half", { quiet: true }));
 }

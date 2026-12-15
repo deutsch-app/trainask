@@ -98,6 +98,17 @@ function openGuide() {
   requestAnimationFrame(() => { showStep(); $("gnext").focus(); });
 }
 
+/** You moved on (tracker): show the step for ride `li` – "board" or "path" (riding) – if the guide is open. */
+export function followGuide(li, focus) {
+  if ($("guide").hidden) return;
+  const i = steps.findIndex((s) => s.li === li && s.focus === focus);
+  if (i < 0 || i === index) return;
+  direction = i > index ? "next" : "prev";
+  index = i;
+  buzz();
+  showStep();
+}
+
 /** Language changed while the guide is open: rebuild the steps in the new language. */
 export function refreshGuide() {
   if ($("guide").hidden || !currentTrip()) return;

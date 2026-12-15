@@ -16,6 +16,10 @@ const TEXT = {
     nothingToRefresh: "Nichts zu aktualisieren.",
     notFound: "„{name}“ wurde in Deutschland nicht gefunden. Prüf die Schreibweise oder ergänze Stadt oder Straße (z. B. „…, Frankfurt“).",
     notSure: "Unklar, was „{name}“ ist.",
+    noDepartures: "Hier wurden keine Abfahrten gefunden.",
+    noVehicle: "Für dieses Fahrzeug gibt es gerade keine Live-Daten.",
+    switchFailed: "Für dieses Fahrzeug wurde keine Weiterfahrt zu deinem Ziel gefunden.",
+    switchedTo: "Du bist in {line} Richtung {to}. ",
   },
   en: {
     noText: "Type where you want to go.",
@@ -27,6 +31,10 @@ const TEXT = {
     nothingToRefresh: "Nothing to refresh.",
     notFound: 'I couldn\'t find "{name}" in Germany. Check the spelling, or add the city or street (e.g. "…, Frankfurt").',
     notSure: 'Not sure what "{name}" is.',
+    noDepartures: "No departures found here.",
+    noVehicle: "No live data for this vehicle right now.",
+    switchFailed: "No way on to your destination was found from that vehicle.",
+    switchedTo: "You're on the {line} towards {to}. ",
   },
 };
 

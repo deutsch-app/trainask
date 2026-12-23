@@ -57,6 +57,7 @@ export const config = {
   // Requests per visitor per hour – protects your AI key and the free route planner
   limits: {
     "/api/ask": Number(env.ASK_LIMIT || 30),
+    "/api/key": Number(env.ASK_LIMIT || 30),                 // checking a visitor's own AI key
     "/api/refresh": Number(env.REFRESH_LIMIT || 150),
     "/api/departures": Number(env.ASK_LIMIT || 30) * 2,
     "/api/switch": Number(env.ASK_LIMIT || 30),

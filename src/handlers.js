@@ -2,7 +2,6 @@
 //   POST /api/ask      a question  -> understood trip + connections + summary
 //   POST /api/refresh  live update -> the same trip planned again with fresh data (no AI)
 
-import { config } from "./config.js";
 import { understand, readWithAICached } from "./understand.js";
 import { findPlace } from "./places.js";
 import { plan, routerGet, tripKey, cancelledLast } from "./routing.js";
@@ -12,6 +11,7 @@ import { minutesBetween } from "./dates.js";
 import { msg, pickLang, UserError } from "./i18n.js";
 import { cancelledFor } from "./cancelled.js";
 import * as check from "./check.js";
+import { checkKey, hasAI } from "./ai.js";
 
 const DEFAULT_LATE_OK = 30; // for "arrive by": also show connections up to 30 min late
 const clampLateOk = (q) => Math.max(0, Math.min(120, q.lateOk ?? DEFAULT_LATE_OK));
@@ -36,13 +36,30 @@ async function fromStops(from, to, q) {
   return a === from.place && b === to.place ? [] : plan(a, b, q);
 }
 
+/** /api/key: is the AI key a visitor typed in a working one? */
+export async function handleKey(body) {
+  const key = check.userKey(body.aiKey);
+  return { key: key ? await checkKey(key) : "refused" };
+}
+
+/**
+ * /api/ask. Also tells the page about the AI, in the answer or on the error:
+ * noAI = it was needed but gave no answer, keyRefused = the visitor's own key doesn't work.
+ */
 export async function handleAsk(body) {
+  const report = {};
+  try {
+    return { ...(await answer(body, { userKey: check.userKey(body.aiKey), report })), ...report };
+  } catch (e) { throw Object.assign(e, report); }
+}
+
+async function answer(body, who) {
   const lang = pickLang(body.lang);
   const text = check.text(body.text, 2000);
   if (!text) throw new UserError(msg(lang, "noText"));
 
-  let q = await understand(text, lang);
-  if (!q.to) throw new UserError(msg(lang, "noDestination"));
+  let q = await understand(text, lang, who);
+  if (!q.to) throw Object.assign(new UserError(msg(lang, "noDestination")), q.noAI ? { noAI: true } : {});
   if (q.trips) { // several trips in one message: plan the one the user picked, or ask which one
     const pick = q.trips[Number(body.trip)];
     if (!pick) return { choose: q.trips.map((x) => ({ from: x.from || null, to: x.to })) };
@@ -74,7 +91,7 @@ export async function handleAsk(body) {
     if (fromPick) from = { ...fromPick, options: [] };              // tapped "Did you mean…"
     else if (q.from) from = await look("from", q.from, gps);
     else if (gps) from = { name: msg(lang, "currentLocation"), kind: "gps", place: gps, options: [] };
-    else throw new UserError(msg(lang, "needStart"));
+    else throw Object.assign(new UserError(msg(lang, "needStart")), { needStart: true });
     understood.from = from;
 
     const to = toPick ? { ...toPick, options: [] } : await look("to", q.to, from.place);
@@ -87,8 +104,10 @@ export async function handleAsk(body) {
     [from, to] = await resolvePlaces();
   } catch (e) {
     // The quick reader's places didn't work (maybe a typo) -> ask the AI once and try again
+    const silent = () => { if (!e.needStart) who.report.noAI = true; }; // a missing start is not the AI's fault
+    if (q.noAI || !hasAI(who.userKey)) silent();
     if (!q.usedQuickReader || q.noAI || !(e instanceof UserError)) throw fail(e);
-    try { q = await readWithAICached(text); } catch { throw fail(e); } // no AI right now: what we know already
+    try { q = await readWithAICached(text, who); } catch { silent(); throw fail(e); } // no AI right now: what we know already
     if (!q.to) throw fail(e);
     try { [from, to] = await resolvePlaces(); } catch (e2) { throw fail(e2); }
   }
@@ -124,7 +143,7 @@ export async function handleAsk(body) {
     cancelledDepartures,
     answer: summarize(ordered, { ...said, lang }),
     answers: { de: summarize(ordered, { ...said, lang: "de" }), en: summarize(ordered, { ...said, lang: "en" }) },
-    ai: q.usedQuickReader ? null : config.ai.provider,
+    ai: hasAI(who.userKey) && !q.usedQuickReader,
   };
 }
 

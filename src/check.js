@@ -15,6 +15,8 @@ export function time(v) {
   const d = typeof v === "string" || typeof v === "number" ? new Date(v) : null;
   return d && !Number.isNaN(d.getTime()) ? d.toISOString() : null;
 }
+/** A visitor's own Groq key, or null. */
+export const userKey = (v) => (typeof v === "string" && /^gsk_[A-Za-z0-9]{20,200}$/.test(v) ? v : null);
 export const prefer = (v) => (["fastest", "fewest_changes", "no_highspeed"].includes(v) ? v : null);
 /** { name, place } where place is "lat,lon" or a stop id. */
 export function place(v) {

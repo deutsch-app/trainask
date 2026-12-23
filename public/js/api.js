@@ -10,7 +10,15 @@ async function post(url, body) {
 }
 
 /** Ask a question. Returns { ok, data } – data.understood is there even when ok is false. */
-export const askServer = (body) => post("/api/ask", body);
+export const askServer = (body) => post("/api/ask", { ...body, ...(state.aiKey ? { aiKey: state.aiKey } : {}) });
+
+/** Is this AI key a working one? "ok" | "refused" | "unknown" (couldn't be checked) | "offline". */
+export async function keyServer(aiKey) {
+  try {
+    const { ok, data } = await post("/api/key", { aiKey });
+    return ok && ["ok", "refused"].includes(data.key) ? data.key : "unknown";
+  } catch { return "offline"; }
+}
 
 /** Plan the same trip again with fresh live data (no AI). */
 export async function refreshServer(body) {

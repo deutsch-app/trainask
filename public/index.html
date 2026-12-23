@@ -82,6 +82,14 @@
 
     <!-- the station (js/station.js); on computers it moves to #stage on the right -->
     <div id="h-station"><section class="station" id="station" data-i18n-aria="st.title"></section></div>
+    <!-- js/about.js -->
+    <section class="about" aria-labelledby="a-title">
+      <h2 id="a-title" data-i18n="about.title"></h2>
+      <p data-i18n="about.text"></p>
+      <div class="row2"><a class="btn" href="https://github.com/deutsch-app/trainask" target="_blank" rel="noopener"><i data-icon="github" data-size="22"></i><span data-i18n="about.github"></span></a>
+        <a class="btn" href="https://github.com/deutsch-app/trainask/issues/new" target="_blank" rel="noopener"><i data-icon="bug" data-size="20"></i><span data-i18n="about.report"></span></a></div>
+      <button type="button" class="aboard" id="a-key"><i data-icon="key" data-size="26"></i><span><b data-i18n="key.title"></b><small id="a-keystate"></small></span></button>
+    </section>
     <p class="foot" data-i18n="footer"></p>
   </section>
 
@@ -89,6 +97,7 @@
     <header class="bar"><button type="button" class="round" data-back data-i18n-aria="back"><i data-icon="back"></i></button><div id="r-head"></div></header>
     <div id="loading" hidden><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>
     <p id="err" role="alert"></p>
+    <div class="aihint" id="r-ai" hidden><p id="r-aitext"></p><button type="button" class="btn wide" id="r-aikey"></button></div>
     <div id="r-body" hidden>
       <p class="answer" id="r-answer"></p>
       <h2 id="r-day"></h2>

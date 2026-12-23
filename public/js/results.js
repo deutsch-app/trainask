@@ -139,7 +139,7 @@ function row(trip, i, cls) {
 /** "Darmstadt -> Frankfurt, leaving now", with "Did you mean…" when a place could be something else. */
 function renderHead() {
   const u = state.lastUnderstood;
-  $("r-head").innerHTML = "";
+  $("r-head").innerHTML = u ? "" : `<button type="button" class="asked" id="r-edit" aria-label="${esc(`${state.lastText}. ${t("edit")}`)}"><span><b>${esc(state.lastText)}</b></span>${icon("edit", 20)}</button>`; // not understood: the question as you wrote it
   if (!u) return;
   const name = (p) => (!p ? "…" : p.kind === "gps" ? t("loc.yours") : short(p.name));
   const when = u.time

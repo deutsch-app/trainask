@@ -11,7 +11,7 @@ import { fillIcons } from "./icons.js";
 import { state, currentTrip, liveTrip } from "./state.js";
 import { askServer } from "./api.js";
 import { initViews, show, getView, goBack, onView, onLeave, onArrive, bigMap } from "./views.js";
-import { initDialog, openDialog, closeDialog } from "./dialog.js";
+import { initDialog, openDialog, closeDialog, toast } from "./dialog.js";
 import { initMap, drawTrip, showWholeRoute, setLegClickHandler } from "./map.js";
 import { initLocation } from "./location.js";
 import { initSearch, renderExamples, fitQuestion } from "./search.js";
@@ -22,6 +22,7 @@ import { initLive, check } from "./live.js";
 import { initRide, startRide, resumeRide, tick } from "./ride.js";
 import { shareArrival } from "./share.js";
 import { initPwa } from "./pwa.js";
+import { initAbout, renderAbout, showAIHint, openKey } from "./about.js";
 
 let answer = {};  // the summary in both languages { de, en }
 let asking = 0;   // only the newest search may show its results
@@ -36,6 +37,7 @@ async function ask(picks = {}) {
   const mine = ++asking;
   Object.assign(state, { lastText: text, picks, trips: [], lastUnderstood: null });
   $("err").textContent = "";
+  $("r-ai").hidden = true;
   $("r-head").innerHTML = `<p class="asked plain"><b>${esc(text)}</b></p>`;
   $("r-body").hidden = true;
   $("loading").hidden = false;
@@ -44,9 +46,10 @@ async function ask(picks = {}) {
     const { ok, data } = await askServer({ text, dticket: state.dticket, prefer: state.prefer, ...picks, ...(state.pos || {}) });
     if (mine !== asking) return;
     if (ok && data.choose) return chooseTrip(data.choose); // the question named several trips
+    if (ok && data.keyRefused) toast(t("ai.refusedOk"), "warn", { label: t("key.change"), run: () => openKey() }); // answered without it
     state.lastUnderstood = data.understood;
     answer = data.answers || {};
-    if (!ok) { state.trips = []; renderResults(); throw new Error(data.error || t("err.generic")); }
+    if (!ok) { state.trips = []; renderResults(); if (data.noAI || data.keyRefused) showAIHint(data.keyRefused); throw new Error(data.error || t("err.generic")); }
     Object.assign(state, { trips: data.trips, cancelled: data.cancelledDepartures || [], sel: 0, lastQuery: data.query });
     rememberTrip(data.understood);
     renderResults(answer[getLang()]);
@@ -85,6 +88,7 @@ function redraw() {
 function redrawInNewLanguage() {
   renderExamples();
   renderHome();
+  renderAbout();
   if (state.trips.length) { renderResults(answer[getLang()]); renderTrip(); }
   redraw();
 }
@@ -107,6 +111,7 @@ initLive(redraw);
 initRide();
 initLocation();
 initPwa();
+initAbout(() => ask(state.picks));
 $("t-start").addEventListener("click", () => (currentTrip() === liveTrip() ? show("live") : isCancelled(currentTrip()) ? goBack() : startRide()));
 onView((v, before) => { // back from a running trip: its plan as it is now, not the one you started with
   if (v !== "trip" || before !== "live" || !state.live) return;

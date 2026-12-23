@@ -5,8 +5,7 @@
 //   2. the AI, only when the question has times/wishes, or the quick reader's places look wrong
 //   3. a cache, so the same question never goes to the AI twice in a day
 
-import { config } from "./config.js";
-import { readTripWithAI } from "./ai.js";
+import { readTripWithAI, hasAI } from "./ai.js";
 import { berlinNow, whenFrom } from "./dates.js";
 import { DTICKET_WORDS } from "./routing.js";
 import { msg, UserError } from "./i18n.js";
@@ -137,8 +136,8 @@ function withTime(q) {
   return q;
 }
 
-async function readWithAI(text) {
-  const raw = await readTripWithAI(text);
+async function readWithAI(text, who) {
+  const raw = await readTripWithAI(text, who);
   const q = withTime(repairAIAnswer(raw, text));
   delete q.trips;
   // Several trips in one message ("to X … and to Y …"): keep them all, the user picks one.
@@ -149,10 +148,10 @@ async function readWithAI(text) {
 
 // Same question on the same day -> same answer, no new AI call.
 const cache = new Map();
-export async function readWithAICached(text) {
+export async function readWithAICached(text, who) {
   const key = berlinNow().slice(0, 10) + "|" + text.trim().toLowerCase();
   if (cache.has(key)) return { ...cache.get(key) };
-  const q = await readWithAI(text);
+  const q = await readWithAI(text, who);
   if (!q.to) return q; // don't remember a broken answer
   if (cache.size > 500) cache.delete(cache.keys().next().value);
   cache.set(key, q);
@@ -162,14 +161,19 @@ export async function readWithAICached(text) {
 /**
  * Understand a question as cheaply as possible.
  * Returns { ..., usedQuickReader: true } when no AI was used (so the caller can still fall back to the AI).
+ * noAI: the AI was needed but gave no answer (on the result, or on the error).
+ * @param {object} who  { userKey, report }: the visitor's own AI key, see ai.js
  */
-export async function understand(text, lang = "de") {
-  if (!config.ai.provider) return readSimple(text);
-  const simple = () => ({ ...readSimple(text), usedQuickReader: true });
+export async function understand(text, lang = "de", who = {}) {
+  const ai = hasAI(who.userKey);
+  const simple = () => ({ ...readSimple(text), usedQuickReader: ai }); // no AI to ask later: search places less strictly right away
   if (!needsAI(text)) return simple();
-  try { return await readWithAICached(text); } catch (e) {
+  try {
+    if (!ai) throw new Error("no key");
+    return await readWithAICached(text, who);
+  } catch (e) {
     console.error("AI not available:", e.message);
-    if (NEEDS_AI.test(text) || (!HAS_TO.test(text) && text.trim().split(/\s+/).length > 3)) throw new UserError(msg(lang, "busy")); // a time or a wish would be lost: better say so
+    if (NEEDS_AI.test(text) || (!HAS_TO.test(text) && text.trim().split(/\s+/).length > 3)) throw Object.assign(new UserError(msg(lang, "busy")), { noAI: true }); // a time or a wish would be lost: better say so
     return { ...simple(), noAI: true };
   }
 }

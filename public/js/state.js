@@ -14,6 +14,7 @@ export const state = {
   prefer: null,         // "fastest" | "fewest_changes" | null (buttons)
   dticket: false,       // Deutschlandticket button
   moreTime: false,      // "More time" button: longer changes, slower paces, never told to run
+  aiKey: null,          // your own Groq key (about.js)
   picks: {},            // places chosen with "Did you mean…" { fromPick, toPick } or a saved place
   lastUnderstood: null, // what the server understood
   lastQuery: null,      // places + time, used for live updates

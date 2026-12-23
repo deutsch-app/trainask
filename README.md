@@ -8,7 +8,7 @@
 
 ![Node 18 or newer](https://img.shields.io/badge/Node-18%2B-1d5a73?style=flat-square) ![No packages](https://img.shields.io/badge/packages-none-1d5a73?style=flat-square) ![German and English](https://img.shields.io/badge/languages-DE_%7C_EN-1d5a73?style=flat-square) [![MIT License](https://img.shields.io/badge/license-MIT-1d5a73?style=flat-square)](LICENSE)
 
-[Features](#features) · [Run it](#run-it-on-your-computer) · [Install the app](#install-it-on-your-phone) · [How it works](#how-it-works) · [Contact](#contact)
+[Features](#features) · [Run it](#run-it-on-your-computer) · [Install the app](#install-it-on-your-phone) · [How it works](#how-it-works) · [Contribute](#contribute) · [Contact](#contact)
 
 </div>
 
@@ -100,6 +100,16 @@ Other hosts that run Node.js work too. The start command is `node server.js`.
 
 </details>
 
+## Use your own AI key
+
+Everyone on trainask.de shares one free AI allowance. When it is used up, you can go on with your own free key:
+
+1. Open [console.groq.com/keys](https://console.groq.com/keys) and sign in.
+2. Click **Create API Key**, enter a name and copy the key. It starts with `gsk_` and is shown only once.
+3. In TrainAsk, scroll down to **About TrainAsk**, tap **Your own AI key**, paste it and save.
+
+The key is saved only in your browser. It is sent with each question through the TrainAsk server to Groq, and the server never stores or prints it. You can remove it in the same place at any time.
+
 ## Install it on your phone
 
 No app store needed. Open [trainask.de](https://trainask.de), then:
@@ -136,10 +146,10 @@ server.js                 starts the app
 src/                      backend
   config.js               all settings (.env)
   http.js                 web server, page files, limit per visitor
-  handlers.js             /api/ask (a question) and /api/refresh (live update)
+  handlers.js             /api/ask (a question), /api/key (check a visitor's AI key), /api/refresh (live update)
   check.js                checks everything the page sends
   understand.js           reading a question: quick reader first, AI only if needed, cache
-  ai.js                   Groq / Claude calls, the (short) prompt, second model when busy
+  ai.js                   Groq / Claude calls, visitors' own keys, the (short) prompt, second model when busy
   dates.js                "monday 8 am" -> exact time, summer/winter time
   places.js               place search: typos, nearby places, Germany first, "Did you mean…"
   suggest.js              /api/suggest: station names while you type
@@ -164,6 +174,7 @@ public/                   what the browser shows
   manifest.webmanifest    app name, colours, icons for the home screen
   js/views.js             the four screens (home, results, trip, live) and the back button
   js/search.js            search box, buttons, voice
+  js/about.js             "About TrainAsk", your own AI key
   js/home.js              Home / Work, recent trips
   js/station.js           the live station
   js/rails.js, flip.js    moving trains, flipping numbers
@@ -207,8 +218,16 @@ Changed something? Run `npm test`.
 > [!NOTE]
 > Live delays appear only where the transport company publishes them, so always check the station displays too. TrainAsk is not affiliated with Deutsche Bahn or any other transport company.
 
+## Contribute
+
+TrainAsk is open source, and every bit of help makes it better:
+
+- **Found a bug or have an idea?** Open an [issue](https://github.com/deutsch-app/trainask/issues/new). For a wrong result, include the sentence you typed.
+- **Want to write code?** Fork the repository, make your change on a branch, run `npm test` and open a pull request. [What each file does](#how-it-works) is listed above.
+- **Speak German or English?** All page texts are in `public/js/i18n.js`. Better wording is welcome too.
+
 ## Contact
 
-Questions, bugs or ideas? Write to **[info@trainask.de](mailto:info@trainask.de)** or open an [issue](https://github.com/deutsch-app/trainask/issues). Pull requests are welcome.
+Questions? Write to **[info@trainask.de](mailto:info@trainask.de)**.
 
 <div align="center"><br><sub>Free and open source under the <a href="LICENSE">MIT License</a></sub></div>

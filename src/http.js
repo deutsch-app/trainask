@@ -4,7 +4,7 @@ import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
 import { config, ROOT } from "./config.js";
-import { handleAsk, handleRefresh } from "./handlers.js";
+import { handleAsk, handleRefresh, handleKey } from "./handlers.js";
 import { handleDepartures, handleSwitch } from "./switch.js";
 import { handleVehicle } from "./vehicle.js";
 import { handleStatus } from "./status.js";
@@ -14,7 +14,7 @@ import { handleSuggest } from "./suggest.js";
 import { msg, pickLang, UserError } from "./i18n.js";
 
 const PUBLIC = path.join(ROOT, "public");
-const API = { "/api/ask": handleAsk, "/api/refresh": handleRefresh, "/api/departures": handleDepartures, "/api/switch": handleSwitch, "/api/vehicle": handleVehicle,
+const API = { "/api/ask": handleAsk, "/api/key": handleKey, "/api/refresh": handleRefresh, "/api/departures": handleDepartures, "/api/switch": handleSwitch, "/api/vehicle": handleVehicle,
   "/api/status": handleStatus, "/api/detect": handleDetect, "/api/station": handleStation, "/api/suggest": handleSuggest };
 const TYPES = { ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8",
   ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon", ".json": "application/json",
@@ -55,6 +55,9 @@ function readJson(req) {
   });
 }
 
+/** What the page should know about the AI, see handleAsk. */
+const about = (e) => ({ ...(e.noAI ? { noAI: true } : {}), ...(e.keyRefused ? { keyRefused: true } : {}) });
+
 async function handleApi(req, res, route) {
   const visitor = visitorIp(req);
   const ok = allowed(route, visitor);
@@ -66,9 +69,9 @@ async function handleApi(req, res, route) {
     sendJson(res, 200, await API[route](body, visitor));
   } catch (e) {
     if (!req.complete) { res.setHeader("connection", "close"); res.on("finish", () => req.destroy()); } // too large: stop the upload
-    if (e instanceof UserError) return sendJson(res, 400, { error: e.message, understood: e.understood || null });
+    if (e instanceof UserError) return sendJson(res, 400, { error: e.message, understood: e.understood || null, ...about(e) });
     console.error(`${route}: ${e.message}`); // planner or AI down, or a bug: details stay on the server
-    sendJson(res, 502, { error: msg(lang, "trouble"), understood: e.understood || null });
+    sendJson(res, 502, { error: msg(lang, "trouble"), understood: e.understood || null, ...about(e) });
   }
 }
 

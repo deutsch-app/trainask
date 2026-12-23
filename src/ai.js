@@ -1,40 +1,64 @@
 // Talking to the AI (Groq or Claude). Used only to understand questions – never for live updates or summaries.
+//
+// Visitors can bring their own Groq key (page: js/about.js). It is asked first and the app's own key is the reserve.
+// A visitor's key is only passed on to Groq: it is never saved, cached or printed here.
 
 import { config } from "./config.js";
 
 const { ai } = config;
 
-/** Send one prompt, get the text reply. Prints the token count so you can watch usage. */
-export async function askAI(prompt, { maxTokens = 300, json = false } = {}) {
-  return ai.provider === "groq" ? askGroq(prompt, maxTokens, json) : askClaude(prompt, maxTokens);
-}
-
+const PATIENCE = 9000; // ms to wait for one answer: a silent AI must not hold up the search
 // Used when the configured Groq model has been retired (Groq removes old models from time to time).
 const GROQ_FALLBACK_MODEL = "openai/gpt-oss-120b";
 // Groq counts questions per minute for each model: when one is busy, the other still answers.
 const GROQ_SECOND_MODEL = "openai/gpt-oss-20b";
 
-async function askGroq(prompt, maxTokens, json) {
-  let res = await groqRequest(ai.model, prompt, maxTokens, json);
-  if (res.status === 429 && ai.model !== GROQ_SECOND_MODEL) res = await groqRequest(GROQ_SECOND_MODEL, prompt, maxTokens, json);
-  if (res.status === 404 && ai.model !== GROQ_FALLBACK_MODEL) {
-    const body = await res.text();
-    if (!body.includes("model_not_found")) throw new Error(`Groq API error 404: ${body}`);
-    console.warn(`Groq model "${ai.model}" is not available – switching to "${GROQ_FALLBACK_MODEL}". Update MODEL in .env.`);
-    ai.model = GROQ_FALLBACK_MODEL;
-    return askGroq(prompt, maxTokens, json);
+/** Is there any AI to ask? */
+export const hasAI = (userKey) => !!(userKey || ai.provider);
+
+/** Now and then the AI writes broken JSON (error 400): once more. */
+const twice = (ask) => ask().catch((e) => { if (e.status === 400) return ask(); throw e; });
+
+/**
+ * Send one prompt, get the text reply. Prints the token count so you can watch usage.
+ * @param {string|null} userKey  the visitor's own Groq key
+ * @param {object} report        report.keyRefused = true when Groq doesn't accept that key
+ */
+export async function askAI(prompt, { maxTokens = 300, json = false, userKey = null, report = {} } = {}) {
+  if (userKey) {
+    try { return await twice(() => askGroq(prompt, maxTokens, json, { key: userKey, model: ai.provider === "groq" ? ai.model : GROQ_FALLBACK_MODEL })); } catch (e) {
+      if (e.status === 401) report.keyRefused = true;
+      console.warn(`A visitor's own key didn't work (${e.status || e.name})`); // the details would name their account
+      if (!ai.provider) throw Object.assign(new Error("only a visitor's key, and it didn't work"), { status: e.status });
+    }
   }
-  if (!res.ok) throw new Error(`Groq API error ${res.status}: ${await res.text()}`);
+  return twice(() => (ai.provider === "groq" ? askGroq(prompt, maxTokens, json, { key: ai.groqKey, model: ai.model }) : askClaude(prompt, maxTokens)));
+}
+
+async function askGroq(prompt, maxTokens, json, { key, model }) {
+  let res = await groqRequest(key, model, prompt, maxTokens, json);
+  if (res.status === 429 && model !== GROQ_SECOND_MODEL) res = await groqRequest(key, GROQ_SECOND_MODEL, prompt, maxTokens, json);
+  if (res.status === 404 && model !== GROQ_FALLBACK_MODEL) {
+    const body = await res.text();
+    if (!body.includes("model_not_found")) throw failed("Groq", 404, body);
+    console.warn(`Groq model "${model}" is not available – switching to "${GROQ_FALLBACK_MODEL}". Update MODEL in .env.`);
+    if (key === ai.groqKey) ai.model = GROQ_FALLBACK_MODEL;
+    return askGroq(prompt, maxTokens, json, { key, model: GROQ_FALLBACK_MODEL });
+  }
+  if (!res.ok) throw failed("Groq", res.status, await res.text());
   const data = await res.json();
   console.log(`AI used ${data.usage?.total_tokens ?? "?"} tokens`);
   return data.choices?.[0]?.message?.content || "";
 }
 
-function groqRequest(model, prompt, maxTokens, json) {
+const failed = (who, status, body) => Object.assign(new Error(`${who} API error ${status}: ${body}`), { status });
+
+function groqRequest(key, model, prompt, maxTokens, json) {
   const thinks = model.includes("gpt-oss"); // these models "think" first: give room, keep thinking short
   return fetch(ai.groqUrl, {
     method: "POST",
-    headers: { Authorization: `Bearer ${ai.groqKey}`, "content-type": "application/json" },
+    signal: AbortSignal.timeout(PATIENCE),
+    headers: { Authorization: `Bearer ${key}`, "content-type": "application/json" },
     body: JSON.stringify({
       model,
       temperature: 0.2,
@@ -50,13 +74,22 @@ function groqRequest(model, prompt, maxTokens, json) {
 async function askClaude(prompt, maxTokens) {
   const res = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
+    signal: AbortSignal.timeout(PATIENCE),
     headers: { "x-api-key": ai.anthropicKey, "anthropic-version": "2023-06-01", "content-type": "application/json" },
     body: JSON.stringify({ model: ai.model, max_tokens: maxTokens, messages: [{ role: "user", content: prompt }] }),
   });
-  if (!res.ok) throw new Error(`Claude API error ${res.status}: ${await res.text()}`);
+  if (!res.ok) throw failed("Claude", res.status, await res.text());
   const data = await res.json();
   console.log(`AI used ${(data.usage?.input_tokens || 0) + (data.usage?.output_tokens || 0)} tokens`);
   return data.content.map((c) => c.text || "").join("");
+}
+
+/** Does Groq accept this key? "ok" | "refused" | "unknown" (Groq can't be reached). Asks for the list of models: costs no tokens. */
+export async function checkKey(key) {
+  try {
+    const res = await fetch(ai.groqUrl.replace(/\/chat\/completions\/?$/, "/models"), { headers: { Authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(PATIENCE) });
+    return res.ok || res.status === 429 ? "ok" : res.status === 401 ? "refused" : "unknown";
+  } catch { return "unknown"; }
 }
 
 // Kept short on purpose: every word here costs tokens on every question.
@@ -69,9 +102,8 @@ Examples: "to koln dom must reach friday 9am, can be 10 min late" -> {"from":nul
 Msg: `;
 
 /** Ask the AI to read a trip question. Returns its raw JSON object (may be incomplete – see understand.js). */
-export async function readTripWithAI(text) {
-  const ask = () => askAI(TRIP_PROMPT + text, { json: true, maxTokens: 160 });
-  const out = await ask().catch((e) => { if (/ 400:/.test(e.message)) return ask(); throw e; }); // now and then the AI writes broken JSON: once more
+export async function readTripWithAI(text, { userKey = null, report = {} } = {}) {
+  const out = await askAI(TRIP_PROMPT + text, { json: true, maxTokens: 160, userKey, report });
   console.log("AI understood:", out.replace(/\s+/g, " ").trim());
   try {
     const all = JSON.parse(out.trim().startsWith("[") ? out.trim() : out.slice(out.indexOf("{"), out.lastIndexOf("}") + 1));

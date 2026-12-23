@@ -146,6 +146,11 @@ s.was{font-size:.75em;font-weight:600;opacity:1;color:var(--mute)}
 .aboard{gap:12px;width:100%;margin-top:10px;padding:12px;min-height:64px}
 .recent li+li{border-top:1px solid var(--line)}
 .rec{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:6px 2px}.rec .ic{color:var(--mute)}
+.btn>i{flex:none;display:grid}.about{margin-top:28px;padding-top:20px;border-top:1px solid var(--line)}.about h2{margin:0}.about>p{margin:6px 0 14px;color:var(--mute)}.about .btn{text-align:center}.about .btn{text-decoration:none;color:inherit}.about .aboard{margin-top:10px}
+.aihint{background:var(--glass);border:1px solid var(--line);border-radius:var(--r);padding:14px;margin-top:10px}.aihint p{margin:0 0 12px}
+.steps{list-style:decimal;margin:14px 0;padding-left:1.4em;display:grid;gap:8px}.steps li::marker{font-weight:700;color:var(--mute)}.steps a{font-weight:600;text-underline-offset:3px;color:var(--ring)}
+.keyon{display:flex;align-items:center;gap:8px;color:var(--ok);font-weight:600}.fine{margin:14px 0 0;font-size:.875rem;color:var(--mute)}
+#keyerr{margin:0;color:var(--bad)}#keyerr:empty{display:none}
 .foot{margin-top:28px;font-size:0.875rem;color:var(--mute)}
 
 /* departures, as in "Which one are you on?" */

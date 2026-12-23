@@ -1,98 +1,135 @@
-# TrainAsk
+<div align="center">
 
-**Say where you want to go. TrainAsk walks you there.**
+<a href="https://trainask.de"><img src="docs/hero.webp" alt="TrainAsk: say where, we'll get you there" width="100%"></a>
 
-**Try it live:** [trainask.de](https://trainask.de/) 
+<br>
 
-**Contact:** [info@trainask.de](mailto:info@trainask.de)
+[![Try it live](https://img.shields.io/badge/Try_it_live-trainask.de-ffcc33?style=for-the-badge&labelColor=0a1c2a)](https://trainask.de)
 
-TrainAsk is a public transport assistant for Germany. Type or speak a trip the way you'd tell a friend, typos included:
+![Node 18 or newer](https://img.shields.io/badge/Node-18%2B-1d5a73?style=flat-square) ![No packages](https://img.shields.io/badge/packages-none-1d5a73?style=flat-square) ![German and English](https://img.shields.io/badge/languages-DE_%7C_EN-1d5a73?style=flat-square) [![MIT License](https://img.shields.io/badge/license-MIT-1d5a73?style=flat-square)](LICENSE)
 
-> "to Merck KGaA monday 8 am i have to reach there"
+[Features](#features) · [Run it](#run-it-on-your-computer) · [Install the app](#install-it-on-your-phone) · [How it works](#how-it-works) · [Contact](#contact)
 
-You get every connection with platforms, which side of the street to stand on, changes inside stations, live delays, and a map.
+</div>
+
+---
+
+**TrainAsk is a public transport guide for Germany.** Write or say where you want to go, the way you'd tell a friend. Typos and mixed languages are fine:
+
+> 💬 &nbsp;*"darmsatd hbf i want mcfit in pallas"*
+>
+> 🚆 &nbsp;**Darmstadt Hbf → McFit, Darmstadt**, with every connection, platform and live delay
+
+<table>
+  <tr>
+    <td align="center" width="25%"><img src="docs/station.webp" alt="Live station: trains moving on their platforms" width="210"></td>
+    <td align="center" width="25%"><img src="docs/results.webp" alt="Results: connections on a time line" width="210"></td>
+    <td align="center" width="25%"><img src="docs/run.webp" alt="Run screen: how fast you have to run" width="210"></td>
+    <td align="center" width="25%"><img src="docs/trip.webp" alt="Trip screen: three stops until you get off" width="210"></td>
+  </tr>
+  <tr>
+    <td align="center" valign="top"><b>See the station live</b><br><sub>Trains glide in and out of their platforms</sub></td>
+    <td align="center" valign="top"><b>Pick a connection</b><br><sub>Delays, changes and when to leave</sub></td>
+    <td align="center" valign="top"><b>Late? Run</b><br><sub>How fast, and whether you'll make it</sub></td>
+    <td align="center" valign="top"><b>Ride relaxed</b><br><sub>How many stops until you get off</sub></td>
+  </tr>
+</table>
 
 ## Features
 
-### Ask
+| What it does | How that helps you |
+|---|---|
+| 🔎 **Finds the exact place** | Shops, addresses, stations, "the airport" or "a pharmacy" near you. If it can't find something, it says so and offers similar places. |
+| 🕘 **Understands wishes** | "Tomorrow at 9", "be there by 8", "fewest changes", Deutschlandticket. |
+| 🚉 **Live station** | Every platform with its trains, or buses and trams. Type "lu" and matching stops near you appear. |
+| 📍 **Knows where you are** | GPS, motion and the timetable tell walking, running, waiting and riding apart, even in a tunnel. If it isn't sure, it asks. |
+| ❌ **Shows cancellations clearly** | Crossed out in red, with another way already loaded. |
+| 🔄 **Checks every 30 seconds** | Delays, platform changes, and changes that no longer work. |
+| 🧭 **Tells you where to stand** | Platform, stop sign, side of the street, floor in big stations. |
+| 🔔 **Stays quiet** | Notifications are off. Switch them on and you get only two: platform changed, and get off. |
+| 😴 **Wakes you up** | Sound, voice or "Wake me" before your stop, while the app is open. |
 
-- **Your own words, in any language.** "darmsatd hbf i want mcfit in pallas" finds Darmstadt Hbf → McFit in Pallaswiesenstraße. Typos and mixed languages are fine; the page itself is in German or English (DE | EN button). You can also speak.
-- **The exact place.** Shops, streets with house numbers, stations, universities. "The airport", "main station" or "hospital" mean the one near you. If a place can't be found, TrainAsk says so and offers similar ones instead of sending you somewhere else.
-- **Times and wishes.** "Tomorrow at 9", "arrive by Monday 8 am", "fewest changes", Deutschlandticket (regional trains only).
-- **Your words, checked.** The top of the results shows how your question was read; "Wrong place?" offers alternatives.
-- **Home, Work and recent trips** with one tap.
-
-### The live station
-
-- **Every platform is a track.** Trains glide in, stand there and leave as they do in real life; a free platform stays empty. Trains or buses and trams, with delays shown like prices on a stock board.
-- **Any station.** Type a few letters ("lu") and the matching stops near you appear at once, larger stations further away a moment later.
-
-### During the trip
-
-- **The board.** One big display answers one question at a time: when do I leave, which platform, how many stops, get off now, what's next.
-- **Knows where you are.** GPS, the motion sensor and the timetable together tell walking, running, waiting and riding apart, also in the front car, in tunnels and in late trains. When it isn't sure it asks instead of guessing.
-- **Late? Run.** Shows how fast you have to go and whether you'll make it, from your real position.
-- **"I'm already on board".** Recognises your vehicle from your movement (or pick it from the departures) and plans on from there.
-- **Cancellations you can't miss.** Struck through and red in the results, the departures and the trip, with another way already loaded.
-- **Live updates** every 30 seconds: delays, cancellations, platform changes and changes that no longer work.
-- **Where to stand.** Platform and stop signs, the side of the street for buses, floor levels for changes in big stations.
-- **Sound, voice and "Wake me"** for getting off, and a pocket mode that ignores accidental taps. Keep the app open for these.
-- **Quiet by default.** Notifications are off. If you switch them on, there are only two: platform changed, and get off.
-- **Backup and sharing.** "If you miss it: …" and a plain-text message with your arrival time.
-
-### Everywhere
-
-- **Install it as an app** on Android, iPhone and computers – no app store needed (see below).
-- **Phone-first design.** One-handed, light and dark, works with screen readers.
-- **Low AI use.** Simple questions need no AI and answers are cached. If the AI is busy, a second model answers; without any AI, simple questions still work.
-- **Demo.** Open `/?demo`, search a trip and press Play to ride it at your desk (normal ride, missed train, tunnel, running).
+> [!TIP]
+> Want to see a trip without leaving your desk? Open [trainask.de/?demo](https://trainask.de/?demo), search a trip, choose a connection and press **Play**.
 
 ## Run it on your computer
 
-Requires **Node.js 18 or newer**. There are no packages to install.
+You need [Node.js](https://nodejs.org) 18 or newer. There is nothing else to install.
 
 ```bash
 git clone https://github.com/deutsch-app/trainask.git
 cd trainask
-cp .env.example .env      # then put your key in .env
-node server.js            # open http://localhost:3000
+cp .env.example .env
+node server.js
 ```
 
-Get a free AI key at https://console.groq.com/keys and set `GROQ_API_KEY` in `.env`. A Claude key (`ANTHROPIC_API_KEY`) works too. Without any key, simple questions like "from Berlin Hbf to Hamburg" still work.
+Then open **http://localhost:3000**.
 
-## Put it online (free)
+For full sentences, get a [free Groq key](https://console.groq.com/keys) and put it in `.env` as `GROQ_API_KEY`. Without a key, simple questions like "from Berlin Hbf to Hamburg" still work.
 
-**Render** (https://render.com): push this repository to GitHub, then go to *New → Blueprint* and pick the repository. `render.yaml` sets everything up. Render asks for your `GROQ_API_KEY` and stores it as a secret. You get an `https://…onrender.com` address, so GPS and the microphone work on phones.
+> [!WARNING]
+> Never commit `.env`: it holds your secret key. It is already in `.gitignore`.
 
-Other hosts that run Node.js (Railway, Fly.io, Koyeb) also work: the start command is `node server.js`, and the settings are the variables in `.env.example`.
+<details>
+<summary><b>All settings</b></summary>
 
-## Install as an app (Android, iPhone, computer)
-
-TrainAsk is a Progressive Web App: open the website once and add it to your home screen. It then opens full-screen with its own icon, like any other app, and updates itself whenever the site changes.
-
-- **Android (Chrome):** tap **Install app** at the top of the page (or menu ⋮ → *Install app*).
-- **iPhone / iPad:** in Safari tap *Share* (□↑) at the bottom; in Chrome, Edge or Firefox tap *Share* (□↑) in the address bar at the top (iOS 16.4 or newer). Then **Add to Home Screen**. The **Install app** button shows the right steps for the browser.
-- **Computer (Chrome / Edge):** click **Install app**, or the install icon in the address bar.
-
-Installing needs **HTTPS** (trainask.de and Render both have it; `localhost` works for testing). The files: `public/manifest.webmanifest` (name, colours, icons), `public/icons/`, `public/sw.js` (lets the page open offline; questions and live data always come fresh from the network) and `public/js/pwa.js` (the + App button).
-
-## Settings (`.env`)
+<br>
 
 | Setting | What it does |
 |---|---|
-| `GROQ_API_KEY` | AI for understanding questions (or `ANTHROPIC_API_KEY`) |
-| `MODEL` | AI model, e.g. `openai/gpt-oss-120b`, `openai/gpt-oss-20b`, `qwen/qwen3.8-27b` |
-| `USER_AGENT` | App name and contact email (**info@trainask.de**), required by Transitous |
-| `ASK_LIMIT` / `REFRESH_LIMIT` | Questions and live updates per visitor per hour (protects your AI key) |
-| `STATION_LIMIT` / `SUGGEST_LIMIT` | Live station and station suggestions per visitor per hour |
-| `TRANSITOUS_URL` | Route planner. Point it at your own MOTIS server for heavy or commercial use |
-| `CARTO_KEY` | Optional. The map uses [OpenFreeMap](https://openfreemap.org) by default (free, no key). Set this to use CARTO instead |
+| `GROQ_API_KEY` | AI that reads the questions (or use `ANTHROPIC_API_KEY`) |
+| `MODEL` | AI model, for example `openai/gpt-oss-120b` |
+| `USER_AGENT` | App name and contact email, required by Transitous |
+| `ASK_LIMIT`, `REFRESH_LIMIT` | Questions and live updates per visitor per hour |
+| `STATION_LIMIT`, `SUGGEST_LIMIT` | Live station and suggestions per visitor per hour |
+| `TRANSITOUS_URL` | Route planner; use your own MOTIS server for heavy use |
+| `CARTO_KEY` | Optional: CARTO map instead of the free OpenFreeMap |
 
-**Never commit `.env`.** It's in `.gitignore`.
+</details>
 
-## How the code is organised
+<details>
+<summary><b>Put it online for free</b></summary>
 
-No frameworks and no build step: plain Node.js on the server, plain JavaScript modules in the browser. Each file has one job.
+<br>
+
+1. Push this repository to your GitHub account.
+2. On [Render](https://render.com), choose **New → Blueprint** and pick the repository. `render.yaml` sets up the rest.
+3. Enter your `GROQ_API_KEY` when Render asks. It is stored as a secret.
+
+Other hosts that run Node.js work too. The start command is `node server.js`.
+
+</details>
+
+## Install it on your phone
+
+No app store needed. Open [trainask.de](https://trainask.de), then:
+
+| Device | How |
+|---|---|
+| **Android** | Tap **Install app** at the top of the page |
+| **iPhone, iPad** | In Safari, tap **Share**, then **Add to Home Screen** |
+| **Computer** | In Chrome or Edge, click **Install app** |
+
+## How it works
+
+```mermaid
+flowchart LR
+    A["💬 Your question"] --> B{"Simple?"}
+    B -- yes --> D["📍 Find the exact places"]
+    B -- no --> C["🤖 AI reads it"] --> D
+    D --> E["🚆 Plan the route"]
+    E --> F["📱 Guide you live"]
+    F -- "every 30 s" --> F
+```
+
+The AI only reads questions. Times, platforms and delays always come from real timetable data.
+
+<details>
+<summary><b>What each file does</b></summary>
+
+<br>
+
+No frameworks and no build step: plain Node.js on the server, plain JavaScript in the browser.
 
 ```text
 server.js                 starts the app
@@ -155,35 +192,23 @@ public/                   what the browser shows
 tests/                    automatic checks: npm test
 ```
 
-**How one question flows:**
+</details>
 
-```text
-search box -> main.js ask() -> POST /api/ask -> handlers.js
-   understand.js (quick reader / AI / cache) -> places.js -> routing.js (Transitous) -> summary.js
--> page: results.js -> journey.js -> ride.js + board.js; live.js re-checks every 30 s (/api/status, no AI)
-```
-
-**Checking your changes:** run `npm test` (no install needed). The tests cover question reading, dates, place names, suggestions, the live station, trip tracking, alarms, notifications and the server.
+Changed something? Run `npm test`.
 
 ## Data and credits
 
-- **Routing and live data:** [Transitous](https://transitous.org), a community-run service built on [MOTIS](https://github.com/motis-project/motis), using open timetable data. Transitous is meant for **open-source, non-commercial** apps with light use. For heavy or commercial use, run your own MOTIS server.
-- **Maps:** © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, map style by [OpenFreeMap](https://openfreemap.org) © [OpenMapTiles](https://www.openmaptiles.org/). Free, no key, commercial use allowed.
-- **Map library:** [Leaflet](https://leafletjs.com).
-- **AI:** Groq or Anthropic Claude, for understanding questions only.
+| What | Where it comes from |
+|---|---|
+| **Routes and live data** | [Transitous](https://transitous.org), a community service built on [MOTIS](https://github.com/motis-project/motis). For open-source, non-commercial apps with light use. |
+| **Maps** | © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, style by [OpenFreeMap](https://openfreemap.org) © [OpenMapTiles](https://www.openmaptiles.org/), shown with [Leaflet](https://leafletjs.com) |
+| **AI** | Groq or Anthropic Claude, only for reading questions |
 
-Live delays and platform changes appear only where the transport company publishes real-time data. TrainAsk is not affiliated with Deutsche Bahn or any transport company. Always check station displays.
+> [!NOTE]
+> Live delays appear only where the transport company publishes them, so always check the station displays too. TrainAsk is not affiliated with Deutsche Bahn or any other transport company.
 
 ## Contact
 
-For questions, feedback, bug reports, suggestions or contributions:
+Questions, bugs or ideas? Write to **[info@trainask.de](mailto:info@trainask.de)** or open an [issue](https://github.com/deutsch-app/trainask/issues). Pull requests are welcome.
 
-**Email:** [info@trainask.de](mailto:info@trainask.de)
-
-## Contributing
-
-Issues and pull requests are welcome. Ideas: saved trips, more languages, accessibility (step-free routes), offline mode.
-
-## License
-
-[MIT](LICENSE)
+<div align="center"><br><sub>Free and open source under the <a href="LICENSE">MIT License</a></sub></div>

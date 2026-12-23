@@ -2,17 +2,19 @@
 
 **Say where you want to go. TrainAsk walks you there.**
 
-**Try it live:** [trainask.de](https://trainask.de/) · backup: [trainask.onrender.com](https://trainask.onrender.com/)
+**Try it live:** [trainask.de](https://trainask.de/) 
+
+**Contact:** [info@trainask.de](mailto:info@trainask.de)
 
 TrainAsk is a public transport assistant for Germany. Type or speak a trip the way you'd tell a friend, typos included:
 
-> *"to Merck KGaA monday 8 am i have to reach there"*
+> "to Merck KGaA monday 8 am i have to reach there"
 
 You get every connection with platforms, which side of the street to stand on, changes inside stations, live delays, and a map.
 
 ## Features
 
-- **German and English.** The page is in German by default; switch to English with the DE | EN button (remembered). Ask in either language: *"von Darmstadt nach Köln morgen um 9"*, *"ich will nach Berlin"*, *"to Munich tomorrow at 9"*. Simple German questions ("von X nach Y", "nach Y") need no AI either. Voice input listens in the page's language.
+- **German and English.** The page is in German by default; switch to English with the DE | EN button (remembered). Ask in either language: "von Darmstadt nach Köln morgen um 9", "ich will nach Berlin", "to Munich tomorrow at 9". Simple German questions ("von X nach Y", "nach Y") need no AI either. Voice input listens in the page's language.
 - **Plain-language questions.** Times ("tomorrow at 9", "Monday 8 am"), "arrive by", "fewest changes", Deutschlandticket. The AI fixes typos.
 - **Your words, checked.** The top of the results shows how your question was read; "Wrong place?" offers alternatives.
 - **Arrive-by planning.** On-time connections come first, then ones a bit late, each labelled ("10 min early", "15 min late").
@@ -42,7 +44,7 @@ cp .env.example .env      # then put your key in .env
 node server.js            # open http://localhost:3000
 ```
 
-Get a free AI key at <https://console.groq.com/keys> and set `GROQ_API_KEY` in `.env`. A Claude key (`ANTHROPIC_API_KEY`) works too. Without any key, simple questions like "from Berlin Hbf to Hamburg" still work.
+Get a free AI key at https://console.groq.com/keys and set `GROQ_API_KEY` in `.env`. A Claude key (`ANTHROPIC_API_KEY`) works too. Without any key, simple questions like "from Berlin Hbf to Hamburg" still work.
 
 ## Put it online (free)
 
@@ -66,7 +68,7 @@ Installing needs **HTTPS** (trainask.de and Render both have it; `localhost` wor
 |---|---|
 | `GROQ_API_KEY` | AI for understanding questions (or `ANTHROPIC_API_KEY`) |
 | `MODEL` | AI model, e.g. `openai/gpt-oss-120b`, `openai/gpt-oss-20b`, `qwen/qwen3.8-27b` |
-| `USER_AGENT` | App name and **your contact email**, required by Transitous |
+| `USER_AGENT` | App name and contact email (**info@trainask.de**), required by Transitous |
 | `ASK_LIMIT` / `REFRESH_LIMIT` | Requests per visitor per hour (protects your AI key) |
 | `TRANSITOUS_URL` | Route planner. Point it at your own MOTIS server for heavy or commercial use |
 | `CARTO_KEY` | Optional. The map uses [OpenFreeMap](https://openfreemap.org) by default (free, no key). Set this to use CARTO instead |
@@ -77,7 +79,7 @@ Installing needs **HTTPS** (trainask.de and Render both have it; `localhost` wor
 
 No frameworks and no build step: plain Node.js on the server, plain JavaScript modules in the browser. Each file has one job.
 
-```
+```text
 server.js                 starts the app
 src/                      backend
   config.js               all settings (.env)
@@ -124,7 +126,7 @@ tests/                    automatic checks: npm test
 
 **How one question flows:**
 
-```
+```text
 search box -> main.js ask() -> POST /api/ask -> handlers.js
    understand.js (quick reader / AI / cache) -> places.js -> routing.js (Transitous) -> summary.js
 -> page: results.js -> journey.js -> ride.js + board.js; live.js re-checks every 30 s (/api/status, no AI)
@@ -140,6 +142,12 @@ search box -> main.js ask() -> POST /api/ask -> handlers.js
 - **AI:** Groq or Anthropic Claude, for understanding questions only.
 
 Live delays and platform changes appear only where the transport company publishes real-time data. TrainAsk is not affiliated with Deutsche Bahn or any transport company. Always check station displays.
+
+## Contact
+
+For questions, feedback, bug reports, suggestions or contributions:
+
+**Email:** [info@trainask.de](mailto:info@trainask.de)
 
 ## Contributing
 

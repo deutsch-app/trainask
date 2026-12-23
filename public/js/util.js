@@ -1,6 +1,7 @@
 // Small helpers used everywhere.
 
 import { t, locale } from "./i18n.js";
+import { now } from "./clock.js";
 
 const TZ = "Europe/Berlin";
 
@@ -19,10 +20,10 @@ export const dur = (m) => (m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `
 
 /** Whole minutes from a to b. */
 export const mins = (a, b) => Math.round((new Date(b) - new Date(a)) / 60000);
-export const minutesFromNow = (iso) => mins(new Date().toISOString(), iso);
+export const minutesFromNow = (iso) => mins(now(), iso);
 
 /** "1:08 min" / "45 s". */
-export const fmtSec = (s) => (s >= 60 ? `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")} min` : `${Math.max(0, Math.round(s))} s`);
+export const fmtSec = (secs) => { const s = Math.max(0, Math.round(secs)); return s >= 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")} min` : `${s} s`; };
 
 /** "direkt" / "1 Umstieg" / "2 Umstiege" (or English). */
 export const changesText = (n) => (n === 0 ? t("direct") : t("changes", { n }));
@@ -31,8 +32,8 @@ export const changesText = (n) => (n === 0 ? t("direct") : t("changes", { n }));
 export function dayLabel(iso) {
   const ymd = (x) => new Date(x).toLocaleDateString("en-CA", { timeZone: TZ });
   const that = ymd(iso);
-  if (that === ymd(Date.now())) return "";
-  if (that === ymd(Date.now() + 864e5)) return t("tomorrow");
+  if (that === ymd(now())) return "";
+  if (that === ymd(now() + 864e5)) return t("tomorrow");
   return new Date(iso).toLocaleDateString(locale(), { weekday: "short", day: "numeric", month: "short", timeZone: TZ });
 }
 
@@ -44,21 +45,29 @@ export function metersBetween(a, b) {
   return 2 * R * Math.asin(Math.sqrt(h));
 }
 
-/** Phone layout (bottom sheet) or computer layout (side panel)? */
+/** Phone layout (one column) or computer layout (side panel)? */
 export const isPhone = () => matchMedia("(max-width:860px)").matches;
 
 /** A tiny vibration on Android phones. */
-export const buzz = (pattern = 8) => { try { navigator.vibrate?.(pattern); } catch { /* not supported */ } };
-
-/** Play a CSS animation again. */
-export function restartAnimation(el, className) {
-  el.classList.remove(className);
-  void el.offsetWidth; // forces the browser to notice the class was removed
-  el.classList.add(className);
-}
+export const buzz = (pattern = 8) => {
+  if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return; // browsers only allow it after a tap
+  try { navigator.vibrate?.(pattern); } catch { /* not supported */ }
+};
 
 /** localStorage that never throws (private mode, blocked storage …). */
 export const storage = {
   get: (key) => { try { return localStorage.getItem(key); } catch { return null; } },
   set: (key, value) => { try { localStorage.setItem(key, value); } catch { /* ignore */ } },
 };
+
+/** Names as station signs write them: "Frankfurt (Main) Hauptbahnhof" -> "Frankfurt (Main) Hbf". */
+export const short = (name) => String(name || "").replace(/,? ?Hauptbahnhof/g, " Hbf").trim();
+
+/** Where a train goes, for display. Some data only says "Hauptbahnhof", without the city: then its last stop, your own stop or the line name. */
+export const bare = (name) => !String(name || "").trim() || /^(Hauptbahnhof|Hbf\.?|Bahnhof)$/i.test(String(name).trim());
+export const towards = (ride) => [ride.headsign, ride.last, ride.to].find((name) => !bare(name)) || ride.line || "";
+
+/** From this many minutes on, late is shown in red. Red for every single minute would make the real trouble invisible. */
+export const LATE = 3;
+/** "ok" (on time) | "few" (a minute or two, nothing to worry about) | "late" */
+export const lateLook = (minutes) => (minutes >= LATE ? "late" : minutes > 0 ? "few" : "ok");

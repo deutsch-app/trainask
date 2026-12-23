@@ -7,9 +7,14 @@ import { config, ROOT } from "./config.js";
 import { handleAsk, handleRefresh } from "./handlers.js";
 import { handleDepartures, handleSwitch } from "./switch.js";
 import { handleVehicle } from "./vehicle.js";
+import { handleStatus } from "./status.js";
+import { handleDetect } from "./detect.js";
+import { handleStation } from "./station.js";
+import { msg, pickLang, UserError } from "./i18n.js";
 
 const PUBLIC = path.join(ROOT, "public");
-const API = { "/api/ask": handleAsk, "/api/refresh": handleRefresh, "/api/departures": handleDepartures, "/api/switch": handleSwitch, "/api/vehicle": handleVehicle };
+const API = { "/api/ask": handleAsk, "/api/refresh": handleRefresh, "/api/departures": handleDepartures, "/api/switch": handleSwitch, "/api/vehicle": handleVehicle,
+  "/api/status": handleStatus, "/api/detect": handleDetect, "/api/station": handleStation };
 const TYPES = { ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8",
   ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon", ".json": "application/json",
   ".webmanifest": "application/manifest+json" };
@@ -29,33 +34,51 @@ function allowed(route, ip) {
   hits.set(key, recent);
   return ok;
 }
-const visitorIp = (req) => String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "").split(",")[0].trim();
+/** The visitor's address (see config.proxy). In x-forwarded-for only the LAST entry is the proxy's; the rest can be made up. */
+export function visitorIp(req, proxy = config.proxy) {
+  const told = proxy === "render" ? req.headers["cf-connecting-ip"]
+    : proxy === "own" ? String(req.headers["x-forwarded-for"] || "").split(",").pop() : "";
+  return String(told || "").trim() || req.socket.remoteAddress || "";
+}
 
 function readJson(req) {
   return new Promise((resolve, reject) => {
     let raw = "";
     req.on("data", (chunk) => {
+      if (raw.length > MAX_BODY) return; // already refused
       raw += chunk;
-      if (raw.length > MAX_BODY) { reject(new Error("Request too large.")); req.destroy(); }
+      if (raw.length > MAX_BODY) reject(new UserError("Request too large."));
     });
-    req.on("end", () => { try { resolve(JSON.parse(raw || "{}")); } catch { reject(new Error("Bad request.")); } });
+    req.on("error", reject);
+    req.on("end", () => { try { resolve(JSON.parse(raw || "{}") || {}); } catch { reject(new UserError("Bad request.")); } });
   });
 }
 
 async function handleApi(req, res, route) {
-  if (!allowed(route, visitorIp(req))) {
-    return sendJson(res, 429, { error: "Zu viele Anfragen – bitte warte ein paar Minuten. / Too many requests – please wait a few minutes." });
-  }
+  const visitor = visitorIp(req);
+  const ok = allowed(route, visitor);
+  let lang;
   try {
-    sendJson(res, 200, await API[route](await readJson(req)));
+    const body = await readJson(req);
+    lang = pickLang(body.lang);
+    if (!ok) return sendJson(res, 429, { error: msg(lang, "tooMany") });
+    sendJson(res, 200, await API[route](body, visitor));
   } catch (e) {
-    sendJson(res, 400, { error: e.message, understood: e.understood || null });
+    if (!req.complete) { res.setHeader("connection", "close"); res.on("finish", () => req.destroy()); } // too large: stop the upload
+    if (e instanceof UserError) return sendJson(res, 400, { error: e.message, understood: e.understood || null });
+    console.error(`${route}: ${e.message}`); // planner or AI down, or a bug: details stay on the server
+    sendJson(res, 502, { error: msg(lang, "trouble"), understood: e.understood || null });
   }
+}
+
+/** The path of a request, decoded – or null if the address is broken (like "/%"). */
+function readPath(req) {
+  try { return decodeURIComponent(new URL(req.url, "http://x").pathname); } catch { return null; }
 }
 
 /** Serve a file from public/ (never anything outside it). */
 function serveFile(res, urlPath) {
-  const file = path.normalize(path.join(PUBLIC, urlPath === "/" ? "index.html" : decodeURIComponent(urlPath)));
+  const file = path.normalize(path.join(PUBLIC, urlPath === "/" ? "index.html" : urlPath));
   if (!file.startsWith(PUBLIC + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) {
     return res.writeHead(404).end("Not found");
   }
@@ -65,14 +88,17 @@ function serveFile(res, urlPath) {
   fs.createReadStream(file).pipe(res);
 }
 
-export function startServer(port) {
-  http.createServer((req, res) => {
-    const route = new URL(req.url, "http://x").pathname;
+export const createServer = () => http.createServer((req, res) => {
+    const route = readPath(req);
+    if (route == null) return res.writeHead(400).end("Bad request");
     if (req.method === "POST" && API[route]) return handleApi(req, res, route);
     if (req.method === "GET" && route === "/config") return sendJson(res, 200, { cartoKey: config.map.cartoKey });
     if (req.method === "GET") return serveFile(res, route);
     res.writeHead(405).end();
-  }).listen(port, () => {
+  });
+
+export function startServer(port) {
+  createServer().listen(port, () => {
     console.log(`TrainAsk running on http://localhost:${port}`);
     console.log(config.ai.provider
       ? `AI on: ${config.ai.provider} (${config.ai.model})`

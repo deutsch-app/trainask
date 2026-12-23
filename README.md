@@ -14,17 +14,22 @@ You get every connection with platforms, which side of the street to stand on, c
 
 - **German and English.** The page is in German by default; switch to English with the DE | EN button (remembered). Ask in either language: *"von Darmstadt nach Köln morgen um 9"*, *"ich will nach Berlin"*, *"to Munich tomorrow at 9"*. Simple German questions ("von X nach Y", "nach Y") need no AI either. Voice input listens in the page's language.
 - **Plain-language questions.** Times ("tomorrow at 9", "Monday 8 am"), "arrive by", "fewest changes", Deutschlandticket. The AI fixes typos.
-- **"I understood" box.** It shows how your words were read, with "Did you mean…" options to correct places.
+- **Your words, checked.** The top of the results shows how your question was read; "Wrong place?" offers alternatives.
 - **Arrive-by planning.** On-time connections come first, then ones a bit late, each labelled ("10 min early", "15 min late").
-- **Map** (OpenStreetMap). The route draws itself; tap any step to see it.
-- **Guide me.** One big step at a time, with the map following along.
+- **The board.** During a trip one big display, like the one above a platform, answers one question at a time: when do I leave, which platform, how many stops, get off now, what's next.
+- **Knows where you are.** GPS, the motion sensor and the timetable together tell walking, running, waiting and riding apart, also in the front car, in tunnels and in late trains. When it isn't sure it asks instead of guessing.
+- **"I'm already on board".** Recognises your vehicle from your movement (or pick it from the departures) and plans on from there.
+- **Cancellations you can't miss.** Struck through and red in the results, the departures and the trip, with another way already loaded.
+- **Home, Work and recent trips**, and what leaves near you right now.
+- **Backup and sharing.** "If you miss it: …" and a plain-text message with your arrival time.
 - **Where to stand.** Platform and stop signs, the side of the street for buses, floor levels for changes in big stations.
-- **Live updates** every minute: delays, cancellations, platform changes and missed-connection alerts, with "Find another way".
-- **Catch-it pace coach.** It tells you whether to walk, walk fast, jog or run to make a change, and uses GPS to track your speed live.
+- **Live updates** every 30 seconds: delays, cancellations, platform changes and changes that no longer work.
+- **Pace advice.** Walk, walk fast, jog or run, from your real position.
 - **Deutschlandticket mode.** Regional trains only.
 - **Low AI use.** Simple questions need no AI; answers are cached; live updates and summaries never use AI.
 - **Install it as an app** on Android, iPhone and computers – no app store needed (see below).
-- **Phone-first design.** Full-screen map with a bottom sheet you drag; dark mode; voice input.
+- **Phone-first design.** One-handed, light and dark, works with screen readers.
+- **Demo.** Open `/?demo`, search a trip and press Play to ride it at your desk (normal ride, missed train, tunnel, running).
 
 ## Run it on your computer
 
@@ -49,9 +54,9 @@ Other hosts that run Node.js (Railway, Fly.io, Koyeb) also work: the start comma
 
 TrainAsk is a Progressive Web App: open the website once and add it to your home screen. It then opens full-screen with its own icon, like any other app, and updates itself whenever the site changes.
 
-- **Android (Chrome):** tap **+ App** at the top of the page (or menu ⋮ → *Install app*).
-- **iPhone / iPad:** in Safari tap *Share* (□↑) at the bottom; in Chrome, Edge or Firefox tap *Share* (□↑) in the address bar at the top (iOS 16.4 or newer). Then **Add to Home Screen**. The **+ App** button shows the right steps for the browser.
-- **Computer (Chrome / Edge):** click **+ App**, or the install icon in the address bar.
+- **Android (Chrome):** tap **Install app** at the top of the page (or menu ⋮ → *Install app*).
+- **iPhone / iPad:** in Safari tap *Share* (□↑) at the bottom; in Chrome, Edge or Firefox tap *Share* (□↑) in the address bar at the top (iOS 16.4 or newer). Then **Add to Home Screen**. The **Install app** button shows the right steps for the browser.
+- **Computer (Chrome / Edge):** click **Install app**, or the install icon in the address bar.
 
 Installing needs **HTTPS** (trainask.de and Render both have it; `localhost` works for testing). The files: `public/manifest.webmanifest` (name, colours, icons), `public/icons/`, `public/sw.js` (lets the page open offline; questions and live data always come fresh from the network) and `public/js/pwa.js` (the + App button).
 
@@ -94,16 +99,24 @@ public/                   what the browser shows
   js/pwa.js               "install as app" button, starts the service worker
   sw.js                   service worker: offline copy of the page (never of timetables)
   manifest.webmanifest    app name, colours, icons for the home screen
+  js/views.js             the four screens (home, results, trip, live) and the back button
   js/search.js            search box, buttons, voice
-  js/understood.js        "I understood" box
-  js/options.js           connection cards
-  js/journey.js           step-by-step timeline
+  js/home.js              Home / Work, recent trips, departures near you
+  js/results.js           list of connections, cancelled ones crossed out
+  js/journey.js           timeline of one trip
+  js/ride.js              the live screen: looks where you are every second
+  js/board.js             what the big board says in each situation
+  js/tracker.js           waiting, on board, get off …? (pure maths, tested)
+  js/sensors.js           walking / running / riding from the motion sensor
+  js/live.js              checks your trains every 30 s, finds another way
+  js/onboard.js           "Which one are you on?"
+  js/vehicle.js, vehpos.js  "Where is it now?"
   js/map.js               map, route drawing, zooming
-  js/sheet.js             phone bottom sheet
-  js/guide.js             "Guide me" mode
-  js/live.js              live updates and alerts
-  js/pace.js              walk / jog / run coach
+  js/pace.js              walk / jog / run
   js/location.js          GPS
+  js/notify.js, share.js  trip in the notification bar, "Share arrival"
+  js/dialog.js, icons.js  panels and messages, SVG symbols
+  js/clock.js, sim.js, demo.js  the demo rides
   js/transport.js         words and colours for trains, buses, walking
   js/api.js, js/util.js   server calls, small helpers
 tests/                    automatic checks: npm test
@@ -114,7 +127,7 @@ tests/                    automatic checks: npm test
 ```
 search box -> main.js ask() -> POST /api/ask -> handlers.js
    understand.js (quick reader / AI / cache) -> places.js -> routing.js (Transitous) -> summary.js
--> page: understood.js, options.js, journey.js, map.js -> live.js re-checks every minute (/api/refresh, no AI)
+-> page: results.js -> journey.js -> ride.js + board.js; live.js re-checks every 30 s (/api/status, no AI)
 ```
 
 **Checking your changes:** run `npm test` (no install needed). The tests cover question reading, dates, place names and summaries.

@@ -19,6 +19,9 @@ test("summary in German (default) and English", () => {
   const en = summarize([trip], { lang: "en" });
   assert.match(en, /^Take the S3 at 08:00 from Darmstadt Hbf, platform 9/);
   assert.match(en, /1 change\.$/);
+  assert.match(en, /change to the RE 2 at Frankfurt Hbf \(platform 12\)/);
+  const bus = summarize([{ ...trip, legs: [trip.legs[0], { ...trip.legs[2], mode: "BUS", track: "3" }] }], { lang: "en" });
+  assert.match(bus, /\(stop 3\)/);
 });
 
 test("server messages: German unless English is asked for", () => {

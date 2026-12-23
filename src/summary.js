@@ -2,7 +2,7 @@
 // German and English: the page gets both, so switching language needs no new request.
 
 import { clockTime as at, dayName, minutesBetween } from "./dates.js";
-import { isRide } from "./routing.js";
+import { isRide, isCancelled } from "./routing.js";
 
 // Buses and trams leave from a stop ("Steig"), trains from a platform ("Gleis").
 const atStop = (l) => ["BUS", "TRAM", "COACH"].includes(l.mode);
@@ -15,7 +15,8 @@ const WORDS = {
     take: (l, late) => `Nimm ${l.line} um ${at(l.dep)}${late} ab ${l.from}${l.track ? `, ${atStop(l) ? "Steig" : "Gleis"} ${l.track}` : ""}`,
     then: (l, late) => `, dann in ${l.from} umsteigen in ${l.line}${l.track ? ` (${atStop(l) ? "Steig" : "Gleis"} ${l.track})` : ""}${late}`,
     arrive: (trip, changes) => `. Ankunft um ${at(trip.end)} – ${trip.minutes} min, ${changes}.`,
-    cancelled: " Achtung: Ein Teil dieser Fahrt fällt aus.",
+    goneBefore: (d) => ` Achtung: ${d.line} um ${at(d.planned)} fällt aus.`,
+    allCancelled: "Alle gefundenen Verbindungen fallen aus. Such mit einer anderen Uhrzeit oder einem anderen Startort.",
     dticket: " Alles mit dem Deutschlandticket fahrbar.",
     by: (iso, lang) => `${dayName(iso, lang)} ${at(iso)}`,
     none: (by, t) => `Keine Verbindung bringt dich bis ${by} hin. Frühestens: Abfahrt ${at(t.start)}, Ankunft ${at(t.end)} (${t.vsTarget} min zu spät). `,
@@ -29,9 +30,10 @@ const WORDS = {
     late: (d) => ` (${d} min late)`,
     walkOnly: (m) => `Walk ${m} min – no train needed.`,
     take: (l, late) => `Take the ${l.line} at ${at(l.dep)}${late} from ${l.from}${l.track ? `, ${atStop(l) ? "stop" : "platform"} ${l.track}` : ""}`,
-    then: (l, late) => `, then change to the ${l.line} at ${l.from}${l.track ? ` (${l.track})` : ""}${late}`,
+    then: (l, late) => `, then change to the ${l.line} at ${l.from}${l.track ? ` (${atStop(l) ? "stop" : "platform"} ${l.track})` : ""}${late}`,
     arrive: (trip, changes) => `. You arrive at ${at(trip.end)} – ${trip.minutes} min, ${changes}.`,
-    cancelled: " Warning: part of this trip is cancelled.",
+    goneBefore: (d) => ` Note: the ${at(d.planned)} ${d.line} is cancelled.`,
+    allCancelled: "Every connection found is cancelled. Try another time or another starting point.",
     dticket: " All covered by the Deutschlandticket.",
     by: (iso, lang) => `${at(iso)} ${dayName(iso, lang)}`,
     none: (by, t) => `No connection gets you there by ${by}. Earliest: leave ${at(t.start)}, arrive ${at(t.end)} (${t.vsTarget} min late). `,
@@ -55,26 +57,31 @@ function describeTrip(trip, dticket, w) {
   let s = w.take(first, late(first));
   for (const l of rest) s += w.then(l, late(l));
   s += w.arrive(trip, w.changes(trip.transfers));
-  if (rides.some((l) => l.cancelled)) s += w.cancelled;
   if (dticket) s += w.dticket;
   return s;
 }
 
 /**
- * @param {Array}  trips    ordered connections (best first)
- * @param {object} options  { dticket, arriveBy: ISO time or null, lang: "de" | "en" }
+ * @param {Array}  trips    ordered connections (best first); cancelled ones are never recommended
+ * @param {object} options  { dticket, arriveBy: ISO time or null, cancelledDepartures (see cancelled.js), lang: "de" | "en" }
  */
-export function summarize(trips, { dticket = false, arriveBy = null, lang = "de" } = {}) {
+export function summarize(trips, { dticket = false, arriveBy = null, cancelledDepartures = [], lang = "de" } = {}) {
   const w = WORDS[lang] || WORDS.de;
+  if (!trips.length) return null;
+  trips = trips.filter((t) => !isCancelled(t));
   const best = trips[0];
-  if (!best) return null;
-  if (!arriveBy) return describeTrip(best, dticket, w);
+  if (!best) return w.allCancelled;
+  // a cancelled one that would have left before the recommended trip: the one closest to it is worth knowing about
+  const first = best.legs.find(isRide);
+  const gone = first && cancelledDepartures.filter((d) => new Date(d.planned) < new Date(first.dep)).pop();
+  const note = gone ? w.goneBefore(gone) : "";
+  if (!arriveBy) return describeTrip(best, dticket, w) + note;
 
   const by = w.by(arriveBy, lang);
-  if (best.vsTarget > 0) return w.none(by, best) + describeTrip(best, dticket, w);
+  if (best.vsTarget > 0) return w.none(by, best) + describeTrip(best, dticket, w) + note;
 
   let s = w.toBeThere(by, best) + (best.vsTarget < 0 ? w.early(-best.vsTarget) : w.onTime);
   const aBitLate = trips.find((t) => t.vsTarget > 0);
   if (aBitLate) s += w.aBitLate(aBitLate);
-  return s + " " + describeTrip(best, dticket, w);
+  return s + " " + describeTrip(best, dticket, w) + note;
 }

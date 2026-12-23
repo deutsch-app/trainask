@@ -5,24 +5,32 @@
 import { config } from "./config.js";
 import { understand, readWithAICached } from "./understand.js";
 import { findPlace } from "./places.js";
-import { plan, tripKey } from "./routing.js";
+import { plan, tripKey, cancelledLast } from "./routing.js";
+import { verifyTrips } from "./status.js";
 import { summarize } from "./summary.js";
 import { minutesBetween } from "./dates.js";
-import { msg, pickLang } from "./i18n.js";
+import { msg, pickLang, UserError } from "./i18n.js";
+import { cancelledFor } from "./cancelled.js";
+import * as check from "./check.js";
 
 const DEFAULT_LATE_OK = 30; // for "arrive by": also show connections up to 30 min late
 const clampLateOk = (q) => Math.max(0, Math.min(120, q.lateOk ?? DEFAULT_LATE_OK));
 
+const EXTRAS_WAIT = 1500; // ms a search waits at most for the cancellation checks
+
 /** An error that still carries what we understood, so the page can show it. */
-const failWith = (understood) => (message) => Object.assign(new Error(message), { understood });
+const failWith = (understood) => (e) => Object.assign(typeof e === "string" ? new UserError(e) : e, { understood });
+
+/** Cancelled departures, or an empty list if something goes wrong. Never breaks or holds up the search. */
+const cancelledSoon = (trips, options) => cancelledFor(trips, { ...options, wait: EXTRAS_WAIT }).catch(() => []);
 
 export async function handleAsk(body) {
-  const { text, lat, lon } = body;
   const lang = pickLang(body.lang);
-  if (!text || !text.trim()) throw new Error(msg(lang, "noText"));
+  const text = check.text(body.text, 2000);
+  if (!text) throw new UserError(msg(lang, "noText"));
 
   let q = await understand(text);
-  if (!q.to) throw new Error(msg(lang, "noDestination"));
+  if (!q.to) throw new UserError(msg(lang, "noDestination"));
   if (q.trips) { // several trips in one message: plan the one the user picked, or ask which one
     const pick = q.trips[Number(body.trip)];
     if (!pick) return { choose: q.trips.map((x) => ({ from: x.from || null, to: x.to })) };
@@ -31,12 +39,14 @@ export async function handleAsk(body) {
 
   const understood = { from: null, to: null, time: null, arriveBy: false, prefer: null, dticket: false };
   const fail = failWith(understood);
-  const gps = lat != null && lon != null ? `${lat},${lon}` : null;
+  const here = check.position(body), gps = here && `${here.lat},${here.lon}`;
+  const fromPick = check.place(body.fromPick), toPick = check.place(body.toPick);
 
   // ---- 1. places ----
   async function resolvePlaces() {
     q.dticket = !!(body.dticket || q.dticket); // button on the page, or said in the question
-    if (body.prefer) q.prefer = body.prefer;   // "Fastest" / "Fewest changes" buttons
+    q.moreTime = body.moreTime === true;               // "More time" button: longer changes
+    q.prefer = check.prefer(body.prefer) || q.prefer;  // "Fastest" / "Fewest changes" buttons
     Object.assign(understood, {
       time: q.time, arriveBy: !!q.arriveBy, prefer: q.prefer || null, dticket: q.dticket,
       lateOk: q.arriveBy && q.time ? clampLateOk(q) : null, early: q.early || null,
@@ -44,13 +54,13 @@ export async function handleAsk(body) {
 
     const strict = !!q.usedQuickReader;
     let from;
-    if (body.fromPick) from = { ...body.fromPick, options: [] };                // tapped "Did you mean…"
+    if (fromPick) from = { ...fromPick, options: [] };              // tapped "Did you mean…"
     else if (q.from) from = await findPlace(q.from, { strict, near: gps, lang });
     else if (gps) from = { name: msg(lang, "currentLocation"), kind: "gps", place: gps, options: [] };
-    else throw new Error(msg(lang, "needStart"));
+    else throw new UserError(msg(lang, "needStart"));
     understood.from = from;
 
-    const to = body.toPick ? { ...body.toPick, options: [] } : await findPlace(q.to, { strict, near: from.place, lang });
+    const to = toPick ? { ...toPick, options: [] } : await findPlace(q.to, { strict, near: from.place, lang });
     understood.to = to;
     return [from, to];
   }
@@ -60,9 +70,9 @@ export async function handleAsk(body) {
     [from, to] = await resolvePlaces();
   } catch (e) {
     // The quick reader's places didn't work (maybe a typo) -> ask the AI once and try again
-    if (!q.usedQuickReader) throw fail(e.message);
+    if (!q.usedQuickReader || !(e instanceof UserError)) throw fail(e);
     q = await readWithAICached(text);
-    try { [from, to] = await resolvePlaces(); } catch (e2) { throw fail(e2.message); }
+    try { [from, to] = await resolvePlaces(); } catch (e2) { throw fail(e2); }
   }
 
   // ---- 2. connections ----
@@ -74,7 +84,9 @@ export async function handleAsk(body) {
   }
 
   // ---- 3. order, summary, and what the page needs for live updates ----
-  const ordered = orderTrips(trips, q);
+  const [, cancelledDepartures] = await Promise.all([verifyTrips(trips, { wait: EXTRAS_WAIT }), cancelledSoon(trips, { time: q.arriveBy ? null : q.time, dticket: q.dticket })]);
+  const ordered = cancelledLast(orderTrips(trips, q));
+  const said = { ...summaryOptions(q), cancelledDepartures };
   return {
     understood,
     query: {
@@ -84,8 +96,9 @@ export async function handleAsk(body) {
     from: from.name,
     to: to.name,
     trips: ordered,
-    answer: summarize(ordered, { ...summaryOptions(q), lang }),
-    answers: { de: summarize(ordered, { ...summaryOptions(q), lang: "de" }), en: summarize(ordered, { ...summaryOptions(q), lang: "en" }) },
+    cancelledDepartures,
+    answer: summarize(ordered, { ...said, lang }),
+    answers: { de: summarize(ordered, { ...said, lang: "de" }), en: summarize(ordered, { ...said, lang: "en" }) },
     ai: q.usedQuickReader ? null : config.ai.provider,
   };
 }
@@ -105,21 +118,24 @@ async function addSlightlyLateOptions(trips, from, to, q) {
   return trips.filter((t) => t.vsTarget <= lateOk);
 }
 
-function orderTrips(trips, q) {
+export function orderTrips(trips, q) {
+  const fewest = q.prefer === "fewest_changes" ? (a, b) => a.transfers - b.transfers : () => 0;
   if (q.prefer === "fastest") return [...trips].sort((a, b) => a.minutes - b.minutes);
   if (q.arriveBy && q.time) {
     // on time first (latest arrival first), then the late ones (least late first)
-    const onTime = trips.filter((t) => t.vsTarget <= 0).sort((a, b) => b.vsTarget - a.vsTarget);
-    const late = trips.filter((t) => t.vsTarget > 0).sort((a, b) => a.vsTarget - b.vsTarget);
+    const onTime = trips.filter((t) => t.vsTarget <= 0).sort((a, b) => fewest(a, b) || b.vsTarget - a.vsTarget);
+    const late = trips.filter((t) => t.vsTarget > 0).sort((a, b) => fewest(a, b) || a.vsTarget - b.vsTarget);
     return [...onTime, ...late].slice(0, 7);
   }
-  return trips;
+  return [...trips].sort(fewest); // same number of changes: keeps the planner's order (by time)
 }
 
 /** Live updates: plan the same trip again with fresh real-time data. */
 export async function handleRefresh(body) {
-  const { from, to, time, arriveBy, prefer, dticket } = body;
-  if (!from?.place || !to?.place) throw new Error(msg(body.lang, "nothingToRefresh"));
-  const trips = await plan(from.place, to.place, { time, arriveBy, prefer, dticket });
-  return { trips, checked: new Date().toISOString() };
+  const from = check.place(body.from), to = check.place(body.to), time = check.time(body.time);
+  const q = { time, arriveBy: !!body.arriveBy, prefer: check.prefer(body.prefer), dticket: !!body.dticket, moreTime: body.moreTime === true };
+  if (!from || !to) throw new UserError(msg(body.lang, "nothingToRefresh"));
+  const trips = await plan(from.place, to.place, q);
+  const [, cancelledDepartures] = await Promise.all([verifyTrips(trips, { wait: EXTRAS_WAIT }), cancelledSoon(trips, { time: q.arriveBy ? null : time, dticket: q.dticket })]);
+  return { trips: cancelledLast(trips), cancelledDepartures, checked: new Date().toISOString() };
 }

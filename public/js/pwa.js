@@ -6,7 +6,7 @@
 
 import { $ } from "./util.js";
 import { t } from "./i18n.js";
-import { showAlert } from "./live.js";
+import { openDialog } from "./dialog.js";
 
 const isInstalled = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
 // Chrome, Edge and Firefox on iPhone call themselves CriOS / EdgiOS / FxiOS
@@ -38,7 +38,7 @@ export function initPwa() {
       promptEvent = null;
       btn.hidden = true;
     } else {
-      showAlert([{ level: "good", text: t(isOtherIOSBrowser() ? "install.iosOther" : "install.ios") }]);
+      openDialog(t("install.aria"), `<p>${t(isOtherIOSBrowser() ? "install.iosOther" : "install.ios")}</p>`);
     }
   });
 }

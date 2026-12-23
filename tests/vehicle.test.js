@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { locate } from "../src/vehicle.js";
+import { stopIndexAt } from "../public/js/vehpos.js";
 
 const T = (min) => new Date(Date.UTC(2026, 0, 1, 12, min)).toISOString();
 const stops = [
@@ -21,4 +22,11 @@ test("vehicle position from live times", () => {
   assert.equal(locate(stops, [], at(25)).status, "done");
   const path = [[50, 8], [50.05, 8.05], [50, 8.1]];                   // follows the track, not a straight line
   assert.ok(locate(stops, path, at(5)).pos[0] > 50.04);
+});
+
+test("place along the stops, for the strip: standing is a whole number, driving a share", () => {
+  assert.equal(stopIndexAt(stops, at(-5)), 0);
+  assert.ok(Math.abs(stopIndexAt(stops, at(5)) - 0.47) < 0.02);
+  assert.equal(stopIndexAt(stops, at(10.8)), 1);
+  assert.equal(stopIndexAt(stops, at(30)), 2);
 });

@@ -1,7 +1,7 @@
 // Finding places ("Neckarstraße 15, Darmstadt", "Frankfurt Hbf", a company …) with the route planner's map search.
 
 import { routerGet } from "./routing.js";
-import { msg } from "./i18n.js";
+import { msg, UserError } from "./i18n.js";
 
 const KIND = { STOP: "station", ADDRESS: "address", PLACE: "place" };
 
@@ -24,10 +24,30 @@ export function looksRight(typed, found) {
 
 // The map search is worldwide – keep results in and around Germany.
 const inRegion = (p) => p.lat > 45 && p.lat < 56.5 && p.lon > 3.5 && p.lon < 18;
-const km = (a, b) => {
+export const km = (a, b) => {
   const r = Math.PI / 180;
   return Math.hypot((b[1] - a[1]) * r * Math.cos(((a[0] + b[0]) / 2) * r), (b[0] - a[0]) * r) * 6371;
 };
+
+// The part of a name that says which place it is: "Köln Hbf" / "Koeln Hauptbahnhof" -> "koln"
+export const core = (x) => normalize(x).replace(/([aou])e/g, "$1").replace(/hauptbahnhof|bahnhof|\b(hbf|bhf|bf)\b/g, " ").replace(/[^a-z0-9]+/g, " ").trim();
+
+/**
+ * Keep the search engine's ranking, but prefer places near `center` when the name exists more than once.
+ * A place that doesn't have the typed name never wins just because it is closer (Köln Hbf must not become Bonn Hbf).
+ */
+export function rank(name, list, center) {
+  const typed = core(name), words = typed.split(" ").filter(Boolean);
+  const pos = (p) => [p.lat, p.lon];
+  const missing = (p) => { const label = core(placeLabel(p)); return words.filter((w) => !label.includes(w)).length; };
+  const fewest = Math.min(...list.map(missing));
+  const exact = list.filter((p) => core(p.name || "") === typed);
+  const onlyOne = typed && exact.every((p) => km(pos(p), pos(exact[0])) < 50); // one place with exactly this name
+  return list
+    .map((p, i) => ({ p, score: i + (missing(p) > fewest ? 20 : 0) + (km(center, pos(p)) > 150 && !(onlyOne && exact.includes(p)) ? 5 : 0) }))
+    .sort((a, b) => a.score - b.score)
+    .map((x) => x.p);
+}
 
 /**
  * Search a place.
@@ -43,18 +63,13 @@ export async function findPlace(name, { strict = false, near = null, lang = "de"
   let list = Array.isArray(results) ? results.filter(inRegion) : [];
 
   if (near && list.length) {
-    const center = near.split(",").map(Number);
-    // keep the search engine's ranking, but push results far away (over 150 km) down
-    list = list
-      .map((p, i) => ({ p, score: i + (km(center, [p.lat, p.lon]) > 150 ? 5 : 0) }))
-      .sort((a, b) => a.score - b.score)
-      .map((x) => x.p);
+    list = rank(name, list, near.split(",").map(Number));
   }
   if (!list.length) {
-    throw new Error(msg(lang, "notFound", { name }));
+    throw new UserError(msg(lang, "notFound", { name }));
   }
 
   const options = list.slice(0, 4).map((p) => ({ name: placeLabel(p), kind: KIND[p.type] || "place", place: `${p.lat},${p.lon}` }));
-  if (strict && !looksRight(name, options[0].name)) throw new Error(msg(lang, "notSure", { name }));
+  if (strict && !looksRight(name, options[0].name)) throw new UserError(msg(lang, "notSure", { name }));
   return { ...options[0], searched: name, options: options.slice(1) };
 }

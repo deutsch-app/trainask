@@ -30,14 +30,26 @@ function along(path, a, b, f) {
   return path[b];
 }
 
+// Timetables are in whole minutes: "arr 14:06, dep 14:07" doesn't mean a minute standing still.
+// Such short stops last DWELL ms, the rest of that minute is driving. From 2 minutes on the train really stands there.
+const arrivesAt = (stops, k) => (k === stops.length - 1 || ms(stops[k].dep) - ms(stops[k].arr) >= 120_000 ? ms(stops[k].arr) : Math.max(ms(stops[k].arr), ms(stops[k].dep) - DWELL));
+
+/** How far along its stops the vehicle is: 2 = standing at the third stop, 2.5 = halfway to the fourth. */
+export function stopIndexAt(stops, now) {
+  for (let i = 0; i < stops.length - 1; i++) {
+    const dep = ms(stops[i].dep), arr = arrivesAt(stops, i + 1);
+    if (now < dep) return i;
+    if (now < arr) return i + (now - dep) / Math.max(1, arr - dep);
+  }
+  return stops.length - 1;
+}
+
 /** Where the vehicle is at time `now`, from its stops (each { name, pos, arr, dep }) and its line on the map. */
 export function locate(stops, path, now) {
   const first = stops[0], last = stops[stops.length - 1];
   if (now < ms(first.dep)) return { status: "before", pos: first.pos, prev: null, next: 0 };
   if (now >= ms(last.arr)) return { status: "done", pos: last.pos, prev: stops.length - 1, next: null };
-  // Timetables are in whole minutes: "arr 14:06, dep 14:07" doesn't mean a minute standing still.
-  // Stops last at most DWELL ms (longer only at the last stop); the rest of that minute is driving.
-  const arrOf = (k) => (k === stops.length - 1 ? ms(stops[k].arr) : Math.max(ms(stops[k].arr), ms(stops[k].dep) - DWELL));
+  const arrOf = (k) => arrivesAt(stops, k);
   for (let i = 0; i < stops.length - 1; i++) {
     const s = stops[i], n = stops[i + 1];
     if (now < ms(s.dep)) return { status: "at", pos: s.pos, prev: i, next: i + 1 };   // standing at a stop

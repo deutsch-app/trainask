@@ -3,16 +3,13 @@
 import { $, esc, storage } from "./util.js";
 import { state } from "./state.js";
 import { t, getLang } from "./i18n.js";
+import { onView } from "./views.js";
 
-const EXAMPLES = ["ex.1", "ex.2", "ex.3"]; // text keys; "ex.1h" is the hint below
-const ARROW = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
+const EXAMPLES = ["ex.1", "ex.2", "ex.3"]; // text keys
 
 /** Draw the example questions (again after a language change). */
 export function renderExamples() {
-  $("ex").innerHTML = EXAMPLES.map((key) => {
-    const q = t(key), hint = t(key + "h");
-    return `<button type="button" data-q="${esc(q)}">${ARROW}<div>${esc(q)}<span>${esc(hint)}</span></div></button>`;
-  }).join("");
+  $("ex").innerHTML = EXAMPLES.map((key) => `<button type="button" class="chip" data-q="${esc(t(key))}">${esc(t(key))}</button>`).join("");
 }
 
 function initExamples(ask) {
@@ -23,12 +20,11 @@ function initExamples(ask) {
   });
 }
 
-function initToggles(askAgain) {
+function initToggles() {
   const preferButtons = document.querySelectorAll(".tg[data-prefer]");
   preferButtons.forEach((b) => b.addEventListener("click", () => {
     state.prefer = state.prefer === b.dataset.prefer ? null : b.dataset.prefer;
     preferButtons.forEach((x) => x.setAttribute("aria-pressed", x.dataset.prefer === state.prefer));
-    if (state.lastText) askAgain();
   }));
 
   // Deutschlandticket: remembered between visits
@@ -38,22 +34,27 @@ function initToggles(askAgain) {
     state.dticket = !state.dticket;
     $("dt").setAttribute("aria-pressed", state.dticket);
     storage.set("dticket", state.dticket ? "1" : "0");
-    if (state.lastText) askAgain();
+  });
+}
+
+/** "More time" (luggage, pram, slow walker): remembered between visits. The page and the planner both use it. */
+function initMoreTime() {
+  state.moreTime = storage.get("moretime") === "1";
+  $("mt").setAttribute("aria-pressed", state.moreTime);
+  $("mt").addEventListener("click", () => {
+    state.moreTime = !state.moreTime;
+    $("mt").setAttribute("aria-pressed", state.moreTime);
+    storage.set("moretime", state.moreTime ? "1" : "0");
   });
 }
 
 /** Make the question box exactly as tall as its text (up to a few lines, then it scrolls). */
 export function fitQuestion() {
-  const q = $("q"), f = $("f");
-  // Long question: text gets the full width and the buttons move to a row underneath.
-  f.classList.remove("multi");
-  q.style.height = "auto";
-  if (q.scrollHeight > parseFloat(getComputedStyle(q).lineHeight) * 1.6 + 20) {
-    f.classList.add("multi");
-    q.style.height = "auto";
-  }
-  q.style.height = `${q.scrollHeight}px`;
+  const q = $("q");
   $("clearq").hidden = !q.value;
+  if (!q.offsetParent) return; // not on screen: nothing to measure, home does it when it's shown
+  q.style.height = "auto";
+  q.style.height = `${q.scrollHeight}px`;
 }
 
 /** Speak your question (Chrome, Edge, Safari). The button only shows where the browser supports it. */
@@ -93,14 +94,14 @@ function initVoice(ask) {
 
 /**
  * @param {Function} ask       new search with the text in the box
- * @param {Function} askAgain  same question again (keeps "Did you mean" choices) – used by the buttons
  */
-export function initSearch(ask, askAgain) {
+export function initSearch(ask) {
   $("f").addEventListener("submit", (e) => { e.preventDefault(); $("q").blur(); ask(); });
   // The box grows with the text so the whole question stays visible; Enter searches, Shift+Enter is a new line.
   const q = $("q");
   q.addEventListener("input", fitQuestion);
   addEventListener("resize", fitQuestion);
+  onView((v) => { if (v === "home") fitQuestion(); });
   document.fonts?.ready.then(fitQuestion); // the web font changes the text width
   // ✕ empties the box so you can type a new place right away.
   $("clearq").addEventListener("click", () => { q.value = ""; fitQuestion(); q.focus(); });
@@ -108,6 +109,7 @@ export function initSearch(ask, askAgain) {
     if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); $("f").requestSubmit(); }
   });
   initExamples(ask);
-  initToggles(askAgain);
+  initToggles();
+  initMoreTime();
   initVoice(ask);
 }

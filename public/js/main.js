@@ -1,154 +1,139 @@
-// Starts the page and connects the parts. The flow of one question:
+// Starts the page and connects the parts (read this first). The flow of one question:
 //
 //   search.js (you type)  ->  ask() here  ->  server /api/ask
-//        -> understood.js (what was understood)  -> options.js (connection cards)
-//        -> journey.js (steps)  -> map.js (route)  -> live.js (updates every minute)
+//     ->  results.js (the list)  ->  journey.js (one trip)  ->  ride.js (live: board.js + tracker.js)
 //
-// Other parts: sheet.js (phone bottom sheet), guide.js (step-by-step mode),
-// pace.js (walk / jog / run coach), location.js (GPS).
+// While a trip runs, live.js checks its trains every 30 s and loads another way when something breaks.
 
-import { $, esc, isPhone, restartAnimation } from "./util.js";
+import { $, esc } from "./util.js";
 import { t, getLang, initLangSwitch, onLangChange } from "./i18n.js";
-import { state, currentTrip } from "./state.js";
+import { fillIcons } from "./icons.js";
+import { state, currentTrip, liveTrip } from "./state.js";
 import { askServer } from "./api.js";
-import { initSheet, setSnap } from "./sheet.js";
-import { initMap, drawTrip, clearRoute, setLegClickHandler } from "./map.js";
+import { initViews, show, getView, goBack, onView, onLeave, onArrive, bigMap } from "./views.js";
+import { initDialog, openDialog, closeDialog } from "./dialog.js";
+import { initMap, drawTrip, showWholeRoute, setLegClickHandler } from "./map.js";
 import { initLocation } from "./location.js";
-import { initSearch, renderExamples } from "./search.js";
-import { initUnderstood, showUnderstood } from "./understood.js";
-import { initOptions, renderOptions } from "./options.js";
-import { initJourney, renderJourney, selectLeg } from "./journey.js";
-import { initGuide, refreshGuide, closeGuide } from "./guide.js";
-import { initLive, startLive, stopLive, hideAlert, updateLabel } from "./live.js";
-import { initCoach, updateCoach } from "./coach.js";
+import { initSearch, renderExamples, fitQuestion } from "./search.js";
+import { initHome, renderHome, rememberTrip } from "./home.js";
+import { initResults, renderResults, isCancelled } from "./results.js";
+import { initJourney, renderTrip } from "./journey.js";
+import { initLive, check } from "./live.js";
+import { initRide, startRide, resumeRide, tick } from "./ride.js";
+import { shareArrival } from "./share.js";
 import { initPwa } from "./pwa.js";
-import { initSwitch, setSwitchHandler } from "./switch.js";
 
-const SPARKLE = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="5" r="2.5"/><path d="M8.5 19H16a3.5 3.5 0 0 0 0-7H8a3.5 3.5 0 0 1 0-7h7.5"/></svg>'; // route icon
-
-/** Clear everything from the previous search. */
-function resetResults() {
-  $("err").textContent = "";
-  $("answer").innerHTML = "";
-  $("empty").hidden = true;
-  $("optsWrap").hidden = true;
-  $("journey").hidden = true;
-  $("coach").hidden = true;
-  Object.assign(state, { trips: [], sel: 0, activeLeg: null, lastQuery: null, answers: null });
-  stopLive();
-  hideAlert();
-  $("guide").hidden = true;
-  document.body.classList.remove("guiding");
-  clearRoute();
-}
-
-/** The short summary above the results, in the page's language (the server sends both). */
-function showAnswer(fallback) {
-  const text = state.answers?.[getLang()] || fallback;
-  if (text) $("answer").innerHTML = `${SPARKLE}<span>${esc(text)}</span>`;
-}
-
-/** Show a successful answer. */
-function showResults(data) {
-  Object.assign(state, { trips: data.trips, sel: 0, activeLeg: null, lastQuery: data.query, answers: data.answers || null });
-  restartAnimation($("answer"), "anim");
-  showAnswer(data.answer);
-
-  renderOptions();
-  $("optsWrap").hidden = false;
-  renderJourney({ fresh: true });
-  setSnap("half");
-  drawTrip(currentTrip());
-  startLive();
-  // on phones, open the sheet at your connections (scroll up to see what was understood)
-  $("scroller").scrollTop = isPhone() ? Math.max(0, $("optsWrap").offsetTop - 6) : 0;
-}
+let answer = {};  // the summary in both languages { de, en }
+let asking = 0;   // only the newest search may show its results
 
 /**
  * Ask the server.
- * @param {boolean} keepPicks  keep "Did you mean…" choices (same question, e.g. after pressing "Fastest")
+ * @param {object} picks  places already chosen (a recent trip, "Did you mean…")
  */
-async function ask(keepPicks = false) {
+async function ask(picks = {}) {
   const text = $("q").value.trim();
   if (!text) { $("q").focus(); return; }
-  if (!keepPicks || text !== state.lastText) state.picks = {};
-  state.lastText = text;
-
-  resetResults();
+  const mine = ++asking;
+  Object.assign(state, { lastText: text, picks, trips: [], lastUnderstood: null });
+  $("err").textContent = "";
+  $("r-head").innerHTML = `<p class="asked plain"><b>${esc(text)}</b></p>`;
+  $("r-body").hidden = true;
   $("loading").hidden = false;
-  $("go").disabled = true;
-  if (isPhone()) { $("q").blur(); setSnap("half"); }
-
+  show("results");
   try {
-    const { ok, data } = await askServer({ text, dticket: state.dticket, prefer: state.prefer, ...state.picks, ...(state.pos || {}) });
-    if (ok && data.choose) { // the question named several trips: let the user pick one, then search again
-      $("loading").hidden = true;
-      const i = await chooseTrip(data.choose);
-      if (i == null) return;
-      state.picks = { trip: i };
-      await ask(true);
-      return;
-    }
+    const { ok, data } = await askServer({ text, dticket: state.dticket, prefer: state.prefer, ...picks, ...(state.pos || {}) });
+    if (mine !== asking) return;
+    if (ok && data.choose) return chooseTrip(data.choose); // the question named several trips
     state.lastUnderstood = data.understood;
-    showUnderstood(data.understood);
-    if (!ok) throw new Error(data.error || t("err.generic"));
-    showResults(data);
+    answer = data.answers || {};
+    if (!ok) { state.trips = []; renderResults(); throw new Error(data.error || t("err.generic")); }
+    Object.assign(state, { trips: data.trips, cancelled: data.cancelledDepartures || [], sel: 0, lastQuery: data.query });
+    rememberTrip(data.understood);
+    renderResults(answer[getLang()]);
+    $("r-body").hidden = false;
+    drawTrip(currentTrip());
   } catch (e) {
-    $("err").textContent = e.message;
+    if (mine === asking) $("err").textContent = navigator.onLine === false ? t("err.offline") : e.message;
   } finally {
-    $("loading").hidden = true;
-    $("go").disabled = false;
+    if (mine === asking) $("loading").hidden = true;
   }
 }
 
-/** "Which trip?" popup. Resolves to the chosen index, or null when cancelled. */
+/** "Which trip do you mean?" */
 function chooseTrip(list) {
-  return new Promise((done) => {
-    const box = document.createElement("div");
-    box.className = "pickbg";
-    box.innerHTML = `<div class="pickbox" role="dialog" aria-modal="true"><b>${t("choose.title")}</b>
-      ${list.map((x, i) => `<button data-i="${i}">${esc(x.from || t("choose.here"))} <span>→</span> ${esc(x.to)}</button>`).join("")}
-      <button class="pickno">${t("choose.cancel")}</button></div>`;
-    box.addEventListener("click", (e) => {
-      const b = e.target.closest("button");
-      if (!b && e.target !== box) return;
-      box.remove();
-      done(b && b.dataset.i != null ? +b.dataset.i : null);
-    });
-    document.body.append(box);
-    box.querySelector("button").focus();
-  });
+  openDialog(t("choose.title"), `<div class="stack">${list.map((x, i) => `<button type="button" class="btn" data-pick="${i}">${esc(x.from || t("loc.yours"))} → ${esc(x.to)}</button>`).join("")}</div>`,
+    (b) => { closeDialog(); ask({ trip: +b.dataset.pick }); });
 }
 
-/** Language switched: redraw everything on screen in the new language (no new search needed). */
+const edit = () => { show("home"); $("q").focus(); };
+
+function openTrip(i) {
+  state.sel = i;
+  renderTrip();
+  drawTrip(currentTrip());
+  show("trip");
+  check({ shown: true }); // the newest delays and cancellations for exactly these trains
+}
+
+/** Something about the trip changed: redraw the screen that shows it. */
+function redraw() {
+  if (getView() === "live") tick();
+  if (getView() === "trip") renderTrip();
+}
+
+/** Language switched: redraw everything in the new language (no new search needed). */
 function redrawInNewLanguage() {
   renderExamples();
-  if (state.lastUnderstood) showUnderstood(state.lastUnderstood);
-  if (state.trips.length) {
-    if (state.answers) showAnswer();
-    renderOptions();
-    renderJourney();
-    drawTrip(currentTrip(), { keep: true, activeLeg: state.activeLeg });
-    updateLabel();
-    refreshGuide();
-    updateCoach();
-  }
+  renderHome();
+  if (state.trips.length) { renderResults(answer[getLang()]); renderTrip(); }
+  redraw();
 }
 
 // ---- start ----
+fillIcons();
 initLangSwitch();
 onLangChange(redrawInNewLanguage);
-initSheet();
+initViews();
+initDialog();
 initMap();
-setLegClickHandler((li) => selectLeg(li, true));
-initLocation();
-initSearch(() => ask(false), () => ask(true));
-initUnderstood(() => ask(true));
-initOptions();
+setLegClickHandler(() => bigMap(true));
+initSearch(() => ask());
+initHome(({ text, picks }) => { $("q").value = text; fitQuestion(); ask(picks); });
+initResults(openTrip, () => ask(state.picks), edit);
 initJourney();
-initGuide();
-initLive();
-initCoach();
+initLive(redraw);
+initRide();
+initLocation();
 initPwa();
-initSwitch();
-setSwitchHandler((data) => { closeGuide(); hideAlert(); showResults(data); }); // "I took another one" -> new route
+$("t-start").addEventListener("click", () => (currentTrip() === liveTrip() ? show("live") : isCancelled(currentTrip()) ? goBack() : startRide()));
+onView((v, before) => { // back from a running trip: its plan as it is now, not the one you started with
+  if (v !== "trip" || before !== "live" || !state.live) return;
+  Object.assign(state, state.run);
+  renderTrip();
+  drawTrip(currentTrip());
+});
+onView((v) => { if (v === "results" && state.trips.length && !$("r-body").hidden) renderResults(answer[getLang()]); }); // a check may have found a cancellation
+// the two times of the row you tapped travel to the head of the trip, and back again
+let flight = null;
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+const times = (view) => (view === "trip" ? [".t-dep", ".t-arr"].map((c) => $("t-head").querySelector(c)) : [".c-dep b", ".c-arr b"].map((c) => $("r-list").querySelector(`[data-i="${state.sel}"] ${c}`)));
+const between = (v, before) => (v === "trip" && before === "results") || (v === "results" && before === "trip");
+onLeave((v, before) => { flight = between(v, before) && !calm.matches ? times(before).map((el) => el?.getBoundingClientRect()) : null; });
+onArrive((v, before) => {
+  document.body.classList.toggle("carry", !!flight?.[0]);
+  if (!flight || !between(v, before)) return;
+  times(v).forEach((el, i) => {
+    const a = flight[i], b = el?.getBoundingClientRect();
+    if (!a?.width || !b?.width) return;
+    el.animate([{ transform: `translate(${a.left - b.left}px,${a.top - b.top}px) scale(${a.height / b.height})` }, { transform: "none" }], { duration: 260, easing: "cubic-bezier(.2,.7,.2,1)" });
+  });
+  flight = null;
+});
+$("t-share").addEventListener("click", () => shareArrival(currentTrip()));
+$("h-resume").addEventListener("click", () => show("live"));
+$("mapopen").addEventListener("click", () => bigMap(true));
+const closeMap = () => { bigMap(false); showWholeRoute(); };
+$("mapclose").addEventListener("click", closeMap);
+addEventListener("keydown", (e) => { if (e.key === "Escape" && document.body.classList.contains("mapbig") && !document.querySelector("dialog[open]")) closeMap(); });
+if (new URLSearchParams(location.search).has("demo")) import("./demo.js").then((m) => m.initDemo());
+else resumeRide();

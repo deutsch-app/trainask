@@ -1,0 +1,202 @@
+/* The live station (js/station.js), its trains (js/rails.js) and the flipping numbers (js/flip.js).
+   Only transform and opacity move. Glass here is a plain translucent colour: no live blur over moving trains. */
+
+.station{--gl:var(--glass,rgb(255 255 255/.06));--ed:var(--line);--steel:rgb(190 214 228/.34);--tile:max(58px,3.1rem);--gap:12px;position:relative;color:var(--ink)}
+.station .lanes,.station .quotes{transition:opacity .22s}
+.station.loading .lanes,.station.loading .quotes{opacity:.35}
+
+/* numbers that flip */
+.flaps{display:inline-flex;perspective:240px;white-space:pre}
+.fl{display:inline-block;transform-origin:50% 50%;backface-visibility:hidden}
+
+/* head: name, clock, figures */
+.s-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;margin-top:26px}
+.s-name{display:flex;align-items:center;gap:8px;min-height:48px;text-align:left;font:700 min(1.625rem,9vw)/1.08 var(--num);letter-spacing:-.005em}
+.s-name>span:first-child{overflow-wrap:break-word}.s-name .ic{flex:none;color:var(--yellow)}
+.s-clock{flex:none;margin-left:auto;font:600 min(1.625rem,9vw)/1 var(--num);font-variant-numeric:tabular-nums}
+.s-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 22px;margin-top:4px}
+.quotes{display:flex;flex-wrap:wrap;gap:8px 20px;margin:0}
+.quotes>div{flex:none;display:flex;flex-direction:column}
+.quotes dd{margin:0;font:700 1.5rem/1.1 var(--num);font-variant-numeric:tabular-nums}
+.quotes dt{font-size:.875rem;color:var(--mute);line-height:1.2}
+.quotes .bad dd{color:var(--bad)}
+.seg{display:flex;flex-wrap:wrap;padding:3px;border-radius:15px;background:rgb(0 0 0/.24);border:1px solid var(--ed)}
+.seg button{flex:1 1 auto;display:flex;align-items:center;justify-content:center;gap:7px;min-height:44px;padding:0 13px;border-radius:12px;font-weight:600;font-size:1rem;color:var(--mute);white-space:nowrap}
+.seg [aria-pressed=true]{background:rgb(255 255 255/.13);color:var(--ink);box-shadow:inset 0 1px 0 rgb(255 255 255/.18)}
+
+/* the next half hour as a chart: one bar per train, as high as its delay */
+.s-chart{display:flex;align-items:flex-end;gap:12px;margin-top:12px}
+.s-chart .bars{flex:0 1 auto;height:36px;overflow:hidden;border-bottom:1px solid var(--ed)}
+.s-chart svg{display:block;fill:none;animation:bars .4s var(--ease,ease-out) backwards}
+.s-chart .ok{stroke:var(--ok)}.s-chart .late{stroke:var(--bad)}.s-chart .off{stroke:var(--bad);stroke-dasharray:3 3}
+.s-chart>span{flex:1 0 5.5rem;font-size:.8125rem;line-height:1.2;color:var(--mute)}
+@keyframes bars{from{transform:translate3d(-100%,0,0)}}
+
+/* free platforms: one strip */
+.s-free{display:flex;align-items:center;gap:10px;height:max(48px,3rem);margin-top:7px;padding-left:14px;border-radius:16px;background:rgb(255 255 255/.022);box-shadow:inset 0 0 0 1px rgb(255 255 255/.07);color:var(--mute);overflow:hidden}
+.s-free>b{flex:none;font-weight:600}
+.s-free ul{flex:1;display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;-webkit-mask:linear-gradient(90deg,#000 calc(100% - 24px),transparent);mask:linear-gradient(90deg,#000 calc(100% - 24px),transparent);padding-right:24px}
+.s-free li{flex:none}
+.s-free li>*{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:48px;height:max(48px,3rem);padding:0 7px;line-height:1.05;border-radius:12px}
+.s-free li b{font:700 1.25rem/1 var(--num);font-variant-numeric:tabular-nums}.s-free button b{color:var(--ink)}
+.s-free .wish{box-shadow:inset 0 0 0 2px var(--yellow)}
+.s-free small{margin-top:3px;font:600 .8125rem/1 var(--num);font-variant-numeric:tabular-nums}
+
+/* ticker */
+.ticker{overflow:hidden;contain:content;margin:14px calc(-1*var(--pad)) 0;border-block:1px solid var(--ed);background:rgb(0 0 0/.22);-webkit-mask:linear-gradient(90deg,transparent,#000 28px calc(100% - 28px),transparent);mask:linear-gradient(90deg,transparent,#000 28px calc(100% - 28px),transparent)}
+.tape{display:flex;width:max-content;animation:tape 60s linear infinite;will-change:transform}
+.tape>div{display:flex}
+.tape span{display:inline-flex;align-items:baseline;gap:8px;padding:9px 17px;font:600 1rem/1.2 var(--num);white-space:nowrap}
+.tape b{font-weight:700}.tape b.k-s{color:#6fdc9a}.tape b.k-u{color:#8dc4ff}.tape b.k-tram{color:#ff98a4}.tape b.k-bus{color:#e6a5da}
+.tape em{font-style:normal}.tape .ok{color:var(--ok)}.tape .dn{color:var(--bad)}
+@keyframes tape{to{transform:translate3d(-50%,0,0)}}
+.ticker:hover .tape,body:has(dialog[open]) .tape{animation-play-state:paused}
+
+/* minutes above the rails */
+.scale{display:grid;grid-template-columns:var(--tile) minmax(0,1fr);gap:var(--gap);margin-top:14px;padding:0 12px 5px 0;font:600 min(.875rem,4vw)/1 var(--num);color:var(--mute)}
+.scale>div{position:relative;height:1em}
+.scale>div span{position:absolute;padding-left:6px}.scale>div .end{right:0;padding:0}
+
+/* lanes */
+.lanes{display:grid;gap:7px}
+.lane{position:relative;border-radius:16px;background:var(--gl);box-shadow:inset 0 0 0 1px var(--ed),inset 0 1px 0 rgb(255 255 255/.1);overflow:hidden;contain:content}
+.lane.new{animation:lane .3s ease-out backwards}
+@keyframes lane{from{opacity:0;transform:translateY(10px)}}
+.lane-go{display:grid;grid-template-columns:var(--tile) minmax(0,1fr);gap:var(--gap);width:100%;min-height:66px;align-items:stretch;padding:0 12px 0 0;text-align:left;transition:transform .12s}
+.lane-go:active{transform:scale(.99)}
+.lane-go:focus-visible{outline-offset:-4px;border-radius:16px}
+.tile{position:relative;display:grid;align-content:center;justify-items:center;background:rgb(0 0 0/.26);border-right:1px solid var(--ed);line-height:1;isolation:isolate}
+.tile::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(160deg,#ffe07a,var(--yellow) 60%);opacity:0;transition:opacity .45s}
+.tile small{font-size:.75rem;color:inherit;opacity:.8}
+.tile small:empty{display:none}
+.tile b{font:700 1.875rem/1 var(--num);font-variant-numeric:tabular-nums}
+.tile.small b{font-size:1.0625rem;text-align:center;margin-top:3px}
+.tile .ln{min-width:0;font-size:1rem;padding:2px 7px}
+.lane-main{display:grid;align-content:center;gap:5px;padding:7px 0 8px}
+.lane-txt{display:flex;flex-wrap:wrap;align-items:baseline;gap:9px;line-height:1.2}
+.l-to{flex:1 1 7rem;font-weight:600;font-size:1.0625rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.l-state{flex:none;font-size:.9375rem;color:var(--mute)}
+.l-when{position:relative;flex:none;display:inline-flex;align-items:baseline;gap:7px;font:700 1.1875rem/1.1 var(--num);font-variant-numeric:tabular-nums}
+.l-when:not([data-was=""])::before{content:attr(data-was);text-decoration:line-through;font-size:.8125em;color:var(--mute)}.l-when.bit::before{order:1;text-decoration:none;color:var(--bad)}
+.l-time.late{color:var(--bad)}
+/* the train of the result you point at */
+.lane::after{content:"";position:absolute;inset:0;border:2px solid var(--yellow);border-radius:16px;opacity:0;transition:opacity .15s;pointer-events:none}.lane.wish::after{opacity:1}
+.lanes .lane{transition:opacity .15s}.wishing .lane:not(.wish){opacity:.55}
+.fx{position:absolute;inset:-4px -7px;border-radius:7px;opacity:0;pointer-events:none}.fx.up{background:var(--bad)}.fx.down{background:var(--ok)}
+
+/* rails and sleepers, painted once */
+.rail{position:relative;display:block;height:28px;overflow:hidden;contain:strict;border-radius:0 5px 5px 0;
+  background:
+    linear-gradient(var(--steel),var(--steel)) 0 20px/100% 1.5px no-repeat,
+    linear-gradient(var(--steel),var(--steel)) 0 26px/100% 1.5px no-repeat,
+    repeating-linear-gradient(90deg,rgb(190 214 228/.13) 0 3px,transparent 3px 11px) 0 18px/100% 10px no-repeat;
+  -webkit-mask:linear-gradient(90deg,#000 88%,transparent);mask:linear-gradient(90deg,#000 88%,transparent)}
+.tr{position:absolute;left:0;top:1px;height:23px;display:flex;gap:2px;transform:translate3d(100vw,0,0);--c:#dfe7ee;--c2:#a9b7c4;--t:#0b1a26}
+.tr b,.tr i{position:relative;display:block;height:23px;background:linear-gradient(var(--c),var(--c) 45%,var(--c2));box-shadow:inset 0 1px 0 rgb(255 255 255/.55)}
+.tr b{display:grid;place-items:center;min-width:46px;padding:0 10px 0 16px;border-radius:13px 3px 3px 5px;font:700 .9375rem/1 var(--num);color:var(--t);white-space:nowrap}
+.tr b::before{content:"";position:absolute;left:5px;top:5px;width:7px;height:8px;border-radius:5px 1px 1px 2px;background:#0b1a26;opacity:.8}
+.tr b::after{content:"";position:absolute;right:100%;top:2px;width:44px;height:20px;background:linear-gradient(270deg,rgb(255 214 120/.6),transparent);clip-path:polygon(100% 45%,0 0,0 100%,100% 75%)}
+.tr i{width:38px;border-radius:3px}
+.tr i::after{content:"";position:absolute;left:5px;right:5px;top:6px;height:7px;background:repeating-linear-gradient(90deg,#ffd98a 0 5px,transparent 5px 8px);opacity:.95}
+.tr.k-train i::after{background:repeating-linear-gradient(90deg,#24394a 0 5px,transparent 5px 8px)}
+.tr i:last-child{border-radius:3px 9px 5px 3px}
+.tr.k-s{--c:#2a9450;--c2:#17602f;--t:#fff}.tr.k-u{--c:#2478cc;--c2:#0b4b8f;--t:#fff}.tr.k-tram{--c:#d72b47;--c2:#97102a;--t:#fff}.tr.k-bus{--c:#a23c93;--c2:#6c1f61;--t:#fff}.tr.k-ferry{--c:#138893;--c2:#0a5a62;--t:#fff}
+.tr.k-s b,.tr.k-u b,.tr.k-tram b,.tr.k-bus b,.tr.k-ferry b{background:linear-gradient(var(--c2),var(--c2))}
+.tr.k-bus b{border-radius:6px 5px 3px 3px}
+.tr b::after{transition:opacity .8s}.tr.halt b::after{opacity:0}
+.tr.glide{transition:transform 1s linear}
+.tr.intro{transition:transform .95s cubic-bezier(.16,.8,.3,1)}
+.tr.hid{visibility:hidden}
+.tr.off b,.tr.off i{background:#152c3b;box-shadow:none;border:1.5px dashed var(--bad);color:var(--bad)}
+.tr.off b{text-decoration:line-through}.tr.off b::before,.tr.off b::after,.tr.off i::after{display:none}
+
+/* the strip: your train stands, the stations come toward it */
+.sstrip{position:relative;height:76px;overflow:hidden;contain:strict;border-radius:14px;--steel:rgb(200 220 232/.6);
+  background:
+    linear-gradient(var(--steel),var(--steel)) 0 65px/100% 1.5px no-repeat,
+    linear-gradient(var(--steel),var(--steel)) 0 71px/100% 1.5px no-repeat,
+    repeating-linear-gradient(90deg,rgb(190 214 228/.2) 0 3px,transparent 3px 11px) 0 63px/100% 10px no-repeat,rgb(4 14 23/.5)}
+.belt{position:absolute;inset:0}.belt.glide{transition:transform 1s linear}
+.belt>span{position:absolute;top:0;width:106px;height:76px;margin-left:-53px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;color:var(--mute);text-align:center}
+.belt b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;max-width:100%;padding:0 3px;margin-top:3px;font:500 .9375rem/1.08 var(--num);overflow-wrap:anywhere}
+.belt i{position:absolute;bottom:3px;width:3px;height:36px;border-radius:2px;background:currentColor;opacity:.55}
+.belt .past{opacity:.75}.belt .next{color:var(--ink)}.belt .next b{font-weight:700}
+.belt .yours b{padding:2px 7px;border-radius:7px;background:var(--yellow);color:var(--onyellow,#14202a);font-weight:700}.belt .yours i{background:var(--yellow);opacity:1}
+.sstrip .now{position:absolute;left:24%;bottom:6px;height:23px;width:0}
+.sstrip .tr{position:absolute;left:0;top:0;transform:translateX(-50%);flex-direction:row-reverse}
+.sstrip .tr b{padding:0 16px 0 10px;border-radius:3px 13px 5px 3px}.sstrip .tr b::before{left:auto;right:5px;border-radius:1px 5px 2px 1px}
+.sstrip .tr b::after{right:auto;left:100%;background:linear-gradient(90deg,rgb(255 214 120/.6),transparent);clip-path:polygon(0 45%,100% 0,100% 100%,0 75%)}
+.sstrip .tr i:last-child{border-radius:9px 3px 3px 5px}
+.stopname{background:#0b2231;border:1px solid var(--line);color:var(--ink);font:600 .875rem/1.2 var(--num);padding:3px 7px;border-radius:7px;box-shadow:none}.stopname::before{display:none}
+.vstrip:empty{height:76px;border-radius:14px;background:rgb(4 14 23/.5)}
+
+/* how a lane feels: a train is here, one comes in, nothing, cancelled */
+.lane[data-look=in] .tile{color:var(--onyellow,#0b1a26)}.lane[data-look=in] .tile::before{opacity:1}
+.lane[data-look=in] .l-state,.lane[data-look=near] .l-state{color:var(--yellow)}
+.lane[data-look=near] .tile{color:var(--yellow)}
+.station.nothing .scale,.station.nothing .quotes{display:none}
+.lane[data-look=free]{background:rgb(255 255 255/.022);box-shadow:inset 0 0 0 1px rgb(255 255 255/.07)}
+.lane[data-look=free] .l-to{color:var(--mute);font-weight:500}.lane[data-look=free] .l-time{color:var(--mute);font-size:1rem;font-weight:600}
+.lane[data-look=free] .rail{opacity:.5}
+.lane[data-look=off] .l-to{text-decoration:line-through;color:var(--mute)}.lane[data-look=off] .l-state{color:var(--bad);font-weight:700}
+.lane[data-look=off] .lane-go{cursor:default}
+
+.station.untracked .s-sub{margin-top:14px}
+
+.s-sub{margin:24px 0 10px;font-size:1.125rem;line-height:1.25}.s-sub small{display:block;font-size:.9375rem;font-weight:400;color:var(--mute)}
+#s-all{margin-top:10px}
+.s-msg{padding:12px 14px;margin:0 0 10px;border-radius:14px;background:var(--gl);box-shadow:inset 0 0 0 1px var(--ed)}
+.s-msg.quiet{padding:30px 18px;text-align:center;font:600 1.1875rem/1.3 var(--num);color:var(--mute);background:none}
+.s-foot{margin-top:16px;font-size:.875rem;color:var(--mute)}
+
+/* ---- the rest of the home screen ---- */
+#v-home{overflow-x:clip;margin-inline:calc(-1*var(--pad));padding-inline:var(--pad)} /* chips run to the screen edge, but the page never scrolls sideways */
+
+.locrow{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:10px}.locrow #loc{margin:0 2px}
+#h-wished{flex:0 1 auto;min-width:0;min-height:48px;margin:-14px 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.9375rem}
+.shortcuts{display:grid;grid-template-columns:2fr 1fr;gap:8px;margin-top:14px}
+.shortcuts .places{margin:0;gap:8px}
+.aboard .brief{display:none}
+@media (max-width:860px){
+  .stage{display:none}
+  /* the wishes lie over the screen while you search: nothing below moves */
+  .start{position:relative}
+  .more{position:absolute;z-index:5;top:calc(100% + 6px);left:calc(-1*var(--pad));right:calc(-1*var(--pad));padding:10px var(--pad);background:rgb(10 27 40/.98);box-shadow:0 1px 0 var(--line),0 -1px 0 var(--line),0 18px 30px rgb(0 0 0/.35);visibility:hidden;opacity:0;transform:translateY(-6px);transition:opacity .16s,transform .16s,visibility 0s .16s}
+  .open .more{visibility:visible;opacity:1;transform:none;transition-delay:0s}
+  .more .wishes{flex-wrap:nowrap;overflow-x:auto;margin:0 calc(-1*var(--pad));padding:2px var(--pad);scrollbar-width:none}.more .wishes .chip{flex:none}
+  .shortcuts{position:relative;display:flex;gap:6px;overflow-x:auto;margin:12px calc(-1*var(--pad)) 0;padding:0 var(--pad);scrollbar-width:none}
+  .shortcuts .places{flex:none;display:flex;gap:6px}
+  .shortcuts .place,.shortcuts .aboard,#h-recentbox{flex:none;width:auto;min-height:48px;margin:0;border-radius:24px}
+  .shortcuts .placego,.shortcuts .aboard{gap:6px;min-height:46px;padding:4px 11px 4px 10px}
+  .shortcuts .place:not(.empty) .placego{padding-right:0}.shortcuts .place .round{width:44px;height:46px}
+  .shortcuts .ic{width:18px;height:18px}
+  .shortcuts small,.shortcuts .aboard span>b:first-child{display:none}.shortcuts .aboard .brief{display:block}
+  .shortcuts b{font-size:1rem;font-weight:600;white-space:nowrap}
+  #h-recentbox h2{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .recent{display:flex;gap:6px}.recent li{flex:none;max-width:min(70vw,17rem)}.recent li+li{border:0}
+  .rec{gap:7px;min-height:48px;padding:4px 14px 4px 11px;border-radius:24px;background:var(--glass,rgb(255 255 255/.06));box-shadow:inset 0 0 0 1px var(--line)}
+  .rec small,.rec>.ic:last-child{display:none}.rec b{font-size:1rem;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .rec .ic{width:18px;height:18px}
+  .s-row{gap:8px 12px}.quotes{flex:1 0 100%}
+  .s-chart{flex:0 1 auto;max-width:110px;margin:0 0 0 auto}.s-chart>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .station .l-state{display:none}
+  .lane[data-look=off] .l-state{display:inline}
+}
+@media (min-width:861px){
+  #h-wished{display:none}
+  .shortcuts{grid-template-columns:1fr}
+  .finder #ex{flex-wrap:wrap;margin-inline:0;padding-inline:0;overflow:visible}
+  .stage{grid-area:map;display:none;overflow-y:auto;overscroll-behavior:contain}
+  [data-view=home] .stage,[data-view=results] .stage{display:block}
+  [data-view=home] .mapcol,[data-view=results] .mapcol{display:none}
+  .station{--tile:max(78px,4rem);--gap:16px;--pad:34px;max-width:1180px;margin:auto;padding:22px var(--pad) 40px}
+  .s-chart{flex:1 0 100%;margin-top:2px}.s-chart>span{flex:none}.s-head{margin-top:0}.s-name{font-size:2.5rem}.s-clock{font-size:2.5rem}
+  .quotes{gap:34px}.quotes dd{font-size:1.875rem}
+  .seg button{padding:0 18px}
+  .lane-go:hover .lane-main{opacity:.86}
+  .tile b{font-size:2rem}
+  .lane-go{min-height:64px}
+  .s-sub{display:flex;align-items:baseline;gap:14px}
+}
+@media (max-width:360px){.station{--tile:max(52px,3.1rem);--gap:9px}.tile small{font-size:.6875rem}.s-name,.s-clock{font-size:min(1.375rem,8vw)}.quotes{gap:8px 14px}.seg button{padding:0 8px;gap:5px}}
+@media (prefers-reduced-motion:reduce){.ticker{overflow-x:auto}.tape{animation:none}.tape>div+div{display:none}.tr.glide,.tr.intro{transition:none}.lane.new,.s-chart svg{animation:none}.belt.glide{transition:none}}

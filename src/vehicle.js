@@ -3,7 +3,8 @@
 // the vehicle is placed between the stop it last left and the next one, by the live (delay-adjusted) times.
 
 import { routerGet, toLeg } from "./routing.js";
-import { msg, pickLang } from "./i18n.js";
+import { msg, pickLang, UserError } from "./i18n.js";
+import { text } from "./check.js";
 import { locate } from "../public/js/vehpos.js";
 
 export { locate };
@@ -11,9 +12,9 @@ const ms = (iso) => Date.parse(iso);
 
 export async function handleVehicle(body) {
   const lang = pickLang(body.lang);
-  if (!body.tripId) throw new Error(msg(lang, "noVehicle"));
+  if (!text(body.tripId)) throw new UserError(msg(lang, "noVehicle"));
   const raw = (await routerGet(`/api/v5/trip?tripId=${encodeURIComponent(body.tripId)}`).catch(() => null))?.legs?.[0];
-  if (!raw) throw new Error(msg(lang, "noVehicle"));
+  if (!raw) throw new UserError(msg(lang, "noVehicle"));
   const leg = toLeg(raw);
   const stopOf = (p) => ({
     name: p.name, pos: p.lat != null ? [p.lat, p.lon] : null,
@@ -21,7 +22,7 @@ export async function handleVehicle(body) {
     planned: p.scheduledDeparture || p.scheduledArrival || null, track: p.track || "",
   });
   const stops = [stopOf(raw.from), ...(raw.intermediateStops || []).map(stopOf), stopOf(raw.to)].filter((s) => s.dep || s.arr);
-  if (stops.length < 2) throw new Error(msg(lang, "noVehicle"));
+  if (stops.length < 2) throw new UserError(msg(lang, "noVehicle"));
 
   const now = Date.now();
   const where = locate(stops, leg.path, now);

@@ -1,11 +1,12 @@
 // Talking to our own server (server.js). Every request says which language answers should be in.
 
 import { t, getLang } from "./i18n.js";
+import { state } from "./state.js";
 
 async function post(url, body) {
-  const res = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...body, lang: getLang() }) });
+  const res = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...body, lang: getLang(), ...(state.moreTime ? { moreTime: true } : {}) }) });
   const data = await res.json().catch(() => ({ error: t("err.server") }));
-  return { ok: res.ok, data };
+  return { ok: res.ok, status: res.status, data };
 }
 
 /** Ask a question. Returns { ok, data } – data.understood is there even when ok is false. */
@@ -26,6 +27,27 @@ export async function departuresServer(body) {
 }
 export async function switchServer(body) {
   const { ok, data } = await post("/api/switch", body);
+  if (!ok) throw new Error(data.error || t("err.generic"));
+  return data;
+}
+
+/** A station's platforms and the trains coming in. body: { stopId } | { lat, lon } | { name }, and kind "rail" | "road". */
+export async function stationServer(body) {
+  const { ok, status, data } = await post("/api/station", body);
+  if (!ok) throw Object.assign(new Error(data.error || t("err.generic")), { status });
+  return data;
+}
+
+/** Fresh live data for rides you already know: delays, platforms, cancellations. */
+export async function statusServer(rides) {
+  const { ok, data } = await post("/api/status", { rides });
+  if (!ok) throw new Error(data.error || t("err.refresh"));
+  return data;
+}
+
+/** Which bus / tram / train are you in? From your last GPS fixes. */
+export async function detectServer(body) {
+  const { ok, data } = await post("/api/detect", body);
   if (!ok) throw new Error(data.error || t("err.generic"));
   return data;
 }

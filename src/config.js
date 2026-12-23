@@ -21,6 +21,9 @@ const env = process.env;
 // AI provider: Groq if GROQ_API_KEY is set, otherwise Claude if ANTHROPIC_API_KEY is set, otherwise none.
 const provider = env.GROQ_API_KEY ? "groq" : env.ANTHROPIC_API_KEY ? "claude" : null;
 
+/** Whose address header may be believed: "render", "own" (your proxy) or null (nobody's). */
+export const proxyFrom = (e) => (e.RENDER ? "render" : e.TRUST_PROXY === "1" ? "own" : null);
+
 export const config = {
   port: Number(env.PORT || 3000),
 
@@ -41,12 +44,25 @@ export const config = {
 
   map: { cartoKey: env.CARTO_KEY || "" },
 
+  // Where the visitor's address is when the app runs behind something else. Anyone can fake these headers,
+  // so they are only read when we know who sets them:
+  //   Render: Cloudflare sets cf-connecting-ip and refuses requests that bring their own
+  //           (https://render.com/articles/host-pocketbase-on-render)
+  //   TRUST_PROXY=1: your own proxy (nginx …) adds the address at the end of x-forwarded-for
+  proxy: proxyFrom(env),
+
+  // Vehicles one visitor may have looked up per hour through /api/status (a trip with 3 rides needs about 360)
+  statusLookups: Number(env.STATUS_LOOKUPS || 600),
+
   // Requests per visitor per hour – protects your AI key and the free route planner
   limits: {
     "/api/ask": Number(env.ASK_LIMIT || 30),
     "/api/refresh": Number(env.REFRESH_LIMIT || 150),
     "/api/departures": Number(env.ASK_LIMIT || 30) * 2,
     "/api/switch": Number(env.ASK_LIMIT || 30),
+    "/api/status": Number(env.REFRESH_LIMIT || 150) * 2,  // checked every 30 s during a trip
+    "/api/detect": Number(env.REFRESH_LIMIT || 150),
+    "/api/station": Number(env.STATION_LIMIT || 400),          // the live station refreshes every 30 s
     "/api/vehicle": Number(env.REFRESH_LIMIT || 150) * 2, // the live-position popup updates every 20 s
   },
 };

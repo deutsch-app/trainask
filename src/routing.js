@@ -2,10 +2,13 @@
 
 import { config } from "./config.js";
 
+const PATIENCE = 12_000; // ms to wait for the route planner
+
 /** GET from the route planner. */
 export async function routerGet(pathAndQuery) {
   const res = await fetch(config.routing.url + pathAndQuery, {
     headers: { "User-Agent": config.routing.userAgent, Accept: "application/json" },
+    signal: AbortSignal.timeout(PATIENCE),
   });
   if (!res.ok) throw new Error(`Route planner error ${res.status}`);
   return res.json();
@@ -18,6 +21,11 @@ const LONG_DISTANCE_MODES = ["HIGHSPEED_RAIL", "LONG_DISTANCE", "NIGHT_RAIL", "C
 const LONG_DISTANCE_LINES = /^(ICE|IC|EC|ECE|RJ|RJX|TGV|FLX|NJ|EN)\b/i;
 
 export const isRide = (leg) => leg.mode !== "WALK";
+export const rides = (trip) => trip.legs.filter(isRide);
+/** A trip can't be made if one of its rides is cancelled, or skips the stop where you get on or off. */
+export const isCancelled = (trip) => rides(trip).some((l) => l.cancelled);
+/** Working connections first, cancelled ones at the end (shown, so you know they don't run). */
+export const cancelledLast = (trips) => [...trips.filter((t) => !isCancelled(t)), ...trips.filter(isCancelled)];
 const coveredByDticket = (trip) =>
   trip.legs.every((l) => !isRide(l) || (!LONG_DISTANCE_MODES.includes(l.mode) && !LONG_DISTANCE_LINES.test(l.line)));
 
@@ -26,18 +34,26 @@ export const tripKey = (trip) => trip.legs.filter(isRide).map((l) => l.tripId ||
 
 /**
  * Plan connections between two "lat,lon" points.
- * @param {object} q { time, arriveBy, prefer, dticket }
+ * @param {object} q { time, arriveBy, prefer, dticket, moreTime } – moreTime: 10 more minutes for every change
  */
 export async function plan(fromPlace, toPlace, q = {}) {
   const params = new URLSearchParams({ fromPlace, toPlace, numItineraries: "5" });
   if (q.time) params.set("time", new Date(q.time).toISOString());
   if (q.arriveBy) params.set("arriveBy", "true");
+  if (q.moreTime) params.set("additionalTransferTime", "10");
   if (q.dticket || q.prefer === "no_highspeed") params.set("transitModes", DTICKET_MODES);
-  if (q.prefer === "fewest_changes") params.set("maxTransfers", "1");
 
-  const data = await routerGet(`/api/v5/plan?${params}`);
-  const trips = (data.itineraries || []).map(toTrip);
-  return q.dticket ? trips.filter(coveredByDticket) : trips; // double-check: no long-distance trains
+  const ask = async () => {
+    const trips = ((await routerGet(`/api/v5/plan?${params}`)).itineraries || []).map(toTrip);
+    return q.dticket ? trips.filter(coveredByDticket) : trips; // double-check: no long-distance trains
+  };
+  if (q.prefer !== "fewest_changes") return ask();
+
+  params.set("maxTransfers", "1");
+  const direct = await ask();
+  if (direct.length) return direct;
+  params.delete("maxTransfers"); // this trip needs more changes: show the ones with the fewest
+  return (await ask()).sort((a, b) => a.transfers - b.transfers);
 }
 
 // ---- turning the planner's answer into a small, tidy shape for the page ----
@@ -61,13 +77,44 @@ export function decodePolyline(str, precision = 6) {
 
 const latLon = (p) => (p && p.lat != null ? [p.lat, p.lon] : null);
 
+/** Doesn't it run at all, or does it only skip the stop where you get on ("from") or off ("to")? */
+export function cancelState(leg, from = leg.from, to = leg.to) {
+  const cancelReason = leg.cancelled ? "trip" : from?.cancelled ? "from" : to?.cancelled ? "to" : null;
+  return { cancelled: !!cancelReason, cancelReason };
+}
+
+/** "RB75 (24521)" -> line "RB75", train number "24521" (the number is also on the platform display). */
+export function lineName(displayName) {
+  const m = String(displayName || "").match(/^(.+?)\s*\((\d+)\)$/);
+  return m ? { line: m[1], number: m[2] } : { line: String(displayName || ""), number: "" };
+}
+
+/** A stop on the way. */
+export const toStop = (s) => ({
+  name: s.name,
+  time: s.departure || s.arrival,
+  planned: s.scheduledDeparture || s.scheduledArrival,
+  pos: latLon(s),
+  track: s.track || "",
+  cancelled: !!s.cancelled, // the vehicle doesn't stop here today
+});
+
+/** Official notices ("building work …") for this ride and its two stops, without repeats. */
+function toAlerts(l) {
+  const all = [...(l.alerts || []), ...(l.from?.alerts || []), ...(l.to?.alerts || [])];
+  const seen = new Set();
+  return all.map((a) => ({ title: String(a.headerText || "").trim(), text: String(a.descriptionText || "").trim().slice(0, 500) }))
+    .filter((a) => (a.title || a.text) && !seen.has(a.title + a.text) && seen.add(a.title + a.text)).slice(0, 5);
+}
+
 /** One leg of a trip: a ride (train, bus …) or a walk. */
 export function toLeg(l) {
   return {
     mode: l.mode,                                   // WALK, BUS, SUBWAY, REGIONAL_RAIL …
     tripId: l.tripId || "",
-    line: l.displayName || l.routeShortName || l.mode,
+    ...lineName(l.displayName || l.routeShortName || l.mode),
     headsign: l.headsign || "",                     // "towards …"
+    direction: l.routeId ? `${l.routeId}|${l.directionId ?? ""}` : "", // same line, same way (to match other departures)
     from: l.from?.name,
     to: l.to?.name,
     fromStopId: l.from?.stopId || "",                // for "I took another one" (departures at this stop)
@@ -84,17 +131,12 @@ export function toLeg(l) {
     trackPlanned: l.from?.scheduledTrack || "",
     toTrack: l.to?.track || "",
     realTime: !!l.realTime,
-    cancelled: !!l.cancelled,
+    ...cancelState(l),
+    alerts: toAlerts(l),
     minutes: Math.round((l.duration || 0) / 60),
     meters: Math.round(l.distance || 0),
     path: l.legGeometry?.points ? decodePolyline(l.legGeometry.points, l.legGeometry.precision ?? 6) : [],
-    stops: (l.intermediateStops || []).map((s) => ({
-      name: s.name,
-      time: s.departure || s.arrival,
-      planned: s.scheduledDeparture || s.scheduledArrival,
-      pos: latLon(s),
-      track: s.track || "",
-    })),
+    stops: (l.intermediateStops || []).map(toStop),
     steps: (l.steps || []).map((s) => ({            // walking directions
       dir: s.relativeDirection || "",
       street: s.streetName || "",
@@ -113,5 +155,6 @@ export function toTrip(it) {
     minutes: Math.round((it.duration || 0) / 60),
     transfers: it.transfers ?? Math.max(0, legs.filter(isRide).length - 1),
     legs,
+    cancelled: isCancelled({ legs }),
   };
 }

@@ -1,5 +1,8 @@
 // Server texts in German (default) and English. The page sends { lang: "de" | "en" } with every request.
 
+/** An error whose text is meant for the person using the app. Any other error is only logged. */
+export class UserError extends Error {}
+
 export const LANGS = ["de", "en"];
 
 /** Anything that isn't "en" becomes German – German is the default. */
@@ -7,6 +10,9 @@ export const pickLang = (lang) => (lang === "en" ? "en" : "de");
 
 const TEXT = {
   de: {
+    badRequest: "Diese Anfrage konnte nicht gelesen werden.",
+    tooMany: "Zu viele Anfragen. Bitte warte ein paar Minuten.",
+    trouble: "Das hat gerade nicht geklappt. Versuch es gleich noch einmal.",
     noText: "Gib ein, wohin du willst.",
     noDestination: "Ich konnte nicht erkennen, wohin du willst.",
     needStart: "Erlaube den Standortzugriff oder sag, wo du startest, z. B. „von Berlin Hbf nach Hamburg“.",
@@ -22,6 +28,9 @@ const TEXT = {
     switchedTo: "Du bist in {line} Richtung {to}. ",
   },
   en: {
+    badRequest: "This request couldn't be read.",
+    tooMany: "Too many requests. Please wait a few minutes.",
+    trouble: "That didn't work just now. Please try again in a moment.",
     noText: "Type where you want to go.",
     noDestination: "I couldn't tell where you want to go.",
     needStart: 'Allow location access, or say where you start, e.g. "from Berlin Hbf to Hamburg".',

@@ -3,6 +3,7 @@
 // Many regional trains come without a platform in the open data. They keep track "" – a platform is never guessed.
 
 import { routerGet, lineName } from "./routing.js";
+import { memory } from "./memory.js";
 import { findPlace, core, km } from "./places.js";
 import { bestStops } from "./switch.js";
 import * as check from "./check.js";
@@ -25,20 +26,6 @@ const MODES = {
 };
 const ms = (iso) => Date.parse(iso);
 
-/** A small memory that forgets its oldest entry. Running requests are shared; failed ones are not kept. */
-function memory(keep, size) {
-  const saved = new Map();
-  return (key, load) => {
-    const hit = saved.get(key);
-    if (hit && Date.now() - hit.at < keep) return hit.value;
-    const entry = { at: Date.now(), value: load() };
-    saved.delete(key);
-    saved.set(key, entry);
-    if (saved.size > size) saved.delete(saved.keys().next().value);
-    entry.value.catch(() => { if (saved.get(key) === entry) saved.delete(key); });
-    return entry.value;
-  };
-}
 const boards = memory(FRESH, 200);
 const found = memory(10 * MIN, 500);
 const known = new Map(); // station -> platforms seen since the server started, so an empty one stays on the picture

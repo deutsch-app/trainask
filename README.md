@@ -14,23 +14,37 @@ You get every connection with platforms, which side of the street to stand on, c
 
 ## Features
 
-- **German and English.** The page is in German by default; switch to English with the DE | EN button (remembered). Ask in either language: "von Darmstadt nach Köln morgen um 9", "ich will nach Berlin", "to Munich tomorrow at 9". Simple German questions ("von X nach Y", "nach Y") need no AI either. Voice input listens in the page's language.
-- **Plain-language questions.** Times ("tomorrow at 9", "Monday 8 am"), "arrive by", "fewest changes", Deutschlandticket. The AI fixes typos.
+### Ask
+
+- **Your own words, in any language.** "darmsatd hbf i want mcfit in pallas" finds Darmstadt Hbf → McFit in Pallaswiesenstraße. Typos and mixed languages are fine; the page itself is in German or English (DE | EN button). You can also speak.
+- **The exact place.** Shops, streets with house numbers, stations, universities. "The airport", "main station" or "hospital" mean the one near you. If a place can't be found, TrainAsk says so and offers similar ones instead of sending you somewhere else.
+- **Times and wishes.** "Tomorrow at 9", "arrive by Monday 8 am", "fewest changes", Deutschlandticket (regional trains only).
 - **Your words, checked.** The top of the results shows how your question was read; "Wrong place?" offers alternatives.
-- **Arrive-by planning.** On-time connections come first, then ones a bit late, each labelled ("10 min early", "15 min late").
-- **The board.** During a trip one big display, like the one above a platform, answers one question at a time: when do I leave, which platform, how many stops, get off now, what's next.
+- **Home, Work and recent trips** with one tap.
+
+### The live station
+
+- **Every platform is a track.** Trains glide in, stand there and leave as they do in real life; a free platform stays empty. Trains or buses and trams, with delays shown like prices on a stock board.
+- **Any station.** Type a few letters ("lu") and the matching stops near you appear at once, larger stations further away a moment later.
+
+### During the trip
+
+- **The board.** One big display answers one question at a time: when do I leave, which platform, how many stops, get off now, what's next.
 - **Knows where you are.** GPS, the motion sensor and the timetable together tell walking, running, waiting and riding apart, also in the front car, in tunnels and in late trains. When it isn't sure it asks instead of guessing.
+- **Late? Run.** Shows how fast you have to go and whether you'll make it, from your real position.
 - **"I'm already on board".** Recognises your vehicle from your movement (or pick it from the departures) and plans on from there.
 - **Cancellations you can't miss.** Struck through and red in the results, the departures and the trip, with another way already loaded.
-- **Home, Work and recent trips**, and what leaves near you right now.
-- **Backup and sharing.** "If you miss it: …" and a plain-text message with your arrival time.
-- **Where to stand.** Platform and stop signs, the side of the street for buses, floor levels for changes in big stations.
 - **Live updates** every 30 seconds: delays, cancellations, platform changes and changes that no longer work.
-- **Pace advice.** Walk, walk fast, jog or run, from your real position.
-- **Deutschlandticket mode.** Regional trains only.
-- **Low AI use.** Simple questions need no AI; answers are cached; live updates and summaries never use AI.
+- **Where to stand.** Platform and stop signs, the side of the street for buses, floor levels for changes in big stations.
+- **Sound, voice and "Wake me"** for getting off, and a pocket mode that ignores accidental taps. Keep the app open for these.
+- **Quiet by default.** Notifications are off. If you switch them on, there are only two: platform changed, and get off.
+- **Backup and sharing.** "If you miss it: …" and a plain-text message with your arrival time.
+
+### Everywhere
+
 - **Install it as an app** on Android, iPhone and computers – no app store needed (see below).
 - **Phone-first design.** One-handed, light and dark, works with screen readers.
+- **Low AI use.** Simple questions need no AI and answers are cached. If the AI is busy, a second model answers; without any AI, simple questions still work.
 - **Demo.** Open `/?demo`, search a trip and press Play to ride it at your desk (normal ride, missed train, tunnel, running).
 
 ## Run it on your computer
@@ -69,7 +83,8 @@ Installing needs **HTTPS** (trainask.de and Render both have it; `localhost` wor
 | `GROQ_API_KEY` | AI for understanding questions (or `ANTHROPIC_API_KEY`) |
 | `MODEL` | AI model, e.g. `openai/gpt-oss-120b`, `openai/gpt-oss-20b`, `qwen/qwen3.8-27b` |
 | `USER_AGENT` | App name and contact email (**info@trainask.de**), required by Transitous |
-| `ASK_LIMIT` / `REFRESH_LIMIT` | Requests per visitor per hour (protects your AI key) |
+| `ASK_LIMIT` / `REFRESH_LIMIT` | Questions and live updates per visitor per hour (protects your AI key) |
+| `STATION_LIMIT` / `SUGGEST_LIMIT` | Live station and station suggestions per visitor per hour |
 | `TRANSITOUS_URL` | Route planner. Point it at your own MOTIS server for heavy or commercial use |
 | `CARTO_KEY` | Optional. The map uses [OpenFreeMap](https://openfreemap.org) by default (free, no key). Set this to use CARTO instead |
 
@@ -85,16 +100,25 @@ src/                      backend
   config.js               all settings (.env)
   http.js                 web server, page files, limit per visitor
   handlers.js             /api/ask (a question) and /api/refresh (live update)
+  check.js                checks everything the page sends
   understand.js           reading a question: quick reader first, AI only if needed, cache
-  ai.js                   Groq / Claude calls and the (short) prompt
+  ai.js                   Groq / Claude calls, the (short) prompt, second model when busy
   dates.js                "monday 8 am" -> exact time, summer/winter time
-  places.js               place search, Germany first, "Did you mean…"
+  places.js               place search: typos, nearby places, Germany first, "Did you mean…"
+  suggest.js              /api/suggest: station names while you type
+  station.js              /api/station: platforms and trains of the next 30 minutes
   routing.js              route planner calls, trip shape, Deutschlandticket filter
+  cancelled.js            finds cancelled trains the route planner leaves out
+  status.js               /api/status: is my train still running?
+  detect.js               /api/detect: which train am I in?
+  switch.js               "I took another one": departures and a new way from there
+  vehicle.js              /api/vehicle: where is it now?
+  memory.js               small cache
   summary.js              the recommendation sentence (no AI), German and English
   i18n.js                 server messages in German / English
 public/                   what the browser shows
   index.html              page layout
-  css/app.css             all styles
+  css/app.css             general styles; live.css: the trip; station.css: the station
   js/main.js              starts the page, runs a search (read this first)
   js/state.js             everything the page remembers
   js/i18n.js              all page texts in German / English, DE | EN switch
@@ -103,7 +127,9 @@ public/                   what the browser shows
   manifest.webmanifest    app name, colours, icons for the home screen
   js/views.js             the four screens (home, results, trip, live) and the back button
   js/search.js            search box, buttons, voice
-  js/home.js              Home / Work, recent trips, departures near you
+  js/home.js              Home / Work, recent trips
+  js/station.js           the live station
+  js/rails.js, flip.js    moving trains, flipping numbers
   js/results.js           list of connections, cancelled ones crossed out
   js/journey.js           timeline of one trip
   js/ride.js              the live screen: looks where you are every second
@@ -114,9 +140,14 @@ public/                   what the browser shows
   js/onboard.js           "Which one are you on?"
   js/vehicle.js, vehpos.js  "Where is it now?"
   js/map.js               map, route drawing, zooming
-  js/pace.js              walk / jog / run
+  js/pace.js, chase.js    walk / jog / run, and will you make it?
+  js/run.js               the "run now" screen
+  js/alerts.js, alarm.js  when to speak up; chime, voice, "Wake me"
+  js/pocket.js            pocket mode
   js/location.js          GPS
-  js/notify.js, share.js  trip in the notification bar, "Share arrival"
+  js/share.js             "Share arrival"
+  js/notify.js            two notifications (platform changed, get off), only if switched on
+  js/suggest.js           station suggestions while you type
   js/dialog.js, icons.js  panels and messages, SVG symbols
   js/clock.js, sim.js, demo.js  the demo rides
   js/transport.js         words and colours for trains, buses, walking
@@ -132,7 +163,7 @@ search box -> main.js ask() -> POST /api/ask -> handlers.js
 -> page: results.js -> journey.js -> ride.js + board.js; live.js re-checks every 30 s (/api/status, no AI)
 ```
 
-**Checking your changes:** run `npm test` (no install needed). The tests cover question reading, dates, place names and summaries.
+**Checking your changes:** run `npm test` (no install needed). The tests cover question reading, dates, place names, suggestions, the live station, trip tracking, alarms, notifications and the server.
 
 ## Data and credits
 

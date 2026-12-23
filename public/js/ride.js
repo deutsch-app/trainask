@@ -13,6 +13,7 @@ import { onFix } from "./location.js";
 import { show, getView, onView } from "./views.js";
 import { startLive, stopLive, checkedText, loadAlternatives, backupTrip, brokenRide, pastStop, measured, lastConnection } from "./live.js";
 import { createAlerts } from "./alerts.js";
+import { note, clearNotes } from "./notify.js";
 import { initAlarm, renderAlarm, unlock, alarm, hush, silence, isRinging } from "./alarm.js";
 import { enterPocket, leavePocket, drawPocket, inPocket } from "./pocket.js";
 import { boardFor, trackFor, spoken, lastMetres, atSpot, sayReady, plannedEnd, trouble } from "./board.js";
@@ -23,7 +24,6 @@ import { timeline, tidyTrip, onTimelineClick, walkTitle } from "./journey.js";
 import { toast } from "./dialog.js";
 import { firstRide } from "./results.js";
 import { setMeIcon, drawTrip, focusLeg, showMe } from "./map.js";
-import { startNotify, stopNotify, updateNotify, initNotify } from "./notify.js";
 import { findMyRide } from "./onboard.js";
 import { shareArrival } from "./share.js";
 
@@ -156,6 +156,7 @@ function ring(events, trip, where) {
     text = e.kind === "track" ? t("al.moved", { word: stopWordInline(ride), to: e.to, from: e.from }) : e.kind === "ready" ? sayReady(trip.legs, e.li) : t("say.alight", { stop: ride.to });
     if (e.kind === "track") state.spot = null;                       // "the right place" is somewhere else now
     else if (where.ask || where.doubt) text = t("al.if", { line: ride.line, text }); // not sure it's your train: ring all the same, someone asleep can't answer
+    note(e.kind, e.id, text);                                        // only for those who switched it on, and only while the app is in the background
     if (!alarm(e.kind, text)) alerts.again(e);                       // no sound yet: once more with the next look
   }
   return text;
@@ -273,7 +274,6 @@ export function tick() {
   const alts = `${backupTrip()?.i}#${state.alt?.trips?.length || 0}`;
   if (alts !== savedAlts) { savedAlts = alts; save(); }
   pocket(trip, where, bad);
-  updateNotify(trip, where, gpsFresh(60) ? state.pos : null, now());
   rest(where);
 }
 
@@ -298,7 +298,6 @@ export function startRide({ saved = null, aboard = false, replace = false, alt =
   if (aboard) { tracker.update(liveTrip().legs, sample()); tracker.answer("aboard", now()); }
   startLive();
   startSensors(); // iPhone asks for permission here, which needs a tap
-  startNotify();
   keepAwake();
   clearInterval(timer);
   timer = setInterval(tick, clockRate() > 1 ? 250 : 1000);
@@ -320,6 +319,7 @@ export function endRide({ undo = false } = {}) {
   const was = { promise: state.promise, norun: state.norun, alarms: alerts.serialize(), run: state.run, tracker: tracker.serialize(), alt: state.alt?.trips?.length ? state.alt : null };
   state.live = false;
   silence();
+  clearNotes(true);
   leavePocket();
   state.run = null;
   state.where = null;
@@ -327,7 +327,6 @@ export function endRide({ undo = false } = {}) {
   clearInterval(timer);
   stopLive();
   stopSensors();
-  stopNotify();
   setMeIcon(null);
   letSleep();
   storage.set(SAVE, "");
@@ -367,7 +366,6 @@ export function resumeRide() {
 export function initRide() {
   onFix(tick);
   onMotion(tick);
-  initNotify(tick);
   initAlarm(() => { unlock(); enterPocket(() => { hush(); alerts.heard(); if (state.live) tick(); }); tick(); });
   $("board").addEventListener("click", (e) => { const b = e.target.closest("[data-do]"); if (b) act(b.dataset.do); });
   $("l-list").addEventListener("click", onTimelineClick);
@@ -381,5 +379,5 @@ export function initRide() {
     lastKey = "";
     tick();
   });
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) { keepAwake(); tick(); } else save(); });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) { clearNotes(); keepAwake(); tick(); } else save(); });
 }

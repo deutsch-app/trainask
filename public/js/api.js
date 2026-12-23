@@ -38,6 +38,11 @@ export async function stationServer(body) {
   return data;
 }
 
+/** Station suggestions: { text } anywhere, or { lat, lon } for the stops around there. Never throws: no suggestions is fine. */
+export async function suggestServer(body) {
+  try { const { ok, data } = await post("/api/suggest", body); return ok ? data.stops || [] : []; } catch { return []; }
+}
+
 /** Fresh live data for rides you already know: delays, platforms, cancellations. */
 export async function statusServer(rides) {
   const { ok, data } = await post("/api/status", { rides });

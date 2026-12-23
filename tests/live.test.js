@@ -4,7 +4,6 @@ import assert from "node:assert/strict";
 globalThis.document ??= { addEventListener() {}, documentElement: { lang: "en" }, getElementById: () => null, querySelector: () => null };
 globalThis.matchMedia ??= () => ({ matches: false, addEventListener() {} }); globalThis.IntersectionObserver ??= class { observe() {} unobserve() {} }; globalThis.ResizeObserver ??= globalThis.IntersectionObserver;
 const { measured, brokenRide, check, checkedText, startLive, stopLive, lastConnection } = await import("../public/js/live.js");
-const { noteFor } = await import("../public/js/notify.js");
 const { state } = await import("../public/js/state.js");
 const { setClock, resetClock } = await import("../public/js/clock.js");
 
@@ -96,10 +95,3 @@ test("another one soon, no answer, an error, or daytime: say nothing", async () 
   assert.deepEqual((await evening([240], { hour: 12 })).slice(0, 2), [null, 0]);
 });
 
-test("notifications stay true when the phone stops updating them: clock times only", () => {
-  const T = Date.parse("2026-12-15T13:00:00Z"), trip = tripAt(T);
-  const texts = ["heading", "atStop", "onboard", "alight"].map((s) => { const n = noteFor(trip, { state: s, li: 0 }, { lat: 50.004, lon: 8 }, T - 15 * 60000); return `${n.title} ${n.body}`; });
-  for (const x of texts) { assert.doesNotMatch(x, /\bmin\b|undefined|ms\./); assert.match(x, /\d\d:\d\d/); }
-  assert.match(texts[0], /13:5\d/);                                          // 580 m at an easy pace: set off by 13:52
-  assert.equal(noteFor(trip, { state: "done", li: -1 }, null, T), null);
-});

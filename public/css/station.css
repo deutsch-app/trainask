@@ -200,3 +200,14 @@
 }
 @media (max-width:360px){.station{--tile:max(52px,3.1rem);--gap:9px}.tile small{font-size:.6875rem}.s-name,.s-clock{font-size:min(1.375rem,8vw)}.quotes{gap:8px 14px}.seg button{padding:0 8px;gap:5px}}
 @media (prefers-reduced-motion:reduce){.ticker{overflow-x:auto}.tape{animation:none}.tape>div+div{display:none}.tr.glide,.tr.intro{transition:none}.lane.new,.s-chart svg{animation:none}.belt.glide{transition:none}}
+
+/* suggestions while you type a station */
+#st-list{list-style:none;margin:0;padding:0;border-radius:14px;overflow:hidden}
+#st-list:empty{display:none}
+.sg{display:flex;align-items:center;gap:12px;min-height:52px;padding:6px 12px;border-bottom:1px solid var(--line);background:var(--glass);font-size:1.0625rem;line-height:1.2;cursor:pointer}
+.sg:last-child{border-bottom:0}
+.sg .ic{flex:none;color:var(--mute)}.sg span{flex:1;min-width:0;overflow-wrap:anywhere}.sg small{flex:none;font-size:.9375rem;color:var(--mute);font-variant-numeric:tabular-nums}
+.sg b{color:var(--yellow);font-weight:700}
+.sg[aria-selected=true],.sg:active{background:rgb(255 255 255/.16)}
+@media (hover:hover){.sg:hover{background:rgb(255 255 255/.12)}}
+.sg-head,.sg-none{padding:4px 2px 8px;font-size:.9375rem;font-weight:600;color:var(--mute)}

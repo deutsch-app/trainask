@@ -63,6 +63,7 @@ export const config = {
     "/api/status": Number(env.REFRESH_LIMIT || 150) * 2,  // checked every 30 s during a trip
     "/api/detect": Number(env.REFRESH_LIMIT || 150),
     "/api/station": Number(env.STATION_LIMIT || 400),          // the live station refreshes every 30 s
+    "/api/suggest": Number(env.SUGGEST_LIMIT || 400),          // station suggestions while typing
     "/api/vehicle": Number(env.REFRESH_LIMIT || 150) * 2, // the live-position popup updates every 20 s
   },
 };

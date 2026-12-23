@@ -94,6 +94,8 @@ fillIcons();
 initLangSwitch();
 onLangChange(redrawInNewLanguage);
 initViews();
+// iPhones push the page up for the keyboard and don't always bring it back: that left a gap at the bottom.
+addEventListener("focusout", () => setTimeout(() => { if (scrollY && !document.activeElement?.matches("input,textarea")) scrollTo(0, 0); }, 80));
 initDialog();
 initMap();
 setLegClickHandler(() => bigMap(true));

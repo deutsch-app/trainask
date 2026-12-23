@@ -40,12 +40,16 @@ export async function plan(fromPlace, toPlace, q = {}) {
   const params = new URLSearchParams({ fromPlace, toPlace, numItineraries: "5" });
   if (q.time) params.set("time", new Date(q.time).toISOString());
   if (q.arriveBy) params.set("arriveBy", "true");
+  if (q.farWalk) for (const end of ["Pre", "Post"]) params.set(`max${end}TransitTime`, "2700"); // up to 45 minutes on foot (a castle on a hill)
   if (q.moreTime) params.set("additionalTransferTime", "10");
   if (q.dticket || q.prefer === "no_highspeed") params.set("transitModes", DTICKET_MODES);
 
   const ask = async () => {
-    const trips = ((await routerGet(`/api/v5/plan?${params}`)).itineraries || []).map(toTrip);
-    return q.dticket ? trips.filter(coveredByDticket) : trips; // double-check: no long-distance trains
+    const r = await routerGet(`/api/v5/plan?${params}`);
+    const all = (r.itineraries || []).map(toTrip), trips = q.dticket ? all.filter(coveredByDticket) : all; // double-check: no long-distance trains
+    const walk = trips.length ? 0 : Math.round((r.direct?.find((d) => d.legs?.every((l) => l.mode === "WALK"))?.duration || 0) / 60);
+    if (walk && walk <= 30) Object.defineProperty(trips, "walk", { value: walk }); // so close that no bus is worth it
+    return trips;
   };
   if (q.prefer !== "fewest_changes") return ask();
 

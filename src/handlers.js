@@ -5,7 +5,7 @@
 import { config } from "./config.js";
 import { understand, readWithAICached } from "./understand.js";
 import { findPlace } from "./places.js";
-import { plan, tripKey, cancelledLast } from "./routing.js";
+import { plan, routerGet, tripKey, cancelledLast } from "./routing.js";
 import { verifyTrips } from "./status.js";
 import { summarize } from "./summary.js";
 import { minutesBetween } from "./dates.js";
@@ -24,12 +24,24 @@ const failWith = (understood) => (e) => Object.assign(typeof e === "string" ? ne
 /** Cancelled departures, or an empty list if something goes wrong. Never breaks or holds up the search. */
 const cancelledSoon = (trips, options) => cancelledFor(trips, { ...options, wait: EXTRAS_WAIT }).catch(() => []);
 
+/** The middle of an airport or a town can be too far from any stop: then from and to the nearest one. */
+async function fromStops(from, to, q) {
+  const stop = async (p) => {
+    if (p.kind === "station") return p.place;
+    const list = await routerGet(`/api/v1/reverse-geocode?place=${p.place}&type=STOP`).catch(() => []);
+    const best = (Array.isArray(list) ? list : []).slice(0, 5).sort((a, b) => (b.importance || 0) - (a.importance || 0))[0];
+    return best ? `${best.lat},${best.lon}` : p.place;
+  };
+  const [a, b] = await Promise.all([stop(from), stop(to)]);
+  return a === from.place && b === to.place ? [] : plan(a, b, q);
+}
+
 export async function handleAsk(body) {
   const lang = pickLang(body.lang);
   const text = check.text(body.text, 2000);
   if (!text) throw new UserError(msg(lang, "noText"));
 
-  let q = await understand(text);
+  let q = await understand(text, lang);
   if (!q.to) throw new UserError(msg(lang, "noDestination"));
   if (q.trips) { // several trips in one message: plan the one the user picked, or ask which one
     const pick = q.trips[Number(body.trip)];
@@ -53,14 +65,19 @@ export async function handleAsk(body) {
     });
 
     const strict = !!q.usedQuickReader;
+    /** Not found: the page shows what was searched and what is close to it. */
+    const look = (which, name, near) => findPlace(name, { strict, near, lang }).catch((e) => {
+      if (e.options) understood[which] = { name, kind: "place", place: null, unknown: true, options: e.options };
+      throw e;
+    });
     let from;
     if (fromPick) from = { ...fromPick, options: [] };              // tapped "Did you mean…"
-    else if (q.from) from = await findPlace(q.from, { strict, near: gps, lang });
+    else if (q.from) from = await look("from", q.from, gps);
     else if (gps) from = { name: msg(lang, "currentLocation"), kind: "gps", place: gps, options: [] };
     else throw new UserError(msg(lang, "needStart"));
     understood.from = from;
 
-    const to = toPick ? { ...toPick, options: [] } : await findPlace(q.to, { strict, near: from.place, lang });
+    const to = toPick ? { ...toPick, options: [] } : await look("to", q.to, from.place);
     understood.to = to;
     return [from, to];
   }
@@ -70,17 +87,25 @@ export async function handleAsk(body) {
     [from, to] = await resolvePlaces();
   } catch (e) {
     // The quick reader's places didn't work (maybe a typo) -> ask the AI once and try again
-    if (!q.usedQuickReader || !(e instanceof UserError)) throw fail(e);
-    q = await readWithAICached(text);
+    if (!q.usedQuickReader || q.noAI || !(e instanceof UserError)) throw fail(e);
+    try { q = await readWithAICached(text); } catch { throw fail(e); } // no AI right now: what we know already
+    if (!q.to) throw fail(e);
     try { [from, to] = await resolvePlaces(); } catch (e2) { throw fail(e2); }
   }
 
   // ---- 2. connections ----
   let trips = await plan(from.place, to.place, q);
+  if (!trips.length && !trips.walk) trips = await fromStops(from, to, q);
+  if (!trips.length && !trips.walk && !toPick) { // a shop no bus goes to (a motorway stop): the next one with the same name
+    const same = (o) => o.name.split(",")[0].toLowerCase() === to.name.split(",")[0].toLowerCase(), next = to.kind === "place" && to.options.find(same);
+    const others = next ? await plan(from.place, next.place, q) : [];
+    if (others.length) { trips = others; to = understood.to = { ...to, ...next, options: [{ name: to.name, kind: to.kind, place: to.place }, ...to.options.filter((o) => o !== next)] }; }
+  }
+  if (!trips.length && !trips.walk) trips = await plan(from.place, to.place, { ...q, farWalk: true }); // last try: a long walk is better than nothing
   if (q.arriveBy && q.time) trips = await addSlightlyLateOptions(trips, from, to, q);
 
   if (!trips.length) {
-    throw fail(msg(lang, q.dticket ? "noDticketTrips" : "noTrips"));
+    throw fail(trips.walk ? msg(lang, "justWalk", { n: trips.walk }) : msg(lang, q.dticket ? "noDticketTrips" : "noTrips"));
   }
 
   // ---- 3. order, summary, and what the page needs for live updates ----

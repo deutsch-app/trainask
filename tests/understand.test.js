@@ -93,3 +93,33 @@ test("long story: 'from my childhood' is not the start, 'my current location in 
   assert.equal(q.to, "Monkeydrive Printing Factory, Frankfurt");
   assert.equal(repairAIAnswer({ from: null, to: "Monkeydrive Printing Factory" }, text).from, null);
 });
+
+test("the AI is busy: the second model answers, and without any AI a time is never silently lost", async () => {
+  const { understand } = await import("../src/understand.js"), { config } = await import("../src/config.js");
+  const real = globalThis.fetch, was = { ...config.ai }, models = [], log = console.error;
+  Object.assign(config.ai, { provider: "groq", model: "openai/gpt-oss-120b", groqUrl: "http://ai.test" });
+  console.error = () => {};
+  let both = false;
+  globalThis.fetch = async (_, o) => {
+    const { model } = JSON.parse(o.body);
+    models.push(model);
+    if (both || model.includes("120b")) return { ok: false, status: 429, text: async () => "busy" };
+    return { ok: true, status: 200, json: async () => ({ choices: [{ message: { content: '{"from":null,"to":"Mainz Hbf","day":"tomorrow","clock":"09:00"}' } }] }) };
+  };
+  try {
+    assert.equal((await understand("i must reach mainz tomorrow 9 am please")).to, "Mainz Hbf");
+    assert.deepEqual(models, ["openai/gpt-oss-120b", "openai/gpt-oss-20b"]);
+    both = true;
+    await assert.rejects(understand("be in Ulm tomorrow at 8", "en"), /minute/);
+    assert.equal((await understand("rewe")).to, "rewe");
+  } finally { globalThis.fetch = real; Object.assign(config.ai, was); console.error = log; }
+});
+
+test("needing or looking for a place makes it the destination, without AI", () => {
+  for (const [text, to] of [["i need a pharmacy", "pharmacy"], ["looking for mcfit", "mcfit"], ["i'm looking for the Rathaus", "Rathaus"], ["ich brauche eine Apotheke", "Apotheke"], ["wo ist das Klinikum?", "Klinikum"]]) {
+    assert.equal(readSimple(text).to, to);
+    assert.equal(needsAI(text), false, text);
+  }
+  assert.equal(needsAI("i want to go home"), true);
+  assert.equal(readSimple("ich will nach Berlin").to, "Berlin");
+});

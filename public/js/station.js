@@ -13,6 +13,7 @@ import { stationServer } from "./api.js";
 import { railTrain, observeRail, onRailTick, startRails, phase, times, along, span } from "./rails.js";
 import { flip } from "./flip.js";
 import { openDialog, closeDialog } from "./dialog.js";
+import { suggestions } from "./suggest.js";
 import { openVehicle } from "./vehicle.js";
 import { onFix } from "./location.js";
 import { getView, onView } from "./views.js";
@@ -233,7 +234,7 @@ function chart() {
     const n = delay(x), h = x.cancelled ? 34 : n < LATE ? 4 + n * 2 : Math.round(6 + (Math.min(15, n) / 15) * 28);
     bars[x.cancelled ? "off" : n < LATE ? "ok" : "late"] += `M${(i * pitch + bar / 2).toFixed(1)} 36v-${h}`;
   });
-  const html = `<svg width="${Math.ceil((list.length - 1) * pitch + bar)}" height="36" stroke-width="${bar.toFixed(1)}">${Object.entries(bars).map(([k, d]) => (d ? `<path class="${k}" d="${d}"/>` : "")).join("")}</svg>`;
+  const html = `<svg width="${Math.max(0, Math.ceil((list.length - 1) * pitch + bar))}" height="36" stroke-width="${bar.toFixed(1)}">${Object.entries(bars).map(([k, d]) => (d ? `<path class="${k}" d="${d}"/>` : "")).join("")}</svg>`;
   if (box.dataset.v !== html) { box.dataset.v = html; box.firstElementChild.innerHTML = html; }
 }
 
@@ -391,9 +392,9 @@ function remember(answer) {
 
 function choose() {
   const recent = recentStations();
-  openDialog(t("st.pick"), `<form class="ask1"><input id="st-name" autocomplete="off" placeholder="${esc(t("st.pickPh"))}" aria-label="${esc(t("st.pickPh"))}" required><button class="btn main">${esc(t("st.show"))}</button></form>
-    ${recent.length ? `<div class="chips">${recent.map((s, i) => `<button type="button" class="chip" data-pick="recent" data-i="${i}">${esc(short(s.name))}</button>`).join("")}</div>` : ""}
-    ${state.pos ? `<div class="stack"><button type="button" class="btn" data-pick="near">${icon("pin", 20)}${esc(t("st.near"))}</button></div>` : ""}<p id="st-err" class="late" role="alert"></p>`, async (b) => {
+  const [lat, lon] = (data?.place || "").split(",").map(Number), around = state.pos || (data?.place ? { lat, lon } : null);
+  let hints = null;
+  const pick = async (b, hit = null) => {
     if (b.dataset.pick === "near") {
       chosen = null;
       storage.set("station", "null");
@@ -401,15 +402,19 @@ function choose() {
       closeDialog();
       return load(true);
     }
-    const known = b.dataset.pick === "recent" && recent[+b.dataset.i];
-    const name = $("st-name")?.value.trim(), go = known ? b : b.querySelector("button");
+    if (b.dataset.pick === "hit") hit = hints.at(+b.dataset.i);
+    else if (b.matches("form")) hit = hints.best();
+    // a suggestion: exactly this stop; one without trains is shown with its buses and trams
+    const known = hit ? { ask: hit.lat != null ? { lat: hit.lat, lon: hit.lon } : { name: hit.name } } : b.dataset.pick === "recent" && recent[+b.dataset.i];
+    const name = $("st-name")?.value.trim(), go = b.matches("form") || hit ? $("st-go") : b, want = hit && !hit.rail ? "road" : kind;
     if (!name && !known) return;
     go.disabled = true;
     const mine = ++asking;                             // whatever is still loading no longer counts
     picking = true;
     try {
-      const answer = await stationServer({ ...(known ? known.ask : { name }), kind });
+      const answer = await stationServer({ ...(known ? known.ask : { name }), kind: want });
       if (mine !== asking || !go.isConnected || !$("dialog").open) return; // closed meanwhile: you changed your mind
+      if (want !== kind) { kind = want; storage.set("stationKind", kind); press(); }
       chosen = { stopId: answer.id };
       storage.set("station", JSON.stringify(chosen));
       remember(answer);
@@ -420,7 +425,12 @@ function choose() {
       go.disabled = picking = false;
       if (!data || $("station").classList.contains("loading")) load(true); // the load this one had replaced
     }
-  });
+  };
+  openDialog(t("st.pick"), `<form class="ask1"><input id="st-name" type="search" enterkeyhint="search" autocomplete="off" autocorrect="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="st-list" aria-autocomplete="list" placeholder="${esc(t("st.pickPh"))}" aria-label="${esc(t("st.pickPh"))}" required>
+      <ul id="st-list" role="listbox" aria-label="${esc(t("st.pick"))}"></ul><p id="st-say" class="sr" role="status"></p><p id="st-err" class="late" role="alert"></p><button class="btn main" id="st-go">${esc(t("st.show"))}</button></form>
+    <div id="st-others">${recent.length ? `<div class="chips">${recent.map((s, i) => `<button type="button" class="chip" data-pick="recent" data-i="${i}">${esc(short(s.name))}</button>`).join("")}</div>` : ""}
+    ${state.pos ? `<div class="stack"><button type="button" class="btn" data-pick="near">${icon("pin", 20)}${esc(t("st.near"))}</button></div>` : ""}</div>`, (b) => pick(b));
+  hints = suggestions(around, (hit) => pick($("st-go"), hit));
   $("st-name").focus();
 }
 

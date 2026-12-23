@@ -11,7 +11,7 @@
 [hidden]{display:none!important}
 html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
 /* the station: roof arcs behind the header, cool light top left, warm lamp low right. Painted once, nothing moves. */
-html{background:#07131f;scrollbar-color:rgb(169 188 200/.4) transparent;scrollbar-width:thin}
+html{background:#0e2838;scrollbar-color:rgb(169 188 200/.4) transparent;scrollbar-width:thin}
 body{color:var(--ink);font:500 1.0625rem/1.4 Barlow,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased;
   background:
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 900 340' fill='none'%3E%3ClinearGradient id='g' x2='0' y2='1'%3E%3Cstop stop-color='%23bfe3f2' stop-opacity='.13'/%3E%3Cstop offset='1' stop-color='%23bfe3f2' stop-opacity='0'/%3E%3C/linearGradient%3E%3Cg stroke='url(%23g)' stroke-width='1.2'%3E%3Cpath d='M-60 340C40 60 270-10 450-10S860 60 960 340M10 340C100 110 290 50 450 50S800 110 890 340M80 340C160 160 310 108 450 108S740 160 820 340M150 340C220 210 330 164 450 164S680 210 750 340'/%3E%3Cpath d='M450-10V164M330 2L369 171M210 48L292 196M100 130L222 240M570 2L531 171M690 48L608 196M800 130L678 240'/%3E%3C/g%3E%3C/svg%3E") 50% 0/max(100%,680px) auto no-repeat,
@@ -59,6 +59,8 @@ s.was{font-size:.75em;font-weight:600;opacity:1;color:var(--mute)}
 
 /* ---- layout ---- */
 .app{height:100dvh;display:flex;flex-direction:column}
+/* iPhone, installed app: iOS leaves the height of the status bar out of 100% and 100dvh, which showed as an empty strip at the bottom. 100vh is the whole screen there. */
+@supports (-webkit-touch-callout:none){@media (display-mode:standalone){html,body,.app{height:100vh}body:has(.demo) .app{height:calc(100vh - 50px)}}}
 .panel{flex:1;overflow:hidden auto;overscroll-behavior:contain;padding:0 var(--pad) calc(24px + env(safe-area-inset-bottom))}
 .panel,.board{container-type:inline-size}
 .mapcol{position:relative;flex:none;height:168px}

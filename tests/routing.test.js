@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { decodePolyline, tripKey } from "../src/routing.js";
-import { looksRight, placeLabel } from "../src/places.js";
+import { fits, placeLabel } from "../src/places.js";
 import { summarize } from "../src/summary.js";
 
 test("route paths are decoded", () => {
@@ -11,8 +11,10 @@ test("route paths are decoded", () => {
 });
 
 test("place names: typo check and readable labels", () => {
-  assert.equal(looksRight("Darmstadt", "Darmstadt Hbf"), true);
-  assert.equal(looksRight("neckastrasse 15 darmsatd", "Neckarstraße 15, Darmstadt"), false); // typo -> ask the AI
+  const da = [{ name: "Darmstadt", default: true }];
+  assert.equal(fits("Darmstadt", { type: "STOP", name: "Darmstadt Hbf", areas: da }), true);
+  assert.equal(fits("neckastrasse 15 darmsatd", { type: "ADDRESS", name: "Neckarstraße", houseNumber: "15", areas: da }), true); // typos are forgiven
+  assert.equal(fits("McFit in Pallas Darmstadt", { type: "PLACE", name: "Nails in Darmstadt", areas: da }), false); // same town, another place
   assert.equal(placeLabel({ type: "ADDRESS", name: "Neckarstraße", street: "Neckarstraße", houseNumber: "15", areas: [{ name: "Darmstadt", default: true }] }),
     "Neckarstraße 15, Darmstadt");
   assert.equal(placeLabel({ type: "STOP", name: "Frankfurt (Main) Hbf", areas: [{ name: "Frankfurt am Main", default: true }] }), "Frankfurt (Main) Hbf");

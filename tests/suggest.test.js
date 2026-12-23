@@ -1,0 +1,57 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { handleSuggest } from "../src/suggest.js";
+import { findPlace } from "../src/places.js";
+
+async function withMap(reply, run) {
+  const real = globalThis.fetch, calls = [];
+  globalThis.fetch = async (url) => { const u = new URL(url); calls.push(u); return { ok: true, json: async () => reply(u) }; };
+  try { return await run(calls); } finally { globalThis.fetch = real; }
+}
+const stop = (name, lat, lon, modes = ["BUS"]) => ({ name, lat, lon, modes });
+const place = (type, name, lat, lon, city, more = {}) => ({ type, name, lat, lon, areas: [{ name: city, adminLevel: 6, default: true }], ...more });
+
+test("stops around you: one per name, closest first, asked only once", async () => {
+  await withMap(() => [stop("Schloss", 49.88, 8.66), stop("Luisenplatz", 49.8727, 8.6516), stop("Luisenplatz", 49.8729, 8.6512, ["TRAM"]), stop("Hbf", 49.873, 8.63, ["REGIONAL_RAIL"])], async (calls) => {
+    const { stops } = await handleSuggest({ lat: 49.8728, lon: 8.6512 });
+    assert.deepEqual(stops.map((s) => s.name), ["Luisenplatz", "Schloss", "Hbf"]);
+    assert.equal(stops[2].rail, true);
+    await handleSuggest({ lat: 49.8729, lon: 8.6513 });
+    assert.equal(calls.length, 1);
+  });
+});
+
+test("the first letters find the big stations without asking anyone", async () => {
+  await withMap(() => [], async (calls) => {
+    assert.equal((await handleSuggest({ text: "fr" })).stops[0].name, "Frankfurt (Main) Hbf");
+    assert.ok((await handleSuggest({ text: "mü" })).stops.some((s) => s.name === "München Hbf"));
+    assert.equal(calls.length, 0);
+    assert.deepEqual((await handleSuggest({})).stops, []);
+  });
+});
+
+test("a business, its street and its town: the right one, not just something in the town", async () => {
+  const mcfit = place("PLACE", "McFit", 49.8819, 8.6427, "Darmstadt", { category: "fitness" });
+  const reply = (u) => {
+    const text = u.searchParams.get("text").toLowerCase();
+    if (text.includes("mcfit") && text.includes("pallas")) return [place("PLACE", "Nails in Darmstadt", 49.8717, 8.6543, "Darmstadt")];
+    if (text.includes("mcfit")) return [place("PLACE", "McFit", 50.09, 8.76, "Offenbach", { category: "fitness" }), mcfit];
+    return [place("STOP", "Darmstadt Pallaswiesenstraße", 49.8807, 8.6508, "Darmstadt")];
+  };
+  await withMap(reply, async () => {
+    const p = await findPlace("McFit, Pallas, Darmstadt", { near: "49.873,8.63" });
+    assert.equal(p.name, "McFit, Darmstadt");
+  });
+});
+
+test("nothing fits: an error with what is close, never a random place", async () => {
+  await withMap(() => [place("PLACE", "Nails in Darmstadt", 49.8717, 8.6543, "Darmstadt")], async () => {
+    await assert.rejects(findPlace("Xyzzy, Darmstadt", { near: "49.873,8.63" }), (e) => e.options[0].name === "Nails in Darmstadt");
+  });
+});
+
+test("Munich is the city, not a hamlet with the same name closer to you", async () => {
+  await withMap(() => [place("PLACE", "München", 48.137, 11.575, "München", { category: "place_6" }), place("PLACE", "München", 50.72, 14.08, "Velké Chvojno", { category: "hamlet" })], async () => {
+    assert.equal((await findPlace("München", { near: "51.05,13.74" })).place, "48.137,11.575");
+  });
+});

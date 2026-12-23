@@ -9,6 +9,8 @@ import { config } from "./config.js";
 import { readTripWithAI } from "./ai.js";
 import { berlinNow, whenFrom } from "./dates.js";
 import { DTICKET_WORDS } from "./routing.js";
+import { msg, UserError } from "./i18n.js";
+import { onlySaid } from "./places.js";
 
 // Questions can be German or English.
 // Words that mean the question is more than "from X to Y" / "von X nach Y" – those go to the AI.
@@ -32,13 +34,16 @@ const NEEDS_AI = new RegExp("(?<!\\p{L})(" + [
 const TO_WORDS = "to|nach|zum|zur|zu|in\\s+die|in\\s+den";
 const HAS_TO = new RegExp(`(^|\\s)(${TO_WORDS})\\s+\\S`, "i");
 
+// "i need a pharmacy", "looking for mcfit", "wo ist das Rathaus": what follows is the destination
+const WANT = /^(?:(?:i|we)(?:\s+am|'m|\s+are|'re)?\s+(?:need|want|looking for|searching for)|looking for|searching for|where(?:'s|\s+is)|(?:ich|wir)\s+(?:brauchen?|suchen?|will|wollen)|wo\s+ist|suche)\s+(?!to\s|nach\s|zu[mr]?\s)(?:here\s+|hier\s+)?(?:(?:an?|the|some|einen?|die|der|das|den)\s+)?(?=\S+(?:\s+\S+){0,3}$)/i;
+
 // Signs the sentence is more than the quick reader can handle safely:
 //   "to X from Y" (start said last), "work: …", "my location", "home", long rambling place names.
 const COMPLEX = new RegExp(`[:;]|(^|\\s)(${TO_WORDS})\\s.+\\s(from|von|ab)\\s|\\b(work|office|home|my location|arbeit|büro|zuhause|nach hause|mein standort)\\b`, "i");
 const looksBroken = (q) => [q.from, q.to].some((x) => x && (x.split(/\s+/).length > 6 || /^(i|we|ich|wir)\b|\b(want|will|möchte)\b/i.test(x)));
 
 export function needsAI(text) {
-  return !HAS_TO.test(text) || NEEDS_AI.test(text) || COMPLEX.test(text) || looksBroken(readSimple(text));
+  return (!HAS_TO.test(text) && !WANT.test(text.trim())) || NEEDS_AI.test(text) || COMPLEX.test(text) || looksBroken(readSimple(text));
 }
 
 /**
@@ -47,7 +52,7 @@ export function needsAI(text) {
  *   "von X nach Y", "X nach Y", "nach Y", "ich will nach Y", "wie komme ich zum Y", "bring mich zur Y".
  */
 export function readSimple(text) {
-  let t = text.replace(/[?.!]+$/, "").trim();
+  let t = text.replace(/[?.!]+$/, "").trim().replace(WANT, "");
 
   // openers like "i want to go", "how do i get", "take me" / "ich will", "wie komme ich", "bring mich"
   t = t
@@ -115,7 +120,9 @@ export function repairAIAnswer(q, text) {
     const start = m && m[1].replace(/\s+/g, " ");
     if (start && start.split(" ").length <= 6 && !HERE.test(start)) q.from = start;
   }
-  if (!q.to || !String(q.to).trim()) {
+  for (const end of ["from", "to"]) if (typeof q[end] === "string") q[end] = onlySaid(q[end], text);
+  const none = "to" in q && q.to === null && !HAS_TO.test(text) && text.trim().split(/\s+/).length > 3; // the AI says there is no trip in it ("hello how are you")
+  if (!none && (!q.to || !String(q.to).trim())) {
     const simple = readSimple(text);
     q.to = simple.to;
     q.from ||= simple.from;
@@ -156,8 +163,13 @@ export async function readWithAICached(text) {
  * Understand a question as cheaply as possible.
  * Returns { ..., usedQuickReader: true } when no AI was used (so the caller can still fall back to the AI).
  */
-export async function understand(text) {
+export async function understand(text, lang = "de") {
   if (!config.ai.provider) return readSimple(text);
-  if (!needsAI(text)) return { ...readSimple(text), usedQuickReader: true };
-  return readWithAICached(text);
+  const simple = () => ({ ...readSimple(text), usedQuickReader: true });
+  if (!needsAI(text)) return simple();
+  try { return await readWithAICached(text); } catch (e) {
+    console.error("AI not available:", e.message);
+    if (NEEDS_AI.test(text) || (!HAS_TO.test(text) && text.trim().split(/\s+/).length > 3)) throw new UserError(msg(lang, "busy")); // a time or a wish would be lost: better say so
+    return { ...simple(), noAI: true };
+  }
 }

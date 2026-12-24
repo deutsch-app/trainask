@@ -57,8 +57,12 @@ Old and new server get the same questions and the same faked world in `tests/ser
 - Claude Haiku 5.5 thinks first unless told not to, which could use up the answer: switched off, and only its text is read.
 - "Only 9 minutes on foot" was lost for "arrive by".
 - Odd AI answers: "9" or "9 pm" as a time was silently dropped, "false" counted as yes, trips that aren't a list broke the search.
-- One empty entry in a list from the timetable cost the whole answer.
+- One empty entry in a list from the timetable cost the whole answer. Now it is left out; a trip with a missing piece isn't offered.
 - Two people waiting for the same failed request could have shared one error object with what one of them had asked.
+
+## Checked by someone else
+Two rounds by a checker who built nothing. Found and fixed: a new version threw away typed text; a visit during a deploy could save a mixed version and end in a blank page; a second open tab kept running without its files; odd AI times and lists; small robustness things. Their last six findings were fixed after round 2 and checked with tests and in Chrome (two tabs, old worker to new one, offline), not by them again.
+Left as before: if looking up nearby stops fails for a moment, the second-best stop is kept for 10 minutes.
 
 ## Requests to Transitous
 Measured with a faked timetable, one hour of riding (`SHOW=1 npx vitest run tests/server/riders --reporter=verbose`). Rhythm assumed: status every 30 s, two refreshes, the vehicle for 5 min, "which train" for 1 min, the station for 5 min.
@@ -73,9 +77,9 @@ The numbers are for all of them together. So sharing helps with many people; one
 
 ## Needed from others
 - Main: `compare.test.ts` and `riders.test.ts` go away together with `src/`; README still names `node server.js`.
-- Main: the start of the page is 122 KB of 120 allowed (`npm run size`), with the parts of all departments; `pwa.ts` is about 1 KB of it.
 - Main: a file from outside a new host (map, font) also needs a line in `server/send.ts`, else the browser blocks it.
 
 ## Not checked
 - The real timetable, a real AI, a real Render deploy, Firefox, Safari, real phones.
+- Read against the old code, not run line by line: V145 to V166 beyond the comparisons, very slow answers.
 - The notifications in the service worker (S195, S196) are only read.

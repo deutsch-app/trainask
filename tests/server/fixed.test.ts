@@ -151,23 +151,28 @@ test("connections far away in time don't share a plan by mistake", async () => {
 
 test("odd answers from the AI: read as well as possible, never a crash or a time that is lost", async () => {
   const clock = (x: unknown) => repairAIAnswer({ to: "Mainz", clock: x }, "nach Mainz").clock;
-  expect(["08:30", 9, "9", "9 am", "9 pm", "12 am", "8.15", "18 Uhr", "25:70", "24:00", "soon", null, {}].map(clock)).toEqual(["08:30", "09:00", "09:00", "09:00", "21:00", "00:00", "08:15", "18:00", null, null, null, null, null]);
+  expect(["08:30", 9, "9", "9 am", "9 pm", "12 am", "8.15", "18 Uhr", "25:70", "24:00", "soon", null, {}, "18:00-19:00", "ca. 18:00", "T18:00", "9:30 p.m.", "2026-12-25T18:00", "ca. 9"].map(clock)).toEqual(["08:30", "09:00", "09:00", "09:00", "21:00", "00:00", "08:15", "18:00", null, "24:00", null, null, null, "18:00", "18:00", "18:00", "21:30", "18:00", "09:00"]);
   expect(repairAIAnswer({ to: "Mainz", arriveBy: "false", dticket: "false", early: 1e12, lateOk: -5 }, "nach Mainz")).toMatchObject({ arriveBy: false, dticket: false, early: 600, lateOk: 0 });
   withAI();
-  for (const [said, read] of [['{"trips":{"to":"Mainz"}}', { to: "Mainz" }], ['{"trips":"x"}', {}], ['{"trips":5,"to":"Ulm"}', { to: "Ulm" }], ["[1,null]", { trips: [] }], ["no idea", {}]] as const) {
+  for (const [said, read] of [['{"trips":{"to":"Mainz"}}', { to: "Mainz" }], ['{"trips":"x"}', {}], ['{"trips":5,"to":"Ulm"}', { to: "Ulm" }], ["[1,null]", { trips: [] }], ["no idea", {}], ['[{"to":5},{"to":"Ulm"}]', { to: "Ulm", trips: [{ to: 5 }, { to: "Ulm" }] }]] as const) {
     globalThis.fetch = fake(() => Response.json({ choices: [{ message: { content: said } }] }));
     expect(await readTripWithAI("x", {}), said).toEqual(read);
   }
+  globalThis.fetch = fake((url, o) => (url.startsWith("http://ai.test") ? Response.json({ choices: [{ message: { content: '{"trips":{"to":"Mainz Hbf","trips":5}}' } }] }) : world()(url, o)));
+  expect((await ask({ text: "wieder etwas ganz anderes bitte", lat: 49.87, lon: 8.63 }) as AskTrips).to).toMatch(/Mainz/);
   globalThis.fetch = fake((url, o) => (url.startsWith("http://ai.test") ? Response.json({ choices: [{ message: { content: '{"trips":[{"to":"Mainz Hbf"},{"to":{"a":1}},{"to":"Köln Hbf"}]}' } }] }) : world()(url, o)));
   expect(await ask({ text: "zwei ganz andere sachen bitte", lat: 49.87, lon: 8.63 })).toMatchObject({ choose: [{ to: "Mainz Hbf" }, { to: "Köln Hbf" }] });
 });
 
 test("empty entries in the timetable's lists are left out instead of costing the whole answer", async () => {
   const w = world();
-  const holes = (x: unknown): unknown => (Array.isArray(x) ? [null, ...x.map(holes), null] : typeof x === "object" && x !== null ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, holes(v)])) : x);
+  const holes = (x: unknown, key = ""): unknown => (Array.isArray(x) ? (key === "legs" ? x.map((v) => holes(v)) : [null, ...x.map((v) => holes(v)), null]) : typeof x === "object" && x !== null ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, holes(v, k)])) : x);
   globalThis.fetch = fake(async (url, o) => Response.json(holes(await (await w(url, o)).json())));
   const { trips } = await refresh({ from: { place: "49.8728,8.6303" }, to: { place: "50.0013,8.2589" }, time: "2026-12-24T14:00:00Z" });
   expect(trips.length).toBeGreaterThan(2);
+  // but a trip with a missing piece isn't offered: it would end somewhere else
+  globalThis.fetch = fake(async (url, o) => { const x = await (await w(url, o)).json() as { itineraries?: { legs: unknown[] }[] }; x.itineraries?.[0].legs.splice(-1, 1, null); return Response.json(x); });
+  expect((await refresh({ from: { place: "49.8728,8.6303" }, to: { place: "50.0013,8.2589" }, time: "2026-12-24T14:00:00Z" })).trips.length).toBe(trips.length - 1);
 });
 
 test("/api/ahead is an extra: whatever is sent, it never fails", async () => {

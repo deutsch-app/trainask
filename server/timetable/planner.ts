@@ -55,9 +55,11 @@ interface Asked { at: number; running: boolean; answer: Promise<unknown> }
 const saved = new Map<string, Asked>();
 const count = { asked: 0, shared: 0 };
 
+/** A trip with a piece missing: it would end somewhere else than it says. */
+const broken = (x: unknown) => typeof x === "object" && x !== null && "legs" in x && Array.isArray(x.legs) && x.legs.some((leg) => leg == null);
 /** An empty entry in a list is left out: one broken train must not cost the whole answer. */
 function withoutHoles(x: unknown): unknown {
-  if (Array.isArray(x)) return x.flatMap((v: unknown) => (v == null ? [] : [withoutHoles(v)]));
+  if (Array.isArray(x)) return x.flatMap((v: unknown) => (v == null || broken(v) ? [] : [withoutHoles(v)]));
   if (typeof x === "object" && x !== null) for (const [k, v] of Object.entries(x)) if (typeof v === "object" && v !== null) (x as Record<string, unknown>)[k] = withoutHoles(v);
   return x;
 }

@@ -14,20 +14,23 @@ export function keepOffline(): void {
   if (!import.meta.env.PROD || !("serviceWorker" in navigator)) return;
   const start = () => void register().catch(() => { /* works without it */ });
   if (document.readyState === "complete") start(); else addEventListener("load", start, { once: true });
-  // a part of this version is gone from the server: get the new one. Not twice in a row
+  // a part of this version is gone from the server: get the new one. Not again and again
   addEventListener("vite:preloadError", () => {
     const [entry] = performance.getEntriesByType("navigation") as PerformanceNavigationTiming[];
-    if (calm() && navigator.onLine && entry?.type !== "reload") location.reload();
+    if (calm() && navigator.onLine && (entry?.type !== "reload" || performance.now() > MINUTE)) location.reload();
   });
 }
 
 async function register(): Promise<void> {
   const reg = await navigator.serviceWorker.register("/sw.js");
   let asked = false, checked = Date.now(), away: ReturnType<typeof setTimeout> | undefined;
-  navigator.serviceWorker.addEventListener("controllerchange", async () => {
-    if (asked) return location.reload();
-    const script = ownScript(); // another tab changed the version: this one's files are no longer saved
-    if (script && document.hidden && calm() && !(await caches.match(script))) location.reload();
+  navigator.serviceWorker.addEventListener("controllerchange", () => { if (asked) location.reload(); });
+  // another tab changed the version: the files of this page are no longer saved
+  let old = false;
+  const renew = () => { if (old && document.hidden && calm()) location.reload(); };
+  navigator.serviceWorker.addEventListener("message", (e: MessageEvent<{ changed?: true } | null>) => {
+    const script = ownScript();
+    if (e.data?.changed && script) void caches.match(script).then((copy) => { old = !copy; renew(); });
   });
 
   /** The new version, if it is ready and this is a good moment. */
@@ -49,7 +52,7 @@ async function register(): Promise<void> {
 
   document.addEventListener("visibilitychange", () => {
     clearTimeout(away);
-    if (document.hidden) away = setTimeout(() => { if (document.hidden) change(); }, MINUTE); // you're elsewhere
+    if (document.hidden) away = setTimeout(() => { if (document.hidden) { renew(); change(); } }, MINUTE); // you're elsewhere
     else if (Date.now() - checked > 60 * MINUTE) { checked = Date.now(); reg.update().catch(() => { /* offline */ }); } // an app left open for days
   });
 }

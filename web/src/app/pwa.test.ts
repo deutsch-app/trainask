@@ -40,3 +40,18 @@ test("never during a trip", async () => {
   expect(storage.get("liveTrip")).toBeTruthy();
   expect(await visit()).toBe(0);
 });
+test("another tab brought in a new version: this one loads it once nobody looks", async () => {
+  const reload = vi.fn();
+  vi.stubGlobal("location", { ...location, href: location.href, reload });
+  let copy: object | undefined = {};
+  vi.stubGlobal("caches", { match: async () => copy });
+  keepOffline(); dispatchEvent(new Event("load"));
+  await vi.advanceTimersByTimeAsync(10);
+  const changed = async () => { navigator.serviceWorker.dispatchEvent(new MessageEvent("message", { data: { changed: true } })); await vi.advanceTimersByTimeAsync(10); };
+  await changed(); // the same version: nothing happens
+  copy = undefined; await changed(); // an old one, but you're looking at it
+  expect(reload).not.toHaveBeenCalled();
+  hidden = true; document.dispatchEvent(new Event("visibilitychange"));
+  await vi.advanceTimersByTimeAsync(61_000);
+  expect(reload).toHaveBeenCalled();
+});

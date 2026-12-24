@@ -37,6 +37,7 @@ sw.addEventListener("activate", (e) => {
     const old = (await caches.keys()).filter((key) => key.startsWith("trainask-") && key !== CACHE);
     await Promise.all(old.map((key) => caches.delete(key)));
     await sw.clients.claim();
+    for (const page of await sw.clients.matchAll({ type: "window" })) page.postMessage({ changed: true }); // only now the files of the version before are gone
     // very old versions kept a trip notification up all the time: take it away
     const notes = await sw.registration.getNotifications?.().catch(() => []);
     notes?.forEach((note) => note.close());

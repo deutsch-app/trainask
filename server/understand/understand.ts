@@ -37,7 +37,7 @@ class NoAI extends Error { override name = "NoAI"; }
 /** The AI's answer as of now: repaired, with real dates. */
 function reading(raw: AiAnswer, text: string): Question {
   const one = (x: AiAnswer): Question => { const { day: _day, clock: _clock, ...q } = withTime(repairAIAnswer(x, text), text); return q; };
-  const trips = (raw.trips || []).map(one).filter((q) => q.to);
+  const trips = (Array.isArray(raw.trips) ? raw.trips : []).map(one).filter((q) => q.to);
   return { ...one(raw), ...(trips.length > 1 ? { trips } : {}) };
 }
 

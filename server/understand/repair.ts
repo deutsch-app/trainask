@@ -14,13 +14,14 @@ export interface Repaired {
   arriveBy: boolean; lateOk: number | null; early: number | null; prefer: Prefer | null; dticket: boolean;
 }
 const word = (x: unknown): string | null => (typeof x === "string" && x ? x : null);
-const yes = (x: unknown): boolean => x === true || x === "true";
-/** "08:30", "9", 9, "9 pm" -> "HH:MM"; a time that doesn't exist is none. */
+const yes = (x: unknown): boolean => /^(true|yes|ja|1)$/i.test(String(x));
+/** "08:30", "ca. 18:00-19:00", "9", 9, "9 p.m." -> "HH:MM"; a time that doesn't exist is none. */
 function time(x: unknown): string | null {
-  const m = String(typeof x === "number" ? x : word(x) ?? "").match(/^\s*(\d{1,2})(?:[:.](\d{2}))?(?::\d{2})?\s*(?:(am|pm)|uhr|h)?\s*$/i), pm = m?.[3]?.toLowerCase();
+  const said = typeof x === "number" ? String(x) : word(x) ?? "";
+  const m = said.match(/(?<!\d)(\d{1,2})[:.](\d{2})(?!\d)(?:\s*([ap])\.?m\b)?/i) ?? said.match(/^\s*(?:(?:ca\.?|um|at|about)\s*)?(\d{1,2})(?!\d)()(?:\s*([ap])\.?m\b)?/i);
   if (!m) return null;
-  const h = pm ? Number(m[1]) % 12 + (pm === "pm" ? 12 : 0) : Number(m[1]), min = Number(m[2] ?? 0);
-  return h < 24 && min < 60 ? `${String(h).padStart(2, "0")}:${String(min).padStart(2, "0")}` : null;
+  const half = m[3]?.toLowerCase(), h = half ? Number(m[1]) % 12 + (half === "p" ? 12 : 0) : Number(m[1]), min = Number(m[2] || 0);
+  return (h < 24 && min < 60) || (h === 24 && !min) ? `${String(h).padStart(2, "0")}:${String(min).padStart(2, "0")}` : null; // 24:00 is the midnight after
 }
 const minutes = (x: unknown): number | null => { const n = typeof x === "string" ? Number.parseInt(x, 10) : x; return typeof n === "number" && Number.isFinite(n) ? Math.min(Math.max(n, 0), 600) : null; };
 

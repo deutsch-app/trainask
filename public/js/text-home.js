@@ -1,7 +1,7 @@
 // Texts of the search, the first screen and the start question. Loaded into i18n.js.
 export default {
   de: {
-    "hs.read": "Meinst du {name}?", "choose.two": "Zwei Orte gefunden. Welche Fahrt meinst du?", "und.leftOut": "„{word}“ kenne ich nicht. Ergänze die Straße oder den ganzen Namen, wenn du dorthin willst.",
+    "hs.read": "Meinst du {name}?", "hs.now": "Jetzt suchen", "hs.more": "Oder schreib weiter, z. B. „morgen um 8“", "choose.two": "Zwei Orte gefunden. Welche Fahrt meinst du?", "und.leftOut": "„{word}“ kenne ich nicht. Ergänze die Straße oder den ganzen Namen, wenn du dorthin willst.",
     "hs.label": "Vorschläge", "hs.count": ({ n }) => (n === 1 ? "1 Vorschlag" : "{n} Vorschläge"),
     "loc.ask": "Standort einschalten", "loc.blocked": "Standort ist im Browser gesperrt. Tipp deinen Start ein.", "loc.finding": "Standort wird gesucht …",
     "sw.title": "Wo startest du?", "sw.ph": "Haltestelle oder Adresse", "sw.go": "Weiter", "sw.here": "Meinen Standort nutzen",
@@ -16,7 +16,7 @@ export default {
     "mic.blocked": "Das Mikrofon ist gesperrt. Erlaube es in den Einstellungen der Seite oder tipp deine Frage.", "mic.none": "Das Mikrofon geht gerade nicht. Tipp deine Frage.",
   },
   en: {
-    "hs.read": "Did you mean {name}?", "choose.two": "Found two places. Which trip do you mean?", "und.leftOut": "I don't know “{word}”. If that's where you're going, add the street or the full name.",
+    "hs.read": "Did you mean {name}?", "hs.now": "Search now", "hs.more": "Or keep typing, e.g. “tomorrow at 8 am”", "choose.two": "Found two places. Which trip do you mean?", "und.leftOut": "I don't know “{word}”. If that's where you're going, add the street or the full name.",
     "hs.label": "Suggestions", "hs.count": ({ n }) => (n === 1 ? "1 suggestion" : "{n} suggestions"),
     "loc.ask": "Turn on location", "loc.blocked": "Your browser blocks the location. Type where you start.", "loc.finding": "Finding your location …",
     "sw.title": "Where do you start?", "sw.ph": "Stop or address", "sw.go": "Continue", "sw.here": "Use my location",

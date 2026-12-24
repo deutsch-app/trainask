@@ -72,7 +72,6 @@ function drawMarks() {
   for (const [a, b] of marks) { html += `${esc(text.slice(at, a))}<mark>${esc(text.slice(a, b))}</mark>`; at = b; }
   $("q-marks").innerHTML = marks.length ? `${html}${esc(text.slice(at))}` : "";
   $("q-marks").scrollTop = $("q").scrollTop;
-  if (text !== markedText) { $("q-read").hidden = true; }
 }
 /** Ask which words are places, a moment after the last letter. */
 function findMarks() {
@@ -84,28 +83,47 @@ function findMarks() {
     if (!r || $("q").value !== text) return;
     marks = r.marks; markedText = text;
     drawMarks();
-    $("q-read").innerHTML = r.read ? `${icon("pin", 22)}<span>${t("hs.read", { name: `<b>${esc(short(r.read))}</b>` })}</span>` : "";
-    $("q-read").dataset.name = r.read || "";
-    $("q-read").hidden = !r.read;
+    if (r.read) showRow(r.read);
   }, 300);
 }
 
 // ---- stations while you type ----
 let picks = {}, list = null; // the stations you tapped: { fromPick, toPick }
-/** A station was tapped: its name goes where you were typing. As soon as the destination is there, the search starts. */
-function takeStop(stop, ask) {
+/** The row over the suggestions. name: "Did you mean …?"; without one: the destination is in the box, search now or type on. */
+function showRow(name = "") {
+  const row = $("q-read");
+  row.innerHTML = name ? `${icon("pin", 22)}<span>${t("hs.read", { name: `<b>${esc(short(name))}</b>` })}</span>` : `${icon("go", 22)}<span><b>${esc(t("hs.now"))}</b><small>${esc(t("hs.more"))}</small></span>`;
+  row.dataset.name = name;
+  row.hidden = false;
+}
+/** The question goes on: the keyboard stays, the cursor waits after the name for "tomorrow at 8". */
+function typeOn(text, ready) {
+  const q = $("q");
+  q.value = `${text.trimEnd()} `;
+  marks = []; markedText = "";
+  list.shut();
+  fitQuestion();
+  q.focus();
+  q.setSelectionRange(q.value.length, q.value.length);
+  findMarks();
+  if (ready) showRow();
+}
+/** A station was tapped: its name goes where you were typing. The search waits for you, there may be a time to add. */
+function takeStop(stop) {
   const q = $("q"), name = short(stop.name), done = putStop(q.value, name);
   if (!done) return;
   picks[`${done.role}Pick`] = stop.lat == null ? null : { name, place: `${stop.lat},${stop.lon}`, kind: "station" }; // the built-in big stations are found by their name
-  q.value = done.text;
-  list.shut();
-  fitQuestion();
-  if (done.ready) { q.blur(); ask(validPicks(picks, q.value)); } else { q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
+  typeOn(done.text, done.ready);
 }
-function initStops(ask) {
+/** What you're typing now, if it can be a station: not what follows one you tapped ("… Darmstadt Hbf tomor"). */
+function typedStop() {
+  const part = partOf($("q").value)?.part ?? null;
+  return part && Object.values(picks).some((p) => p && part.startsWith(p.name)) ? null : part;
+}
+function initStops() {
   list = suggestions($("q"), $("q-hits"), {
-    say: $("q-say"), pick: (stop) => takeStop(stop, ask), near: () => state.pos,
-    text: () => partOf($("q").value)?.part ?? null, most: () => (innerHeight < 700 ? 3 : 4),
+    say: $("q-say"), pick: takeStop, near: () => state.pos,
+    text: typedStop, most: () => (innerHeight < 700 ? 3 : 4),
     drawn: (n) => $("finder").classList.toggle("typing", n > 0),
   });
   $("q").setAttribute("aria-controls", "q-hits");
@@ -160,18 +178,19 @@ function initVoice(ask) {
  * @param {Function} ask  (picks): new search with the text in the box and the stations tapped for it
  */
 export function initSearch(ask) {
-  $("f").addEventListener("submit", (e) => { e.preventDefault(); $("q").blur(); list.shut(); ask(validPicks(picks, $("q").value)); });
+  $("f").addEventListener("submit", (e) => { e.preventDefault(); $("q").blur(); $("q-read").hidden = true; list.shut(); ask(validPicks(picks, $("q").value)); });
   // The box grows with the text so the whole question stays visible; Enter searches, Shift+Enter is a new line.
   const q = $("q");
-  q.addEventListener("input", () => { fitQuestion(); findMarks(); });
+  q.addEventListener("input", () => { $("q-read").hidden = true; fitQuestion(); findMarks(); });
   q.addEventListener("scroll", () => { $("q-marks").scrollTop = q.scrollTop; });
-  $("q-read").addEventListener("click", (e) => { q.value = t("q.to", { to: e.currentTarget.dataset.name }); e.currentTarget.hidden = true; fitQuestion(); q.blur(); list.shut(); ask({}); });
+  $("q-read").addEventListener("click", (e) => { const { name } = e.currentTarget.dataset; if (name) typeOn(t("q.to", { to: name }), true); else $("f").requestSubmit(); });
+  for (const type of ["pointerdown", "mousedown"]) $("q-read").addEventListener(type, (e) => e.preventDefault()); // the keyboard stays
   addEventListener("resize", fitQuestion);
   onView((v) => { if (v === "home") fitQuestion(); });
   document.fonts?.ready.then(fitQuestion); // the web font changes the text width
   // ✕ empties the box so you can type a new place right away.
-  $("clearq").addEventListener("click", () => { q.value = ""; picks = {}; list.shut(); fitQuestion(); q.focus(); });
-  initStops(ask);                                  // before the Enter key below: a chosen row takes it first
+  $("clearq").addEventListener("click", () => { $("q-read").hidden = true; q.value = ""; picks = {}; list.shut(); fitQuestion(); q.focus(); });
+  initStops();                                     // before the Enter key below: a chosen row takes it first
   q.addEventListener("keydown", (e) => {
     if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); $("f").requestSubmit(); }
   });

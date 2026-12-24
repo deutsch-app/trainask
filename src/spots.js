@@ -181,5 +181,5 @@ export async function handleSpots(body) {
     const [one, more] = joined(placesIn(text, stops), text);
     if (one?.wrong && !one.guess && !more && one.typed.length > 5 && !(await exists(one.typed))) right = one.said;
   }
-  return { marks: placesIn(text, stops).filter((s) => !s.guess || right).map((s) => [s.start, s.end]), read: right };
+  return { marks: joined(placesIn(text, stops), text).filter((s) => !s.guess || right).map((s) => [s.start, s.end]), read: right };
 }

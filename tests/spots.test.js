@@ -44,7 +44,7 @@ test("a real place keeps its name, however close it is to a bigger one", () => w
   assert.equal((await readAround("alsbach", null)).to, "alsbach");
   assert.equal((await readAround("darmstat", null)).to, "Darmstadt");
   assert.deepEqual(await handleSpots({ text: "alsbach" }), { marks: [[0, 7]], read: null });
-  assert.deepEqual(await handleSpots({ text: "macfi darmstadt" }), { marks: [[0, 5], [6, 15]], read: "McFit, Darmstadt" });
+  assert.deepEqual(await handleSpots({ text: "macfi darmstadt" }), { marks: [[0, 15]], read: "McFit, Darmstadt" });
   assert.equal((await handleSpots({ text: "engale darmsatd hbf" })).read, "Darmstadt Hbf");
   assert.deepEqual(await handleSpots({ text: 5 }), { marks: [], read: null });
   assert.deepEqual(await mentioned("engale darmsatd hbf", null), ["Darmstadt Hbf"]);

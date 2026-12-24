@@ -35,3 +35,4 @@ Before trainask.de changes:
 After it: delete `server.js`, `src/`, `public/`, `tests/*.test.js`, `tests/server/compare.test.ts`, `tests/server/riders.test.ts`.
 
 Known and left: "get ready" can ring twice if the planned time comes in late; a new time doesn't light up when the board changes at the same moment.
+- The D-Ticket and the other wishes were folded away on phones until the search box was tapped (as in the old app); the user did not find them. Now always in sight, D-Ticket first.

@@ -125,7 +125,7 @@ test("wishes: two exclude each other, two are remembered, none searches", async 
   expect(on()).toEqual(["Wenig umsteigen"]);
   fireEvent.click(wish("Wenig umsteigen")); fireEvent.click(wish("Deutschlandticket")); fireEvent.click(wish(/Mehr Zeit:/));
   expect([on(), storage.get("dticket"), storage.get("moretime"), server.calls.length]).toEqual([["D-Ticket", "Mehr Zeit"], true, true, 0]);
-  expect(screen.getByText("D-Ticket · Mehr Zeit")).toBeTruthy();
+  expect(wish("Deutschlandticket").closest("[class*=below]")).toBeNull(); // on phones that part is folded away: nobody found them there
 });
 test("examples: in your language, a tap searches, gone once you have been somewhere", async () => {
   const server = serve(), { unmount } = draw();

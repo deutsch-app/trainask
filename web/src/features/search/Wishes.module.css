@@ -1,13 +1,12 @@
-.wishes{display:flex;flex-wrap:wrap;gap:6px}
+.wishes{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
 .wishes button{padding:6px 10px;font-size:.9375rem;letter-spacing:-.01em}
 .examples{display:flex;gap:8px;overflow-x:auto;margin:8px calc(-1*var(--pad)) 0;padding:0 var(--pad);scrollbar-width:none}
 .examples button{flex:none;border-style:dashed;background:none;color:var(--mute);font-size:.9375rem}
-.on{flex:0 1 auto;min-width:0;line-height:48px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right;font-size:.9375rem;font-weight:600;text-decoration:underline;text-underline-offset:3px;text-decoration-color:rgb(var(--white)/.35)}
 @media (max-width:860px){
   .wishes{flex-wrap:nowrap;overflow-x:auto;margin-inline:calc(-1*var(--pad));padding:2px var(--pad);scrollbar-width:none}
   .wishes button{flex:none}
 }
 @media (min-width:861px){
-  .on{display:none}
-  .examples{flex-wrap:wrap;margin-inline:0;padding-inline:0;overflow:visible}
+  .wishes{order:1}
+  .examples{order:2;flex-wrap:wrap;margin-inline:0;padding-inline:0;overflow:visible}
 }

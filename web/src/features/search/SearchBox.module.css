@@ -14,4 +14,8 @@
   .typing .line{grid-row:2}
   .typing .below{grid-row:2;top:6px;transition:none}
 }
-@media (min-width:861px){.line{min-height:0}}
+@media (min-width:861px){
+  /* suggestions stay right under the box, the wishes after them (order: Wishes.module.css) */
+  .finder{display:flex;flex-direction:column}.below{display:contents}
+  .line{min-height:0}
+}

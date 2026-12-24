@@ -1,0 +1,48 @@
+/* The ground everything stands on: elements, a few words of colour, movements. Everything else is a CSS module next to its component. */
+@import "./tokens.css";
+
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
+/* the station: roof arcs behind the header, cool light top left, warm lamp low right. Painted once, nothing moves. */
+html{background:var(--bg-low);scrollbar-color:rgb(169 188 200/.4) transparent;scrollbar-width:thin}
+body{color:var(--ink);font:500 1.0625rem/1.4 Barlow,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 900 340' fill='none'%3E%3ClinearGradient id='g' x2='0' y2='1'%3E%3Cstop stop-color='%23bfe3f2' stop-opacity='.13'/%3E%3Cstop offset='1' stop-color='%23bfe3f2' stop-opacity='0'/%3E%3C/linearGradient%3E%3Cg stroke='url(%23g)' stroke-width='1.2'%3E%3Cpath d='M-60 340C40 60 270-10 450-10S860 60 960 340M10 340C100 110 290 50 450 50S800 110 890 340M80 340C160 160 310 108 450 108S740 160 820 340M150 340C220 210 330 164 450 164S680 210 750 340'/%3E%3Cpath d='M450-10V164M330 2L369 171M210 48L292 196M100 130L222 240M570 2L531 171M690 48L608 196M800 130L678 240'/%3E%3C/g%3E%3C/svg%3E") 50% 0/max(100%,680px) auto no-repeat,
+    radial-gradient(70% 46% at 4% 0,rgb(var(--cool)/.2),transparent),
+    radial-gradient(80% 44% at 104% 100%,rgb(var(--amber)/.11),transparent),
+    linear-gradient(var(--bg-top),var(--bg-low))}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;padding:0;text-align:left;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:transform .12s var(--ease)}
+button:active{transform:scale(.98)}
+h1,h2,p,ol,ul{margin:0;padding:0}
+ol,ul{list-style:none}
+h2{font-size:1.0625rem;font-weight:700;margin:26px 0 8px}
+small{font-size:.9375rem;color:var(--mute);font-weight:500}
+s{opacity:.75;font-weight:500}
+i{font-style:normal;display:inline-flex}
+time{font-family:var(--num);font-variant-numeric:tabular-nums}
+:focus-visible{outline:3px solid var(--ring);outline-offset:2px}
+[tabindex="-1"]:focus{outline:none}
+
+/* words anybody may use */
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.late{color:var(--bad);font-weight:700}.ontime{color:var(--ok)}
+.few{color:var(--mute);font-weight:600}
+.gone{text-decoration:line-through;opacity:.65}
+s.was{font-size:.75em;font-weight:600;opacity:1;color:var(--mute)}
+.hint{color:var(--mute)}
+
+/* ---- motion: only transform and opacity, only when something new arrives. In a CSS module: animation: global(row) .28s ---- */
+@keyframes enter{from{opacity:0;transform:translateX(var(--from,16px))}}
+@keyframes row{from{opacity:0;transform:translateY(10px)}}
+@keyframes up{from{opacity:0;transform:translateY(40px)}}
+@keyframes drop{from{opacity:0;transform:translateY(-14px)}}
+@keyframes wait{50%{opacity:.45}}
+@keyframes fade{from{opacity:0}}
+[data-dir=back]{--from:-16px}
+/* rows that arrive one after the other: style={{ "--i": n }} */
+.in{animation:row .28s var(--ease) calc(var(--i,0)*40ms) backwards}
+/* numbers that change: old one out, new one in (ui/flip.ts) */
+.fl{position:relative}.fl-n,.fl-o{display:inline-block}.fl-o{position:absolute;left:0;top:0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}

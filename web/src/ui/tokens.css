@@ -1,0 +1,25 @@
+/* Every colour and size the app shares. You stand under the glass roof of a big station at dusk: petrol night, one warm lamp,
+   one cool light, panes of glass. Yellow is only for the one main action, green and red only for "on time" and "trouble".
+   A colour only one feature needs (a painted scene, a train) goes into features/<name>/tokens.css. */
+:root {
+  color-scheme: dark;
+  /* for see-through shades: rgb(var(--white) / .12) */
+  --white: 255 255 255; --black: 0 0 0; --night: 4 14 23; --amber: 255 181 71; --lemon: 255 207 51; --rose: 255 141 149; --mint: 95 227 161; --steel-rgb: 190 214 228; --cool: 61 143 176;
+
+  --bg: #0a1b28; --bg-top: #07131f; --bg-low: #0e2838; --solid: #12303f; --sheet: rgb(14 36 50 / .86); --shade: rgb(3 9 15 / .62); --mapbg: #0b1d2a; --demobar: #0b2130;
+  --panel: rgb(var(--white) / .06); --soft: rgb(var(--white) / .1); --line: rgb(var(--white) / .12); --line2: rgb(var(--white) / .2); --glass: rgb(var(--white) / .06); --hover: rgb(var(--white) / .09); --field: rgb(var(--white) / .45);
+  --ink: #eef5f8; --mute: #b6c7d2; --onwhite: #fff;
+  --board: #17465a; --board2: rgb(var(--night) / .42);
+  --yellow: #ffcf33; --onyellow: #14202a;
+  --bad: #ff9ca3; --badbg: rgb(255 93 105 / .15); --onbad: #ffd0d4; --gone: #a8182d;
+  --ok: #5fe3a1; --warnbg: rgb(var(--lemon) / .14);
+  --ring: #a5dcf7;
+
+  /* what people in Germany know from station signs: badges (dark enough for white text) … */
+  --train1: #e3eaef; --train2: #bccad3; --sbahn: #1f7a3d; --ubahn: #1767b8; --tram: #c3122f; --bus: #8f3182; --ferry: #0a6f79;
+
+  --edge: inset 0 1px 0 rgb(var(--white) / .18); --glow: 0 0 26px rgb(var(--lemon) / .35); --lift: 0 10px 30px rgb(2 8 14 / .5);
+  --r: 18px; --pad: 18px;
+  --num: "Barlow Semi Condensed", "Arial Narrow", system-ui, sans-serif;
+  --ease: cubic-bezier(.2, .7, .2, 1);
+}

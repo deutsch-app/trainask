@@ -1,13 +1,46 @@
 {
   "name": "trainask",
-  "version": "1.0.0",
+  "version": "2.0.0",
+  "private": true,
   "description": "Ask in plain language, get real German train connections, live delays and step-by-step guidance",
   "type": "module",
-  "main": "server.js",
-  "scripts": {
-    "start": "node server.js",
-    "test": "node --test"
+  "engines": {
+    "node": "24.x"
   },
-  "engines": { "node": ">=18" },
-  "license": "MIT"
+  "license": "MIT",
+  "scripts": {
+    "dev": "node scripts/dev.ts",
+    "build": "vite build",
+    "start": "node server/index.ts",
+    "typecheck": "tsc -b",
+    "lint": "node scripts/lint.ts",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "size": "node scripts/check-size.ts",
+    "check": "node scripts/check.ts",
+    "old": "node server.js",
+    "test:old": "node --test \"tests/*.test.js\""
+  },
+  "dependencies": {
+    "@maplibre/maplibre-gl-leaflet": "0.1.4",
+    "leaflet": "1.9.4",
+    "maplibre-gl": "5.24.2",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "zustand": "5.1.1"
+  },
+  "devDependencies": {
+    "@testing-library/dom": "10.4.2",
+    "@testing-library/react": "16.3.3",
+    "@types/leaflet": "1.9.23",
+    "@types/node": "24.19.5",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.4.0",
+    "jsdom": "31.3.0",
+    "oxlint": "1.99.0",
+    "typescript": "7.1.2",
+    "vite": "8.4.6",
+    "vitest": "5.1.2"
+  }
 }

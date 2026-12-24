@@ -1,0 +1,12 @@
+/* line signs: S-Bahn round and green, U-Bahn square and blue, tram red, bus purple, trains silver */
+.ln{display:inline-flex;align-items:center;justify-content:center;flex:none;max-width:100%;min-width:38px;min-height:28px;padding:2px 9px;border-radius:6px;font:700 1.0625rem/1.1 var(--num);color:var(--onwhite);white-space:nowrap;background:linear-gradient(var(--train1),var(--train2))}
+.train{color:var(--onyellow)}
+.s{background:var(--sbahn);border-radius:16px}.u{background:var(--ubahn);border-radius:3px}.tram{background:var(--tram)}.bus{background:var(--bus);border-radius:14px}.ferry{background:var(--ferry)}
+.plat{flex:none;display:inline-grid;justify-items:center;min-width:46px;padding:4px 8px 5px;border-radius:9px;background:var(--soft);border:1px solid var(--line2);line-height:1}
+.plat small{font-size:.75rem;color:inherit;opacity:.85}.plat b{font-family:var(--num);font-variant-numeric:tabular-nums;font-size:1.375rem;font-weight:700}
+.plat.moved{background:var(--gone);border-color:transparent}
+.plat .new{font-size:.8125rem;font-weight:700;opacity:1;margin-top:2px}
+.note{display:flex;gap:9px;align-items:flex-start;border-radius:12px;padding:9px 11px;margin:0 0 10px;font-size:1rem;background:var(--soft)}
+.note.warn{background:var(--warnbg)}.note.warn svg{color:var(--yellow)}.note.bad{background:var(--badbg);color:var(--onbad)}
+.tag{font-size:.875rem;font-weight:600;border-radius:6px;padding:1px 7px;background:var(--soft)}
+.tag.ok{color:var(--ok)}.tag.lt{background:var(--warnbg);color:var(--yellow)}

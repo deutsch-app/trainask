@@ -1,0 +1,5 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": { "lib": ["ES2024"], "types": ["node"], "allowJs": true, "checkJs": false, "tsBuildInfoFile": "node_modules/.cache/tsc-node.tsbuildinfo" },
+  "include": ["server", "scripts", "shared", "tests/**/*.ts", "vite.config.ts"]
+}

@@ -1,0 +1,2 @@
+.pane{height:96px;margin-top:10px;border-radius:var(--r);border:1px solid var(--line);background:var(--glass);padding:14px 16px;color:var(--mute);animation:global(wait) 1.4s infinite ease-in-out}
+.pane:nth-child(2){animation-delay:.15s}.pane:nth-child(3){animation-delay:.3s}

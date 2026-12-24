@@ -1,0 +1,10 @@
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:50px;padding:8px 16px;border-radius:14px;background:var(--glass);border:1px solid var(--line);box-shadow:var(--edge);font-weight:600;line-height:1.2}
+.wide{width:100%}
+.main{background:var(--yellow);color:var(--onyellow);border-color:transparent;font-weight:700}
+.quiet{background:none;border-color:transparent;box-shadow:none;color:var(--mute);margin-top:8px}
+.btn[disabled]{color:var(--mute);cursor:default}
+.link{display:inline-flex;align-items:center;gap:6px;min-height:48px;font-weight:600;text-decoration:underline;text-underline-offset:3px;text-decoration-color:rgb(var(--white)/.35)}
+.round{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;flex:none}
+.chip{min-height:48px;padding:6px 14px;border-radius:24px;border:1px solid var(--line);background:var(--glass);font-size:1rem;font-weight:600}
+.chip[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--onyellow)}
+@media (hover:hover){.btn:not(.main,.quiet,[disabled]):hover,.chip:not([aria-pressed=true]):hover{background:var(--hover)}}

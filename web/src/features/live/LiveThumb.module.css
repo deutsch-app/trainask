@@ -1,0 +1,10 @@
+.thumb{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;flex:none;position:relative;z-index:2;padding:4px 8px calc(4px + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line)}
+.thumb button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:56px;padding:5px 4px;border-radius:14px;font-size:.875rem;font-weight:600;line-height:1.1;text-align:center;overflow-wrap:anywhere;transition:background .16s,color .16s}
+.thumb button:active{background:var(--soft)}
+.thumb [aria-pressed=true],.thumb [aria-pressed=true]:active{background:var(--ink);color:var(--onyellow)}
+.thumb :focus-visible{outline-offset:-3px}
+@media (max-height:28em) and (orientation:portrait){.thumb button{font-size:min(.875rem,20px)}}
+/* messages: above the bar; while it rings at the top, so they never lie on "I'm awake" */
+.thumb~:global([role=alert])>div{bottom:calc(76px + (1rem - 16px)*3 + env(safe-area-inset-bottom))}
+:global(#board:has([data-ringing]))~.thumb~:global([role=alert])>div{top:calc(10px + env(safe-area-inset-top));bottom:auto}
+@media (max-height:500px) and (orientation:landscape){.thumb~:global([role=alert])>div{left:auto;right:10px;width:46vw}}

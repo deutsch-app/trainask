@@ -1,0 +1,6 @@
+.loc{display:flex;align-items:center;gap:8px;flex:0 .2 auto;min-width:min-content;min-height:48px;margin:0 2px;line-height:1.25;font-size:.9375rem;color:var(--mute)}
+.loc:last-child{flex-shrink:1}
+.loc>i{flex:none;width:9px;height:9px;border-radius:50%;background:var(--mute)}
+.ok>i{background:var(--ok)}
+.loc[aria-disabled=true]{cursor:default}.loc[aria-disabled=true]:active{transform:none}
+.ask span{text-decoration:underline;text-underline-offset:3px;text-decoration-color:rgb(var(--white)/.35);color:var(--ink);font-weight:600}

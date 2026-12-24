@@ -1,0 +1,47 @@
+.live{padding-bottom:4px}
+.sense{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line);line-height:1.25}
+.sense small{display:block}.sense>svg{color:var(--mute)}
+.last{display:flex;align-items:center;gap:12px;margin-top:12px;padding:12px 14px;border-radius:14px;background:var(--warnbg);font-weight:600;line-height:1.25}
+.last svg{color:var(--yellow)}
+.backup{display:flex;align-items:center;justify-content:space-between;width:100%;gap:10px;min-height:52px;padding:8px 14px;margin-top:12px;background:var(--glass);border:1px solid var(--line);box-shadow:var(--edge);border-radius:16px;font-size:1rem;line-height:1.3;color:var(--mute);text-align:left}
+.backup b{color:var(--ink)}
+.next h2,.alarm h2{margin:14px 0 4px;font-size:.9375rem;color:var(--mute);font-weight:600}
+.next p{display:flex;align-items:center;gap:12px;font-size:1.125rem;line-height:1.25;overflow-wrap:anywhere}.next small{display:block;font-size:1rem}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(8.5rem,1fr));gap:8px;margin-top:14px}
+.map{margin-top:8px}
+.alarm h2{margin:22px 0 8px}
+.row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:8px}
+.row button,.wide{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:68px;padding:8px 4px;border-radius:14px;border:1px solid var(--line);background:var(--glass);box-shadow:var(--edge);font-size:1rem;font-weight:600;line-height:1.15;text-align:center;color:var(--mute)}
+.row button[aria-pressed=true],.wide[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--onyellow)}
+.wide{width:100%;flex-direction:row;justify-content:flex-start;gap:12px;min-height:60px;padding:8px 14px;text-align:left}
+.wide svg{flex:none}.wide b,.wide small{display:block}.wide small{font-size:.9375rem;font-weight:500;line-height:1.25}
+.wide[aria-pressed=true] small{color:var(--lb-dark2)}
+.alarm .two{margin-top:8px}
+.note{margin-top:8px;font-size:.9375rem;line-height:1.3;color:var(--mute)}
+.whole{margin-top:14px;border-top:1px solid var(--line)}
+.whole>summary{display:flex;align-items:center;min-height:52px;color:var(--ink);font-size:1.0625rem}
+@container (max-width:17rem){.sense{flex-wrap:wrap}.row{grid-template-columns:1fr}}
+
+/* ---- the frame around it while a trip runs. #board, the map after it, main and the bar belong to the app shell (App.tsx) ---- */
+/* what gives way when the screen is short: first the map strip, then the panel, never the board's buttons or the bar. The board is inert while the map is big. */
+@media (max-width:860px){
+  :global(#board:not([inert])+div){flex-shrink:1000!important;min-height:0;overflow:hidden}
+  :global(main):has(~nav){padding-bottom:20px}
+  :global(#board:not([inert])+div):has(~main .map){display:none}
+}
+@media (max-width:860px) and (max-height:700px){:global(#board:not([inert])+div){height:96px!important}}
+@media (max-width:860px) and (max-height:620px){:global(#board:not([inert]):has([data-board=arrived])+div){display:none}}
+@media (max-height:28em) and (max-width:860px) and (orientation:portrait){:global(#board:not([inert])+div){display:none}}
+/* computers: the board across the whole window, like the one in the hall */
+@media (min-width:861px){:global(div:has(>#board)){grid-template-areas:"board board" "panel map"}}
+/* a phone held sideways: the board on the left, everything else on the right */
+@media (max-height:500px) and (orientation:landscape){
+  :global(div:has(>#board:not([inert]))){display:grid;grid-template:minmax(0,1fr) auto/minmax(0,1.1fr) minmax(0,1fr);grid-template-areas:"board panel" "board thumb"}
+  :global(#board){grid-area:board;min-height:0}
+  :global(#board~main){grid-area:panel;border:0;padding-right:calc(var(--pad) + env(safe-area-inset-right))}
+  :global(#board~nav){grid-area:thumb}
+}
+/* wider than 860 px it is no phone for the shell: no bar and no "Map" button, so the map stays, small, above the panel */
+@media (min-width:861px) and (max-height:500px) and (orientation:landscape){
+  :global(div:has(>#board)){grid-template:min(34vh,150px) minmax(0,1fr)/minmax(0,1.1fr) minmax(0,1fr);grid-template-areas:"board map" "board panel"}
+}

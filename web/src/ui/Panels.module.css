@@ -1,0 +1,10 @@
+.lead{margin:0 0 14px}
+.form{display:grid;gap:12px;margin-top:8px}
+.form input{min-height:54px;border:1px solid var(--field);border-radius:14px;background:rgb(var(--white)/.08);padding:8px 14px;font-size:1.1875rem}
+.form input::placeholder{color:var(--mute);opacity:1}
+.steps{list-style:decimal;margin:14px 0;padding-left:1.4em;display:grid;gap:8px}
+.steps li{padding:5px 0;font-size:1rem}.steps li::marker{font-weight:700;color:var(--mute)}
+.steps a{font-weight:600;text-underline-offset:3px;color:var(--ring)}
+.on{display:flex;align-items:center;gap:8px;color:var(--ok);font-weight:600}
+.error{margin:0;color:var(--bad)}.error:empty{display:none}
+.fine{margin:14px 0 0;font-size:.875rem;color:var(--mute)}

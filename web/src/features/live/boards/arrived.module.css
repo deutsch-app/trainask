@@ -1,0 +1,16 @@
+/* you're there: the train rolls up to the buffer stop, once */
+.scene{position:relative;height:52px;margin:0 0 14px 44px;border-bottom:3px solid var(--lb-steel);overflow:hidden}
+.train{position:absolute;right:26px;bottom:3px;display:flex;gap:3px;animation:roll .9s cubic-bezier(.15,.6,.3,1)}
+@keyframes roll{from{transform:translateX(-100cqw)}}
+.train i{width:52px;height:26px;border-radius:5px;background:linear-gradient(transparent 28%,var(--lb-window) 28% 58%,transparent 58%),var(--ink)}
+.train i:last-child{border-radius:5px 15px 6px 5px}
+.buffer{position:absolute;right:0;bottom:0;width:18px;height:30px;border-radius:3px 3px 0 0;background:repeating-linear-gradient(0deg,var(--lb-stop1) 0 6px,var(--onwhite) 6px 12px)}
+.time{margin-top:12px;font:700 min(6rem,27vw)/.95 var(--num);font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.verdict{margin-top:8px;font-size:1.25rem;font-weight:700;line-height:1.2}
+.ok{color:var(--ok)}.late{color:var(--bad)}
+.claim{display:flex;align-items:center;gap:8px;min-height:48px;margin-top:8px;padding:6px 10px 6px 14px;border-radius:14px;border:1px solid var(--line);background:var(--glass);box-shadow:var(--edge);font-weight:600;line-height:1.2}
+.facts{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.facts span{padding:7px 12px;border-radius:10px;background:var(--glass);border:1px solid var(--line);font-weight:600;line-height:1.2}
+@media (max-height:660px){.scene{height:40px;margin-bottom:8px}.time{font-size:min(4.5rem,22vw)}}
+@media (max-height:620px){.scene{display:none}.scene+p{padding:4px 0 4px 40px}} /* the arrow back stands there */
+@media (max-height:500px) and (orientation:landscape){.time{font-size:3.25rem}}

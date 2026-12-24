@@ -1,0 +1,72 @@
+.bar{display:flex;align-items:flex-start;gap:10px;padding:calc(12px + env(safe-area-inset-top)) 0 10px;min-height:64px}
+.bar>div{flex:1}
+.bar .back{margin:3px 0 0 -10px}
+.asked{display:flex;align-items:center;gap:10px;width:100%;background:var(--glass);border:1px solid var(--line);box-shadow:var(--edge);border-radius:16px;padding:8px 14px;min-height:54px;line-height:1.25}
+.asked>span{flex:1;overflow-wrap:anywhere}.asked small{display:block}.asked>svg{color:var(--mute)}
+.fromto{font:700 1.1875rem/1.2 var(--num)}.fromto svg{display:inline-block!important;vertical-align:-3px;margin:0 6px}
+.ignored{margin:8px 2px 0;font-size:.9375rem;line-height:1.3;color:var(--mute)}
+.mean{margin-top:4px;font-size:1rem}.mean:not([open]){margin-bottom:-14px}
+.mean summary{cursor:pointer;min-height:48px;display:flex;align-items:center;color:var(--mute);font-weight:600;font-size:1rem;list-style:none;gap:6px}
+.mean summary::after{content:"";flex:none;width:8px;height:8px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg) translate(-2px,-2px);margin-left:4px;transition:transform .15s}
+.mean[open] summary::after{transform:rotate(225deg) translate(-2px,-2px)}
+.mean summary::-webkit-details-marker{display:none}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 10px}
+
+.answer{font-size:1rem;color:var(--mute);margin-top:4px}
+.dayrow{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 12px;margin:8px 2px 10px}
+.dayrow h2{margin:0;white-space:nowrap}.dayrow button{margin-block:-8px;line-height:1.2}
+.dayrow:has(h2:empty):not(:has(button)){display:none}
+.walkline{display:flex;align-items:center;gap:8px;margin:0 2px 10px;font-weight:600}.walkline svg{color:var(--mute)}
+.more{margin-top:14px}
+
+/* the graph: one time axis for all rows; its fine lines and the yellow "now" stay inside the ribbons */
+.graph{--in:15px;position:relative;padding-top:24px;margin-inline:-6px;padding-inline:6px;overflow-x:clip}
+.axis{position:absolute;inset:0 calc(var(--in) + 6px);pointer-events:none}
+.axis i{position:absolute;inset:0;display:block}
+.axis span{position:absolute;left:0;top:0;transform:translateX(-50%);font:600 .875rem/1 var(--num);font-variant-numeric:tabular-nums;color:var(--mute)}
+.axis .now{transform:translateX(var(--now));transition:transform 1s linear}.axis .now span{color:var(--yellow);transform:translateX(-6px)}
+.cons{position:relative;display:grid;gap:10px}
+.con{display:grid;gap:7px;width:100%;padding:9px 14px 10px;border:1px solid var(--line);border-radius:var(--r);background:var(--glass);box-shadow:var(--edge)}
+.con:focus-visible{outline-offset:-4px}
+.top{display:flex;justify-content:space-between;align-items:baseline;gap:4px 12px;line-height:1;font-family:var(--num);font-variant-numeric:tabular-nums}
+.top b{display:inline-block;font-size:2.125rem;font-weight:700;letter-spacing:-.01em;transform-origin:0 0}
+.dep{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 9px}.dep em{font-style:normal;font-size:1.0625rem;font-weight:600;white-space:nowrap}.dep em s{font-size:1em}
+
+.rib{position:relative;display:block;height:14px;overflow:hidden;border-radius:4px;background:var(--ticks,none),rgb(var(--white)/.05)}
+.live .rib::after{content:"";position:absolute;left:0;top:0;width:100%;height:14px;transform:translateX(var(--now));border-left:3px solid var(--yellow)}
+.rib>span{position:absolute;inset:0;display:block}
+:global(.in) .rib>span{animation:rib .36s var(--ease) calc(var(--i,0)*40ms) backwards}
+@keyframes rib{from{transform:translateX(-100%)}}
+.rib i{position:absolute;display:block}
+.rib .way{top:6px;height:2px;background:repeating-linear-gradient(90deg,var(--mute) 0 2px,transparent 2px 6px)}
+.rib .tight{height:4px;top:5px;background:repeating-linear-gradient(90deg,var(--bad) 0 3px,transparent 3px 6px)}
+.rib .ride{top:0;height:14px;min-width:5px;border-radius:4px;background:linear-gradient(rgb(var(--white)/.24),transparent 60%),var(--c);box-shadow:0 0 0 2px var(--ribedge)}
+.rib .out{top:0;height:14px;min-width:5px;border-radius:4px;border:2px dashed var(--bad)}
+
+.low{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;font-size:.9688rem;line-height:1.2}
+.lines{display:flex;flex-wrap:wrap;align-items:center;gap:4px;color:var(--mute)}.low .line{padding-inline:7px}
+.facts{color:var(--mute)}.facts span{white-space:nowrap}.facts span+span::before{content:"· "}
+.plat>span{display:inline-flex;align-items:baseline;gap:5px;min-width:0;padding:3px 8px;border-radius:7px}.plat.plat>span small{font-size:.875rem}.plat>span b{font-size:1.0625rem}
+.first{border-color:rgb(var(--white)/.42);background:rgb(var(--white)/.1)}
+.wait{display:flex;align-items:flex-start;line-height:1.25;gap:6px;color:var(--ink)}.wait svg{color:var(--mute)}
+.foot{flex:1 1 auto;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px}
+.go{margin-left:auto;font-weight:700;line-height:1.2}.go.later{color:var(--mute);font-weight:500}.go.soon{color:var(--yellow)}
+.con.off{background:var(--badbg);border-color:rgb(var(--rose)/.28);box-shadow:none}
+.con.off .top b,.con.off .lines{text-decoration:line-through;opacity:.7}
+.gonetag{display:inline-flex;align-items:center;gap:6px;background:var(--gone);color:var(--onwhite);font-weight:700;font-size:1rem;border-radius:7px;padding:3px 9px}
+
+/* trains between the connections: one that doesn't run, and one that may still stand there */
+.gonerow,.hererow{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:9px 14px;border-radius:var(--r)}
+.gonerow{gap:12px;background:var(--badbg);border:1px dashed rgb(var(--rose)/.4)}.hererow{border:1px dashed var(--line);background:var(--glass)}
+.time{flex:none;font:700 1.375rem/1 var(--num);font-variant-numeric:tabular-nums}
+.main{flex:1 1 8.5rem}.main .lines{flex-wrap:nowrap;gap:8px}
+.to{flex:1;color:var(--ink);font-size:.9375rem;line-height:1.2;overflow-wrap:anywhere;hyphens:auto}
+.gonerow .time,.gonerow .lines{text-decoration:line-through}.gonerow .gonetag{flex:none;font-size:.875rem}
+.hererow .to{color:var(--mute);overflow-wrap:break-word}.hererow small{display:block;margin-top:3px;line-height:1.3}.hererow .on{flex:none;min-height:48px;padding:6px 14px}
+
+@media (hover:hover){.con:not(.off):hover,.asked:hover{background:var(--hover)}}
+@media (max-width:380px){.graph{--in:13px}.con{padding-inline:12px}}
+@container (max-width:17rem){
+  .gonerow,.top{flex-wrap:wrap}.main{flex-basis:100%}.main .lines{flex-wrap:wrap}
+  .axis i:not(.now) span{display:none}.facts span{white-space:normal}
+}

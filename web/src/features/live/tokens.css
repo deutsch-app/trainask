@@ -1,0 +1,17 @@
+/* Only the live screen: the board as a glass display with a state light along its lower edge.
+   --light: the edge, --b1/--b2: ground, --g1: glow below, --g2: glow on the left. Registered, so a new state fades in instead of jumping. */
+@property --b1{syntax:"<color>";inherits:false;initial-value:transparent}
+@property --b2{syntax:"<color>";inherits:false;initial-value:transparent}
+@property --g1{syntax:"<color>";inherits:false;initial-value:transparent}
+@property --g2{syntax:"<color>";inherits:false;initial-value:transparent}
+@property --light{syntax:"<color>";inherits:true;initial-value:#6cc4e6}
+:root{
+  --lb-dark:#0a2433; --lb-dark2:#3d4f5b; --lb-steel:rgb(200 220 232/.6); --lb-far:#8fb0c1;
+  --lb-blue:#6cc4e6; --lb-blue-1:rgb(61 143 176/.2); --lb-blue-2:rgb(61 143 176/.34); --lb-blue-g:rgb(108 196 230/.22); --lb-blue-0:rgb(108 196 230/0);
+  --lb-run-1:#0c2432; --lb-run-2:#2c2a1e; --lb-run-ok:#0f3a34;
+  --lb-lit:#fff3c9; --lb-lit-1:#ffdb62; --lb-lit-2:#ffc71f;
+  --lb-red:#ff8d95; --lb-red-1:#5e1220; --lb-red-2:#86182b;
+  --lb-done:#0f3038; --lb-stop1:#ff5d69; --lb-window:#17343f;
+  --lb-later:#ff5d69; --lb-earlier:#25a868;
+  --pk-black:#000; --pk-dim:#8a979f; --pk-red:#86182b;
+}

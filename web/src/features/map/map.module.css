@@ -1,0 +1,19 @@
+.host{position:absolute;inset:0;background:var(--mapbg);z-index:0}
+.none{position:absolute;inset:auto 0 0;margin:0;padding:12px var(--pad);text-align:center;color:var(--mute)}
+.map{width:100%;height:100%} /* Leaflet sets its position itself */
+:is(.map,.small):global(.leaflet-container){font:inherit;background:var(--mapbg)}
+:is(.map,.small):global(.leaflet-container) :global(.leaflet-control-attribution){background:rgb(var(--night)/.7);color:var(--mute);font-size:.75rem}
+:is(.map,.small) :global(.leaflet-control-attribution a){color:inherit}
+:is(.map,.small) :global(.leaflet-bar a),:is(.map,.small) :global(.leaflet-bar a:hover){background:var(--solid);color:var(--ink);border-color:var(--line)}
+:is(.map,.small) :global(.leaflet-tooltip){background:var(--solid);color:var(--ink);border-color:var(--line);box-shadow:none}
+:is(.map,.small) :global(.leaflet-tooltip)::before{display:none}
+/* OpenStreetMap's own bright pictures, made dark */
+.grey :global(.leaflet-tile-pane){filter:invert(1) hue-rotate(180deg) grayscale(.85) brightness(.8) contrast(.85)}
+
+.dot{width:26px;height:26px;border-radius:50%;background:var(--bg-top);border:4px solid;display:grid;place-items:center;font:700 min(.8125rem,16px) var(--num)}
+.draw{animation:global(fade) .4s ease-out var(--d,0s) backwards}
+.me{position:relative;width:20px;height:20px;border-radius:50%;background:var(--me);border:3px solid var(--onwhite)}
+.me:not(.big)::after{content:"";position:absolute;inset:-3px;border-radius:50%;background:var(--me-wave);opacity:.5;animation:wave 1.8s 3 ease-out forwards;z-index:-1}
+.big{width:36px;height:36px;display:grid;place-items:center;color:var(--onwhite)}
+@keyframes wave{to{transform:scale(2.6);opacity:0}}
+@media (max-width:860px){.host:not(.full) .map:global(.leaflet-container) :global(.leaflet-control-attribution){font-size:min(.5625rem,10px)}}

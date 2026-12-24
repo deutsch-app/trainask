@@ -1,0 +1,2 @@
+/* The lines' names in the ticker: station colours, light enough for thin letters on dark ground. */
+:root{--price-s:#6fdc9a;--price-u:#8dc4ff;--price-tram:#ff98a4;--price-bus:#e6a5da}

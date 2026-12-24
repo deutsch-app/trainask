@@ -1,0 +1,6 @@
+/* The trains on the rails (rails/) and on the small map. Nobody else needs these colours. */
+:root{
+  --tr-train1:#dfe7ee;--tr-train2:#a9b7c4;--tr-dark:#0b1a26;--tr-glass:#24394a;--tr-lit:#ffd98a;--tr-beam:255 214 120;--tr-off:#152c3b;
+  --tr-s1:#2a9450;--tr-s2:#17602f;--tr-u1:#2478cc;--tr-u2:#0b4b8f;--tr-tram1:#d72b47;--tr-tram2:#97102a;--tr-bus1:#a23c93;--tr-bus2:#6c1f61;--tr-ferry1:#138893;--tr-ferry2:#0a5a62;
+  --strip-steel:rgb(200 220 232/.6);--veh-name:#0b2231;--veh-you:#2f6fd6;
+}

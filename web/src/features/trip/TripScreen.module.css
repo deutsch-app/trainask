@@ -1,0 +1,10 @@
+.head{display:flex;align-items:center;gap:10px;padding:calc(12px + env(safe-area-inset-top)) 0 10px;min-height:64px}
+.head>div{flex:1}.head>button{margin-left:-10px}.head>button:last-child{margin:0 -10px 0 0}
+.head h1{font:700 min(1.875rem,10vw)/1.1 var(--num);font-variant-numeric:tabular-nums;display:flex;flex-wrap:wrap;align-items:center;gap:6px}.head h1 span{color:var(--mute)}
+.head h1 b{display:inline-block;transform-origin:0 0}
+.head p{color:var(--mute);font-size:1rem}
+.cta{position:sticky;z-index:2;bottom:calc(-24px - env(safe-area-inset-bottom));margin:6px calc(-1*var(--pad)) 0;padding:12px var(--pad) calc(16px + env(safe-area-inset-bottom));background:var(--barglass);border-top:1px solid var(--line);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
+.cta button{min-height:58px;font-size:min(1.25rem,8.5vw)}
+.leave{font-size:min(1.0625rem,5.6vw);margin:0 0 10px;text-align:center;font-weight:600;line-height:1.2;font-variant-numeric:tabular-nums}
+/* phones: back and share lie over the map, where the thumb and the eye are; the head is only the two times */
+@media (max-width:860px){.head{padding-top:12px}}

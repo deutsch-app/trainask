@@ -1,0 +1,34 @@
+.shortcuts{display:grid;grid-template-columns:2fr 1fr;gap:8px;margin-top:14px}
+.places{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.place{display:flex;align-items:center;background:var(--glass);border:1px solid var(--line);box-shadow:var(--edge);border-radius:var(--r)}
+.empty{background:none;border-style:dashed;box-shadow:none}
+.go{flex:1;display:flex;align-items:center;gap:10px;min-height:62px;padding:8px 0 8px 12px}
+.go>span,.rec>span{flex:1}
+.place>button+button{color:var(--mute)}
+.place b,.place small,.rec b,.rec small{display:block;line-height:1.25}
+.place small,.rec small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.aboard{margin-top:10px}
+.brief{display:none!important}
+.recent li+li{border-top:1px solid var(--line)}
+.rec{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:6px 2px}
+.rec svg{color:var(--mute)}
+@media (hover:hover){.place:hover{background:var(--hover)}}
+@container (max-width:17rem){.rec{flex-wrap:wrap}.places{grid-template-columns:1fr}}
+
+@media (max-width:860px){
+  .shortcuts{position:relative;display:flex;gap:6px;overflow-x:auto;margin:12px calc(-1*var(--pad)) 0;padding:0 var(--pad);scrollbar-width:none}
+  .places{flex:none;display:flex;gap:6px}
+  .shortcuts .place,.shortcuts .aboard,.recentbox{flex:none;width:auto;min-height:48px;margin:0;border-radius:24px}
+  .shortcuts .go,.shortcuts .aboard{gap:6px;min-height:46px;padding:4px 11px 4px 10px}
+  .shortcuts .place:not(.empty) .go{padding-right:0}
+  .shortcuts .place>button+button{width:44px;height:46px}
+  .shortcuts svg{width:18px;height:18px}
+  .shortcuts small,.shortcuts .long,.arrow{display:none!important}
+  .shortcuts .brief{display:block!important}
+  .shortcuts b{font-size:1rem;font-weight:600;white-space:nowrap}
+  .recentbox h2{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .recent{display:flex;gap:6px}.recent li{flex:none;max-width:min(70vw,17rem)}.recent li+li{border:0}
+  .rec{gap:7px;min-height:48px;padding:4px 14px 4px 11px;border-radius:24px;background:var(--glass);box-shadow:inset 0 0 0 1px var(--line)}
+  .rec b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+}
+@media (min-width:861px){.shortcuts{grid-template-columns:1fr}}

@@ -1,0 +1,49 @@
+/* late: a runner at the pace you need, the speed to aim for, and a race against the clock */
+.run{--stride:.62s;--fwd:-52deg;--bck:38deg;--lean:7deg}
+.run[data-pace=jog]{--stride:.76s;--fwd:-42deg;--bck:30deg;--lean:4deg}
+.run[data-pace=fast]{--stride:.98s;--fwd:-27deg;--bck:24deg;--lean:1deg}
+.hero{display:flex;align-items:center;gap:14px;margin-top:4px}
+.stage{position:relative;flex:none;width:min(148px,38vw);height:122px;overflow:hidden;contain:strict;-webkit-mask:linear-gradient(90deg,transparent,rgb(var(--black)) 22% 82%,transparent);mask:linear-gradient(90deg,transparent,rgb(var(--black)) 22% 82%,transparent)}
+.runner{position:absolute;left:50%;bottom:8px;width:98px;height:109px;margin-left:-49px;overflow:visible;fill:none;stroke:var(--onwhite);stroke-width:7;stroke-linecap:round;stroke-linejoin:round}
+.runner circle{fill:var(--onwhite);stroke:none}.far{stroke:var(--lb-far)}.body{stroke-width:9}
+.runner g{transform-box:view-box}
+.leg{transform-origin:30px 44px;animation:thigh var(--stride) infinite ease-in-out}.shin{transform-origin:30px 60px;animation:shin var(--stride) infinite ease-in-out}
+.arm{transform-origin:34px 25px;animation:thigh var(--stride) infinite ease-in-out}.fore{transform-origin:34px 37px;transform:rotate(-95deg)}
+.leg.far,.leg.far .shin,.arm:not(.far){animation-delay:calc(var(--stride)/-2)}
+.bob{transform-origin:30px 44px;animation:bob calc(var(--stride)/2) infinite ease-in-out}
+[data-pace=fast] .fore{transform:rotate(-40deg)}[data-pace=fast] .shin{animation-name:shinwalk}
+@keyframes thigh{0%,to{transform:rotate(var(--fwd))}50%{transform:rotate(var(--bck))}}
+@keyframes shin{0%,to{transform:rotate(62deg)}22%{transform:rotate(6deg)}50%{transform:rotate(22deg)}76%{transform:rotate(108deg)}}
+@keyframes shinwalk{0%,to{transform:rotate(6deg)}30%{transform:rotate(3deg)}50%{transform:rotate(14deg)}74%{transform:rotate(52deg)}}
+@keyframes bob{0%,to{transform:rotate(var(--lean)) translateY(1px)}50%{transform:rotate(var(--lean)) translateY(-4px)}}
+.ground{position:absolute;left:0;bottom:5px;width:200%;height:3px;background:repeating-linear-gradient(90deg,rgb(var(--white)/.55) 0 18px,transparent 18px 37px);animation:ground calc(var(--stride)*1.1) linear infinite}
+@keyframes ground{to{transform:translate3d(-74px,0,0)}}
+.wind{position:absolute;right:0;top:26px;width:34px;height:2px;border-radius:2px;background:rgb(var(--white)/.45);animation:wind .7s linear infinite}
+.wind+.wind{top:52px;width:22px;animation-delay:-.25s}.wind+.wind+.wind{top:74px;width:28px;animation-delay:-.45s}[data-pace=fast] .wind{display:none}
+@keyframes wind{from{transform:translate3d(30px,0,0)}to{transform:translate3d(-180px,0,0)}}
+
+.aim{flex:1}.word{font:700 min(1.875rem,9vw)/1 var(--num)}
+.speed{display:flex;align-items:baseline;gap:8px;margin-top:4px;line-height:.9;font-family:var(--num);font-variant-numeric:tabular-nums;color:var(--yellow)}
+.speed b{font-size:min(5.75rem,25vw);font-weight:700;letter-spacing:-.02em}.speed>span{font-size:1.75rem;font-weight:600}
+[data-verdict=ok] .speed{color:var(--ok)}
+.verdict{display:flex;align-items:center;gap:10px;min-height:46px;margin:8px 0 0;padding:6px 14px;border-radius:14px;background:var(--ink);color:var(--lb-dark);font-size:1.1875rem;font-weight:700;line-height:1.2}
+[data-verdict=ok] .verdict{background:var(--ok)}
+.race{position:relative;height:30px;margin:12px 44px 0 11px}
+.race::before{content:"";position:absolute;inset:13px 0;border-radius:2px;background:rgb(var(--white)/.3)}
+.race>i{position:absolute;inset:0;display:block;transition:transform 1s linear}
+.race b{position:absolute;left:-11px;top:4px;width:22px;height:22px;border-radius:50%;background:var(--onwhite);border:5px solid var(--light)}
+.race .due b{left:-2px;top:0;width:4px;height:30px;border:0;border-radius:2px;background:var(--bad)}
+.end{position:absolute;left:100%;top:-1px;min-width:32px;height:32px;margin-left:8px;padding:0 5px;display:grid;place-items:center;border-radius:9px;background:var(--ink);color:var(--lb-dark);font:700 1.25rem/1 var(--num)}
+.end:empty{width:32px;background:none;border:3px solid var(--ink);border-radius:50%}
+.facts{display:grid;grid-template-columns:repeat(3,auto);justify-content:space-between;gap:4px 14px;margin:10px 0 0}
+.facts>div{display:flex;flex-direction:column}.facts dd{margin:0;font:700 1.625rem/1.1 var(--num);font-variant-numeric:tabular-nums}.facts dt{font-size:.9375rem;line-height:1.2;color:var(--mute)}
+.foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 12px;margin-top:4px}
+.foot button{min-height:48px;font-size:1rem;font-weight:600;text-decoration:underline;text-underline-offset:3px}
+/* no speed to aim for while GPS can't measure one */
+[data-vague] .speed,[data-vague] .race{visibility:hidden}
+@media (max-height:620px){.foot small,.race{display:none}.stage{height:104px}}
+/* the runner is frozen in mid-stride */
+@media (prefers-reduced-motion:reduce){
+  .leg{transform:rotate(-38deg)}.leg .shin{transform:rotate(20deg)}.leg.far{transform:rotate(32deg)}.leg.far .shin{transform:rotate(80deg)}
+  .arm{transform:rotate(35deg)}.arm.far{transform:rotate(-35deg)}.bob{transform:rotate(var(--lean))}.wind{display:none}
+}

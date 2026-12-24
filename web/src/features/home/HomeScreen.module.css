@@ -1,0 +1,13 @@
+/* pills run to the screen edge, but the page never scrolls sideways */
+.home{overflow-x:clip;margin-inline:calc(-1*var(--pad));padding-inline:var(--pad)}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:calc(12px + env(safe-area-inset-top)) 0 10px;min-height:64px}
+.brand{font:700 1.5rem/1 var(--num);letter-spacing:.01em}
+.install{margin-left:auto;font-size:.9375rem}
+.langs{display:flex;margin-left:auto}.install+.langs{margin-left:0}
+.langs button{min-width:48px;min-height:48px;text-align:center;font-weight:600;color:var(--mute);border-radius:8px}
+.langs [aria-pressed=true]{color:var(--ink);text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:6px}
+.resume{display:flex;justify-content:space-between;gap:12px;width:100%;min-height:54px;align-items:center;background:var(--board);border:1px solid var(--line);box-shadow:var(--edge);border-radius:var(--r);padding:8px 16px;margin-bottom:14px}
+.resume b{text-decoration:underline;text-underline-offset:3px}
+.foot{margin-top:28px;font-size:.875rem;color:var(--mute)}
+@media (max-width:860px){.start{position:relative}}
+@media (max-width:360px){.bar{gap:4px}.install{font-size:.875rem}.langs button{min-width:44px}}

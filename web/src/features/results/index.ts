@@ -1,2 +1,2 @@
-// The list of connections, the question for a missing start, and everything that keeps the list fresh.
+// The list of connections and everything that keeps it fresh.
 export { ResultsScreen } from "./ResultsScreen.tsx";

@@ -1,0 +1,42 @@
+/* The display: glass with a state light along its lower edge. What stands on it: boards/. */
+.board{--light:var(--lb-blue);--b1:var(--lb-blue-1);--b2:var(--lb-blue-2);--g1:var(--lb-blue-g);--g2:var(--lb-blue-0);
+  position:relative;max-height:min(calc(66dvh + (1rem - 16px)*6),78dvh);overflow:hidden auto;overscroll-behavior:contain;padding:calc(6px + env(safe-area-inset-top)) var(--pad) 16px;color:var(--onwhite);
+  transition:--b1 .5s,--b2 .5s,--g1 .5s,--g2 .5s,--light .5s,color .2s;
+  background:radial-gradient(90% 80% at 50% 120%,var(--g1),transparent),radial-gradient(75% 60% at 18% 42%,var(--g2),transparent),linear-gradient(var(--b1),var(--b2));border-bottom:2px solid var(--light)}
+.board small{color:inherit;opacity:.88}
+.board :focus-visible{outline-color:var(--onwhite)}
+.board :global(s.was){color:inherit;opacity:.88}
+.bar{position:absolute;z-index:1;left:6px;top:calc(6px + env(safe-area-inset-top))}
+.in{isolation:isolate}
+/* a strip or a card at the very end closes the display */
+.board:not([data-ringing]):not(:has(>.rail))>.in>[data-strip]:last-child{margin-bottom:-16px}
+
+.dash{--light:var(--yellow);--g1:rgb(var(--amber)/0);--g2:rgb(var(--amber)/.26);--b1:var(--lb-run-1);--b2:var(--lb-run-2)}
+.made{--light:var(--ok);--g2:rgb(var(--mint)/.24);--b2:var(--lb-run-ok)}
+.ready{--light:var(--yellow);--g1:rgb(var(--amber)/.2);--g2:rgb(var(--amber)/.16)}
+/* "Get off": the whole display lights up, nobody has to read a word first */
+.yellow{--light:var(--lb-lit);--b1:var(--lb-lit-1);--b2:var(--lb-lit-2);--g1:rgb(var(--white)/0);--ground:var(--onyellow);--onground:var(--onwhite);--main:var(--onyellow);--onmain:var(--onwhite);--frame:var(--onyellow);color:var(--onyellow)}
+.yellow :focus-visible{outline-color:var(--onyellow)}
+.red{--light:var(--lb-red);--b1:var(--lb-red-1);--b2:var(--lb-red-2);--g1:rgb(var(--rose)/0);--late:var(--onwhite)}
+.done{--light:var(--ok);--b1:rgb(var(--mint)/.08);--b2:rgb(var(--mint)/.2);--g1:rgb(var(--mint)/0);padding-bottom:18px}
+
+.rail{margin:16px calc(-1*var(--pad)) -16px;background:rgb(var(--night)/.5)}
+.rail>div{padding:6px 0 5px;margin-left:var(--pad);border-left:3px solid var(--light)}
+.rail:has(+.awake){margin-bottom:0}
+/* always in view, whatever else the board has to say */
+.awake{position:sticky;bottom:-16px;z-index:1;margin:0 calc(-1*var(--pad)) -16px;padding:0 var(--pad) 16px;background:linear-gradient(transparent,rgb(var(--night)/.55) 30%)}
+.yellow .awake{background:linear-gradient(transparent,var(--lb-lit-2) 30%)}
+
+@media (max-height:700px) and (max-width:860px){.ready,.red,.board:has([data-do=aid]){max-height:80dvh}}
+@media (max-height:620px){
+  .rail{display:none}
+  .done{max-height:84dvh}
+  /* "Done" in view on a small phone */
+  .done [data-do=end]{width:100%}
+  .done .in>:last-child{position:sticky;bottom:-18px;z-index:1;margin:10px calc(-1*var(--pad)) -18px;padding:10px var(--pad) 14px;background:var(--lb-done)}
+}
+/* while it rings on a small phone: the stop and the button */
+@media (max-height:620px) and (max-width:860px){.board[data-ringing] [data-strip]:not([data-strip~=stop],[data-strip~=split]){display:none}}
+@container (max-width:17rem){.rail{display:none}}
+@media (max-height:28em) and (max-width:860px) and (orientation:portrait){.board{max-height:56dvh}}
+@media (max-height:500px) and (orientation:landscape){.board,.done{height:100%;max-height:none;border-bottom:0;border-right:2px solid var(--light);padding-left:calc(var(--pad) + env(safe-area-inset-left))}}

@@ -1,0 +1,5 @@
+/* a pane with a symbol, a title and a line below */
+.tile{display:flex;align-items:center;gap:12px;width:100%;padding:12px;min-height:64px;background:var(--glass);border:1px solid var(--line);box-shadow:var(--edge);border-radius:var(--r)}
+.tile>span{flex:1}
+.tile b,.tile small{display:block;line-height:1.25}
+@media (hover:hover){.tile:hover{background:var(--hover)}}

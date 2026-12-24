@@ -1,0 +1,7 @@
+.about{margin-top:28px;padding-top:20px;border-top:1px solid var(--line)}
+.about h2{margin:0}.about>p{margin:6px 0 14px;color:var(--mute)}
+.links{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
+.links a{text-align:center;text-decoration:none;color:inherit}
+.key{margin-top:10px}
+@container (max-width:17rem){.links{grid-template-columns:1fr}}
+@media (max-width:360px){.links a{padding-inline:8px}}

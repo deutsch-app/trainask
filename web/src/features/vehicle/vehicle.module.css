@@ -1,0 +1,6 @@
+.box{display:grid;gap:10px}
+.strip{height:76px;border-radius:14px;background:rgb(var(--night)/.5)}
+.map{height:min(50vh,340px);border-radius:16px;overflow:hidden;background:var(--mapbg);isolation:isolate}
+/* the two names on the map */
+.name{background:var(--veh-name)!important;border:1px solid var(--line)!important;color:var(--ink)!important;font:600 .875rem/1.2 var(--num);padding:3px 7px;border-radius:7px;box-shadow:none!important}
+.name::before{display:none}

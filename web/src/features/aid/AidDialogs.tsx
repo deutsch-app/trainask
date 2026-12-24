@@ -1,10 +1,20 @@
-import { create } from "zustand";
+// Once in the app shell: shows the dialog that was opened. What is inside comes as its own file when it is needed.
 
-/** help: cards to show people | claim: money back | other: "I'm in another one" | which: "which one am I in?" */
-export type AidDialog = "help" | "claim" | "other" | "which";
-export const useAid = create<{ open: AidDialog | null }>()(() => ({ open: null }));
-export const openAid = (open: AidDialog): void => useAid.setState({ open });
-export const closeAid = (): void => useAid.setState({ open: null });
+import { lazy, Suspense } from "react";
+import { isLive, useRide } from "../../app/stores/ride.ts";
+import { useAid } from "./open.ts";
 
-/** Once in the app shell: shows the one that was opened. */
-export const AidDialogs = () => { useAid(); return null; };
+const HelpDialog = lazy(() => import("./HelpDialog.tsx").then((m) => ({ default: m.HelpDialog })));
+const ClaimDialog = lazy(() => import("./ClaimDialog.tsx").then((m) => ({ default: m.ClaimDialog })));
+const VehicleChoice = lazy(() => import("./VehicleChoice.tsx").then((m) => ({ default: m.VehicleChoice })));
+const Noticed = lazy(() => import("./Noticed.tsx").then((m) => ({ default: m.Noticed })));
+
+export function AidDialogs() {
+  const open = useAid((s) => s.open), live = useRide(isLive);
+  return (
+    <>
+      <Suspense fallback={null}>{open === "help" ? <HelpDialog /> : open === "claim" ? <ClaimDialog /> : open ? <VehicleChoice /> : null}</Suspense>
+      {live && <Suspense fallback={null}><Noticed /></Suspense>}
+    </>
+  );
+}

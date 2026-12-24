@@ -1,0 +1,38 @@
+.tl{margin-top:8px}
+.leg{position:relative;padding:0 0 14px 24px}
+.rail{position:absolute;left:4px;top:14px;bottom:-14px;width:6px;border-radius:3px;background:var(--c)}
+.walk .rail{background:repeating-linear-gradient(var(--mute) 0 4px,transparent 4px 10px);width:3px;left:5.5px;opacity:.7}
+.goal .rail{top:12px;bottom:auto;height:16px;width:16px;left:-1px;border-radius:50%;background:var(--ink)}
+.ride .body{padding:8px 12px 8px 14px;border:1px solid var(--line);border-radius:var(--r);background:var(--glass);box-shadow:var(--edge)}
+.ride.now .body{border-color:var(--field)}
+.past{color:var(--mute)}.past .rail{opacity:.4}.past .body{background:none;box-shadow:none}
+.off .body{background:var(--badbg);border-color:rgb(var(--rose)/.28);box-shadow:none}
+
+/* what happens if you miss it: known a moment after the trip opened */
+.missed{display:flex;gap:8px;align-items:flex-start;margin:-2px 0 10px;line-height:1.3;animation:global(fade) .3s ease-out}.missed svg{margin-top:2px;color:var(--mute)}
+.missed.bad{font-weight:600;color:var(--bad)}.missed.bad svg{color:inherit}
+.chance .missed{margin:0}
+.tap{display:flex;gap:10px;align-items:center;min-height:48px;width:100%}.tap b,.tap small{display:block;line-height:1.25}
+.gauge{display:block;margin:2px 0 10px}.gauge small{display:block;margin-top:5px}.gauge small b{color:var(--ok)}
+.bar{display:block;position:relative;height:8px;border-radius:4px;overflow:hidden;background:var(--ok)}.bar i{position:absolute;inset:0 auto 0 0;background:var(--walked);border-right:2px solid var(--bg)}
+.tight .bar{background:var(--bad)}.tight small,.tight small b{color:var(--bad)}
+
+.stop{display:flex;align-items:center;gap:10px;min-height:44px}
+.stop time{font-size:1.25rem;font-weight:700;min-width:3.25rem;white-space:nowrap}.stop time :global(.was){display:block;line-height:1.1}
+.stop>b{flex:1;font-size:1.125rem;line-height:1.2;overflow-wrap:anywhere;hyphens:auto}
+.line{display:flex;gap:8px;align-items:center;margin:8px 0;font-weight:600;line-height:1.2}.line svg{display:inline!important;vertical-align:-3px;color:var(--mute)}
+.side{display:block;margin-bottom:4px}
+.more{display:flex;flex-wrap:wrap;gap:0 18px;align-items:flex-start;font-size:1rem}
+.splits{display:block}
+.notice p{white-space:pre-line;overflow-wrap:anywhere}
+.off .stop>b,.off .stop time,.off .line{text-decoration:line-through;opacity:.7}
+
+.tl summary{cursor:pointer;min-height:48px;display:flex;align-items:center;color:var(--mute);font-weight:600;font-size:1rem;list-style:none;gap:6px}
+.tl summary::after{content:"";flex:none;width:8px;height:8px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg) translate(-2px,-2px);margin-left:4px;transition:transform .15s}
+.tl [open]>summary::after{transform:rotate(225deg) translate(-2px,-2px)}
+.tl summary::-webkit-details-marker{display:none}
+.steps{list-style:decimal;margin:14px 0;padding-left:1.4em;display:grid;gap:8px}.steps li::marker{font-weight:700;color:var(--mute)}
+.stops li,.steps li{padding:5px 0;font-size:1rem}.stops time{display:inline-block;width:3.4rem;font-weight:600}
+
+@media (max-width:380px){.ride .body{padding-inline:10px}.stop{gap:8px}}
+@container (max-width:17rem){.stop,.line{flex-wrap:wrap}}

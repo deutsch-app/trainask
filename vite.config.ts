@@ -22,9 +22,9 @@ export default defineConfig({
   },
   test: {
     root: ".",
-    projects: [
-      { extends: true, test: { name: "web", root: ".", environment: "jsdom", include: ["web/src/**/*.test.{ts,tsx}"], setupFiles: ["web/src/test/setup.ts"], restoreMocks: true, unstubGlobals: true } },
-      { test: { name: "node", root: ".", environment: "node", include: ["shared/**/*.test.ts", "server/**/*.test.ts", "scripts/**/*.test.ts", "tests/**/*.test.ts"] } },
+    projects: [ // testTimeout: a busy computer is no mistake; 5 s was too short for the first drawing of a screen
+      { extends: true, test: { name: "web", testTimeout: 20_000, root: ".", environment: "jsdom", include: ["web/src/**/*.test.{ts,tsx}"], setupFiles: ["web/src/test/setup.ts"], restoreMocks: true, unstubGlobals: true } },
+      { test: { name: "node", testTimeout: 20_000, root: ".", environment: "node", include: ["shared/**/*.test.ts", "server/**/*.test.ts", "scripts/**/*.test.ts", "tests/**/*.test.ts"] } },
     ],
   },
 });

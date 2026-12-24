@@ -27,6 +27,7 @@
 .speed b{font-size:min(5.75rem,25vw);font-weight:700;letter-spacing:-.02em}.speed>span{font-size:min(1.75rem,8vw);font-weight:600}
 [data-verdict=ok] .speed{color:var(--ok)}
 .verdict{display:flex;align-items:center;gap:10px;min-height:46px;margin:8px 0 0;padding:6px 14px;border-radius:14px;background:var(--ink);color:var(--lb-dark);font-size:1.1875rem;font-weight:700;line-height:1.2}
+.verdict>span{min-width:0;overflow-wrap:anywhere;hyphens:auto}
 [data-verdict=ok] .verdict{background:var(--ok)}
 .race{position:relative;height:30px;margin:12px 44px 0 11px}
 .race::before{content:"";position:absolute;inset:13px 0;border-radius:2px;background:rgb(var(--white)/.3)}

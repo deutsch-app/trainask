@@ -22,3 +22,16 @@ Every line of the four feature lists (1102) is named in a status file. These twe
 ## Fixed by the main department
 - Older phones: `AbortSignal.any`, `toSorted` and `toSpliced` don't exist before iOS 16 or 17; calls would have ended as "No internet". Gone, and `npm run lint` finds them from now on.
 - The tunnel demo said "You're there" earlier than the old app at 60x. The same rides played through both trackers every 1, 5, 15 and 30 s: no difference. It only came from the speed.
+- Long stop names ran out of their card on the live screen: measured again on every board at 320 and 375 px with "Schwarzwaldstraße/Hauptfriedhof".
+
+## Verdict, 24 Dec 2026: approved for a test on real phones
+`npm run check` green (types, lint, tests, build, 122.3 of 125 KB), no known holes in the packages. Old tests: 277 of 278; the last one (`tests/trip.test.js`, money back) only fails between 23:00 and 24:00, because it takes any "23:" for a mistake.
+
+Before trainask.de changes:
+- On a real iPhone and Android phone: sound, vibration, "Wake me", notifications, GPS on a real ride, screen staying on, install, a screen reader.
+- One deploy on Render with the new build command (`render.yaml`).
+- Talk to Transitous about the number of requests.
+
+After it: delete `server.js`, `src/`, `public/`, `tests/*.test.js`, `tests/server/compare.test.ts`, `tests/server/riders.test.ts`.
+
+Known and left: "get ready" can ring twice if the planned time comes in late; a new time doesn't light up when the board changes at the same moment.

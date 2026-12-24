@@ -39,7 +39,10 @@
 .two .act{min-height:84px;font-size:1.375rem}.two.slim .act{min-height:56px;font-size:1.1875rem}
 .yellow{background:var(--main,var(--yellow));color:var(--onmain,var(--onyellow))}.ghost{border:2px solid var(--frame,rgb(var(--white)/.6));background:var(--glass)}
 .alt{display:flex;align-items:center;gap:12px;margin-top:14px;font-size:1.1875rem;line-height:1.25}.alt b{font:700 1.5rem/1 var(--num)}.alt small{display:block;font-size:1.0625rem}
-.alt>:first-child{min-height:34px;font-size:1.3125rem}
+.alt>:first-child{flex:none;min-height:34px;font-size:1.3125rem}
+
+/* a long name wraps inside its card, also in the middle if it must */
+.alt>span:last-child{min-width:0;overflow-wrap:anywhere;hyphens:auto}
 
 /* on board: the stations come toward your train */
 .belt{margin:16px calc(-1*var(--pad)) 0}.belt>div{border-radius:0}

@@ -60,16 +60,18 @@
 
 ## Run it on your computer
 
-You need [Node.js](https://nodejs.org) 18 or newer. There is nothing else to install.
+You need [Node.js](https://nodejs.org) 24 or newer.
 
 ```bash
 git clone https://github.com/deutsch-app/trainask.git
 cd trainask
 cp .env.example .env
-node server.js
+npm install
+npm run build
+npm start
 ```
 
-Then open **http://localhost:3000**.
+Then open **http://localhost:3000**. While you change code, use `npm run dev` instead: the page updates as you save.
 
 For full sentences, get a [free Groq key](https://console.groq.com/keys) and put it in `.env` as `GROQ_API_KEY`. Without a key, simple questions like "from Berlin Hbf to Hamburg" still work.
 
@@ -102,7 +104,7 @@ For full sentences, get a [free Groq key](https://console.groq.com/keys) and put
 2. On [Render](https://render.com), choose **New → Blueprint** and pick the repository. `render.yaml` sets up the rest.
 3. Enter your `GROQ_API_KEY` when Render asks. It is stored as a secret.
 
-Other hosts that run Node.js work too. The start command is `node server.js`.
+Other hosts that run Node.js work too. Build with `npm ci --include=dev && npm run build`, start with `npm start`.
 
 </details>
 
@@ -141,88 +143,32 @@ flowchart LR
 The AI only reads questions. Times, platforms and delays always come from real timetable data.
 
 <details>
-<summary><b>What each file does</b></summary>
+<summary><b>How the code is organised</b></summary>
 
 <br>
 
-No frameworks and no build step: plain Node.js on the server, plain JavaScript in the browser.
+React and strict TypeScript, built with Vite. The server is plain Node.js in TypeScript, without a framework.
 
 ```text
-server.js                 starts the app
-src/                      backend
-  config.js               all settings (.env)
-  http.js                 web server, page files, limit per visitor
-  handlers.js             /api/ask (a question), /api/key (check a visitor's AI key), /api/refresh (live update)
-  check.js                checks everything the page sends
-  understand.js           reading a question: quick reader first (also days, times, wishes), AI only if needed, cache
-  ai.js                   Groq / Claude calls, visitors' own keys, the (short) prompt, second model when busy
-  dates.js                "monday 8 am" -> exact time, summer/winter time
-  places.js               place search: typos, nearby places, Germany first, "Did you mean…"
-  suggest.js              /api/suggest: station names while you type
-  station.js              /api/station: platforms and trains of the next 30 minutes
-  routing.js              route planner calls, trip shape, Deutschlandticket filter
-  spots.js                /api/spots: which words are places? Typos, no "to", two places
-  ahead.js                /api/ahead: which bus overtakes the ride you missed?
-  split.js                /api/split: is this train divided on the way?
-  cancelled.js            finds cancelled trains the route planner leaves out
-  status.js               /api/status: is my train still running?
-  detect.js               /api/detect: which train am I in?
-  switch.js               "I took another one": departures and a new way from there
-  vehicle.js              /api/vehicle: where is it now?
-  memory.js               small cache
-  summary.js              the recommendation sentence (no AI), German and English
-  i18n.js                 server messages in German / English
-public/                   what the browser shows
-  index.html              page layout
-  css/app.css             general styles; home.css: first screen and search;
-                          live.css: the trip; station.css: the station
-  js/main.js              starts the page, runs a search (read this first)
-  js/state.js             everything the page remembers
-  js/i18n.js              page texts in German / English, DE | EN switch
-  js/text-*.js            more page texts: home (search, first screen), trip, live
-  js/pwa.js               "install as app" button, starts the service worker
-  sw.js                   service worker: offline copy of the page (never of timetables)
-  manifest.webmanifest    app name, colours, icons for the home screen
-  js/views.js             the four screens (home, results, trip, live) and the back button
-  js/search.js            search box, buttons, voice
-  js/about.js             "About TrainAsk", your own AI key
-  js/home.js              Home / Work, recent trips
-  js/route.js             "My route": its next departures on the first screen
-  js/start.js             "Where do you start?" when there is no location
-  js/station.js           the live station
-  js/rails.js, flip.js    moving trains, flipping numbers
-  js/results.js           list of connections, cancelled ones crossed out
-  js/journey.js           timeline of one trip
-  js/ifmissed.js          "Missed it? Go on at …" for tight changes
-  js/ahead.js             catch the ride you missed further on, live times in the list
-  js/split.js             warning when a train is divided
-  js/ride.js              the live screen: looks where you are every second
-  js/board.js             what the big board says in each situation
-  js/tracker.js           waiting, on board, get off …? (pure maths, tested)
-  js/sensors.js           walking / running / riding from the motion sensor
-  js/live.js              checks your trains every 30 s, finds another way
-  js/onboard.js           "Which one are you on?"
-  js/help.js, rights.js   help sheet; money back after a long delay
-  js/vehicle.js, vehpos.js  "Where is it now?"
-  js/map.js               map, route drawing, zooming
-  js/pace.js, chase.js    walk / jog / run, and will you make it?
-  js/run.js               the "run now" screen
-  js/alerts.js, alarm.js  when to speak up; chime, voice, "Wake me"
-  js/pocket.js            pocket mode
-  js/location.js          GPS
-  js/share.js             "Share arrival"
-  js/notify.js            two notifications (platform changed, get off), only if switched on
-  js/suggest.js           station suggestions while you type
-  js/dialog.js, icons.js  panels and messages, SVG symbols
-  js/clock.js, sim.js, demo.js  the demo rides
-  js/transport.js         words and colours for trains, buses, walking
-  js/api.js, js/util.js   server calls, small helpers
-tests/                    automatic checks: npm test
+shared/            types and calculations that page and server both use
+server/            the server
+  routes/          one file for each /api/... address
+  understand/      reading a question: quick reader first, AI only if needed
+  timetable/       Transitous: places, routes, live times, cancelled trains
+web/src/           the page
+  core/            times, texts (German, English), storage; knows nothing of React
+  app/             screens, back button, server calls, what the page remembers
+  ui/              buttons, panels, icons, flipping numbers
+  features/        one folder for each feature, for example search, station, ride
+tests/, *.test.ts  automatic checks
+docs/rebuild/      the rules and how-tos for changing the code
 ```
+
+Start with the [handbook](docs/rebuild/HANDBOOK.md); the rules are in [ARCHITECTURE.md](docs/rebuild/ARCHITECTURE.md).
 
 </details>
 
-Changed something? Run `npm test`.
+Changed something? Run `npm run check`: types, style, tests and size.
 
 ## Data and credits
 
@@ -240,8 +186,8 @@ Changed something? Run `npm test`.
 TrainAsk is open source, and every bit of help makes it better:
 
 - **Found a bug or have an idea?** Open an [issue](https://github.com/deutsch-app/trainask/issues/new). For a wrong result, include the sentence you typed.
-- **Want to write code?** Fork the repository, make your change on a branch, run `npm test` and open a pull request. [What each file does](#how-it-works) is listed above.
-- **Speak German or English?** All page texts are in `public/js/i18n.js` and `public/js/text-*.js`. Better wording is welcome too.
+- **Want to write code?** Fork the repository, make your change on a branch, run `npm run check` and open a pull request. [How the code is organised](#how-it-works) is explained above.
+- **Speak German or English?** All page texts are in `web/src/core/i18n/texts/`. Better wording is welcome too.
 
 ## Contact
 

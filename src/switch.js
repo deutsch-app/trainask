@@ -69,7 +69,7 @@ async function departuresAt(stopId) {
 }
 
 /** The part of the vehicle's run you're on: from stop `b` to stop `e` of `seq`. */
-function rideLeg(raw, seq, b, e) {
+export function rideLeg(raw, seq, b, e) {
   const full = toLeg(raw), from = seq[b], to = seq[e];
   const pos = (s) => [s.lat, s.lon];
   // cut the drawn line to the stretch you ride
@@ -122,15 +122,17 @@ export async function handleSwitch(body) {
   for (const c of [rest[0], rest[rest.length - 1]]) if (!candidates.includes(c)) candidates.push(c);
 
   const q = { prefer: check.prefer(body.prefer), dticket: !!body.dticket, moreTime: body.moreTime === true };
+  // Arrival, and a long walk has to pay off: 10 minutes more on foot must save 4 ("More time": 8)
+  const cost = (t) => ms(t.end) + t.legs.reduce((sum, l) => sum + (l.mode === "WALK" ? l.minutes : 0), 0) * (q.moreTime ? 0.8 : 0.4) * MIN;
   const tried = await Promise.all(candidates.map(async (c) => {
     const arrive = c.s.arrival || c.s.departure;
     const from = c.s.stopId || `${c.s.lat},${c.s.lon}`;
     const trips = await plan(from, to.place, { ...q, time: arrive }).catch(() => []);
-    const onward = trips.filter((t) => !isCancelled(t) && ms(t.start) >= ms(arrive) - MIN).sort((x, y) => ms(x.end) - ms(y.end));
+    const onward = [...trips, trips.onFoot].filter(Boolean).filter((t) => !isCancelled(t) && ms(t.start) >= ms(arrive) - MIN).sort((x, y) => cost(x) - cost(y));
     return { c, arrive, from, onward };
   }));
   const best = tried.filter((x) => x.onward.length)
-    .sort((x, y) => ms(x.onward[0].end) - ms(y.onward[0].end) || x.onward[0].transfers - y.onward[0].transfers)[0];
+    .sort((x, y) => cost(x.onward[0]) - cost(y.onward[0]) || x.onward[0].transfers - y.onward[0].transfers)[0];
   if (!best) throw fail();
 
   const ride = rideLeg(raw, seq, b, best.c.e);

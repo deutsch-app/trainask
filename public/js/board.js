@@ -16,6 +16,7 @@ import { now, clockRate } from "./clock.js";
 import { flaps } from "./flip.js";
 import { railTrain, span, stopStrip } from "./rails.js";
 import { mayClaim } from "./rights.js";
+import { wayAhead, chanceNow } from "./ahead.js";
 
 const DETOUR = 1.3; // real paths are ~30% longer than a straight line
 const RIDING = ["onboard", "alight"];
@@ -236,6 +237,25 @@ function other(alt) {
     <div class="b-acts">${button("take", t("b.take", { line: esc(ride.line), time: hm(ride.dep) }))}</div>`;
 }
 
+/** "Catch up with the 8?": the bus that overtakes it, what you get there, and what happens if it's gone (HTML). */
+function catchUp(way, ride) {
+  const c = way.chance, first = way.legs[0], next = way.legs.slice(1).find((l) => !isWalk(l)), wait = state.alt?.trips?.[0], later = wait && firstRide(wait);
+  return `<p class="b-label big">${t("ah.title", { line: esc(ride.line) })}</p>
+    <div class="b-alt">${lineBadge(first)}<span><b>${hm(first.dep)}</b> ${esc(short(towards(first)))}${first.track ? `, ${stopWordInline(first)} ${esc(trackText(first.track))}` : ""}<small>${esc(t(c.live ? "ah.then" : "ah.maybe", { stop: short(c.stop), line: c.line, time: hm(c.dep) }))}</small></span></div>
+    <div class="b-acts stick">${button("ahead", t("b.take", { line: esc(first.line), time: hm(first.dep) }))}</div>`
+    + strip("clock", t("ah.safe", { line: lineBadge(next), time: hm(next.dep), end: hm(way.end) }))
+    + (later ? `<div class="b-acts">${button("take", t("ah.wait", { line: esc(later.line), time: hm(later.dep) }), "ghost")}</div>` : "");
+}
+/** On the way there: what may still stand at your change. */
+const chanceStrip = (trip, where) => { const c = chanceNow(trip, where); return c?.where === "riding" ? strip("swap", t(c.live ? "ah.ride" : "ah.maybe", { stop: esc(short(c.stop)), line: lineBadge(c), time: hm(c.dep) })) : ""; };
+/** You've arrived at the change: is it there? The safe ride is one line below. */
+function lookFor(c, ride, end, broken, inside) {
+  const coming = c.live && Date.parse(c.dep) - now() > 60_000;
+  return ["blue", top(c, depTime(c)) + `<div class="b-main"><p class="b-label big">${t(coming ? "ah.comes" : "ah.look", { line: esc(c.line), time: hm(c.dep) })}${inside ? `<small class="b-due">${t("ah.out", { stop: esc(short(inside.to)) })}</small>` : ""}${c.live ? "" : `<small class="b-due">${t("ah.due", { time: hm(c.dep) })}</small>`}</p>${sign(c)}</div>
+    <div class="b-acts two stick">${button("caught", t("b.yesOn"))}${button("notthere", t("ah.no"), "ghost")}</div>`
+    + (broken ? other(state.alt) : strip("clock", t("ah.safe", { line: lineBadge(ride), time: hm(ride.dep), end: hm(end) }) + (ride.track ? `, ${stopWordInline(ride)} ${esc(trackText(ride.track))}` : "")))];
+}
+
 /** Your platform as a track with your train gliding in, during the last minutes before you board (HTML, or ""). */
 export function trackFor(trip, where, bad, run) {
   const way = (bad >= 0 && where.state !== "alight") || where.state === "missed" || run?.calm || pastStop(where) ? state.alt?.trips?.[0] : null; // the train that gets you there instead
@@ -266,6 +286,8 @@ export function boardFor(trip, where, bad) {
   return out;
 }
 
+const withChance = ([color, html, run], trip, where) => [color, html + chanceStrip(trip, where), run];
+
 function whichBoard(trip, where, bad) {
   const legs = trip.legs, ride = legs[where.li], last = legs[legs.length - 1];
   if (where.state === "done" || !ride) {
@@ -277,6 +299,8 @@ function whichBoard(trip, where, bad) {
     return arrived(trip);
   }
   if (pastStop(where)) return ["blue", top(ride) + lead(t("b.past", { stop: esc(ride.to) })) + other(state.alt)];
+  const chance = chanceNow(trip, where);
+  if (chance?.where === "there") return lookFor(chance, legs[chance.li], trip.end, bad === chance.li, RIDING.includes(where.state) ? ride : null);
   if (where.state === "onboard" && where.stage === "off") return alight(ride, legs, where.li, bad, where);   // nothing is more urgent
   if (bad >= 0 && where.state !== "alight" && where.state !== "missed") {
     const broken = legs[bad], keep = RIDING.includes(where.state) ? ride : null;
@@ -302,10 +326,10 @@ function whichBoard(trip, where, bad) {
       return ["blue", top(ride, depTime(ride)) + `<div class="b-main">${fact(t("b.now"), "", t("b.boardNow"))}${sign(ride)}</div><div class="b-acts">${button("aboard", t("b.imOn"))}</div>`];
     case "atStop": return waiting(ride, where);
     case "onboard":
-      return where.stage ? ready(ride, legs, where.li, where) : onboard(ride, where);
-    case "alight": return alight(ride, legs, where.li, bad, where);
+      return withChance(where.stage ? ready(ride, legs, where.li, where) : onboard(ride, where), trip, where);
+    case "alight": return withChance(alight(ride, legs, where.li, bad, where), trip, where);
     default: // missed
-      return ["blue", top(ride, depTime(ride)) + lead(t(where.offRoute ? "b.leftEarly" : "b.missed", { line: esc(ride.line) })) + other(state.alt)
+      return ["blue", top(ride, depTime(ride)) + (wayAhead() ? catchUp(wayAhead(), ride) : lead(t(where.offRoute ? "b.leftEarly" : "b.missed", { line: esc(ride.line) })) + other(state.alt))
         + `<div class="b-acts">${button("aboard", t("b.imOnIt"), "ghost")}</div>`];
   }
 }
@@ -329,6 +353,9 @@ export function spoken(trip, where, bad = -1) {
   const v = { line: ride.line, stop: ride.to, n: where.stopsLeft || 1, from: ride.from, time: hm(ride.dep), place: ride.track ? `, ${stopWordInline(ride)} ${trackText(ride.track)}` : "" };
   const say = [];
   const track = trackText(ride.track);
+  const c = chanceNow(trip, where), way = where.state === "missed" && wayAhead();
+  if (c?.where === "there" && bad < 0) return [t("ah.look", { line: c.line }), t("ah.safe", { line: trip.legs[c.li].line, time: hm(trip.legs[c.li].dep), end: hm(trip.end) }).replace(/<[^>]+>/g, "")].join(" ");
+  if (way) return [t("ah.title", { line: ride.line }), t("b.take", { line: way.legs[0].line, time: hm(way.legs[0].dep) }), t(way.chance.live ? "ah.then" : "ah.maybe", { stop: way.chance.stop, line: way.chance.line, time: hm(way.chance.dep) })].join(". ");
   if (past) say.push(t("b.past", v));
   else if (off && where.state !== "missed") { /* what went wrong comes below */ }
   else if (where.waits) say.push(t("b.waits", v));

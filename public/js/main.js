@@ -19,12 +19,14 @@ import { withPlaces } from "./suggest.js";
 import { initHome, renderHome, rememberTrip, savedPlaces, setPlace } from "./home.js";
 import { initRoute, renderPin } from "./route.js";
 import { initStart, askStart, askWhich, hideStart, renderStart } from "./start.js";
-import { initResults, renderResults, isCancelled } from "./results.js";
+import { initResults, renderResults, redrawList, isCancelled } from "./results.js";
 import { initJourney, renderTrip } from "./journey.js";
 import { initLive, check } from "./live.js";
 import { initRide, startRide, resumeRide, tick } from "./ride.js";
 import { shareArrival } from "./share.js";
 import { initPwa } from "./pwa.js";
+import { loadChances, freshen } from "./ahead.js";
+import { go } from "./onboard.js";
 import { initAbout, renderAbout, showAIHint, openKey } from "./about.js";
 
 let answer = {};  // the summary in both languages { de, en }
@@ -114,7 +116,10 @@ function showAnswer() {
   renderPin();
   drawTrip(currentTrip());
   keep();
+  loadChances(() => { redrawList(); keep(); }); // a tram you just missed may be caught further on
 }
+// the list keeps its live times while you look at it
+setInterval(() => { if (getView() === "results" && !document.hidden) freshen().then((moved) => { if (moved) { redrawList(); keep(); } }).catch(() => {}); }, 45_000);
 
 /** "My route": its connections are here already. trip: open this one at once. */
 function openRoute({ text, picks, trips, cancelled, query, understood, trip = null }) {
@@ -213,7 +218,7 @@ initSearch((picks) => { // the same question again keeps its start, unless a sta
   ask({ ...(fromPick ? { fromPick } : fromText ? { fromText } : {}), ...picks });
 });
 initHome(({ text, picks }) => { $("q").value = text; fitQuestion(); ask(picks); });
-initResults(openTrip, () => repeat(), edit);
+initResults(openTrip, () => repeat(), edit, (d) => go(d, state.lastQuery?.to, { inside: true }));
 initStart((more) => { // the same question, with this start instead of another one
   const { fromPick, fromText, ...rest } = state.picks, start = more.fromPick?.name || more.fromText, text = state.lastText;
   // the start becomes part of the question, so changing it later doesn't ask for it again

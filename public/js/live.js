@@ -12,6 +12,7 @@ import { isCancelled, firstRide } from "./results.js";
 import { toast } from "./dialog.js";
 import { notesOn } from "./notify.js";
 import { now } from "./clock.js";
+import { chanceRide, chanceChecked } from "./ahead.js";
 
 const EVERY = 30_000;
 let timer = null, lastCheck = 0, failed = false, noData = false;
@@ -143,15 +144,17 @@ export async function check({ shown = false } = {}) {
   const from = mine ? Math.max(0, state.where?.li ?? 0) : 0;
   const wanted = trip.legs.map((l, li) => ({ l, li })).filter(({ l, li }) => !isWalk(l) && l.tripId && li >= from);
   if (!wanted.length) return;
+  const extra = mine ? chanceRide(trip) : null; // the late one you may still catch
   busy.add(trip);
   try {
-    const { rides } = await statusServer(wanted.map(({ l }) => ({ tripId: l.tripId, fromStopId: l.fromStopId, toStopId: l.toStopId, depPlanned: l.depPlanned })));
-    if (trip !== set.trips[sel]) return; // the list changed meanwhile
+    const { rides } = await statusServer([...wanted.map(({ l }) => ({ tripId: l.tripId, fromStopId: l.fromStopId, toStopId: l.toStopId, depPlanned: l.depPlanned })), ...(extra ? [extra] : [])]);
+    if (mine ? trip !== set.trips[set.sel] : !set.trips.includes(trip)) return; // the list changed meanwhile
     if (mine) { // "checked" means: the ride you're on or waiting for was really found
       failed = false;
       noData = !rides[0]?.found;
       if (!noData) { lastCheck = Date.now(); isLive = !!rides[0].realTime; }
     }
+    if (extra) chanceChecked(trip, rides.splice(wanted.length, 1)[0]);
     const legs = [...trip.legs];
     let touched = false;
     rides.forEach((r, i) => {
@@ -165,7 +168,7 @@ export async function check({ shown = false } = {}) {
       const fresh = { ...retime(trip, legs), checked: true };
       if (trip.vsTarget != null) fresh.vsTarget = trip.vsTarget + mins(trip.end, fresh.end);
       const messages = whatChanged(trip, fresh, from).filter((m) => !(mine && m[2])); // the board already says it, in red
-      for (const s of new Set([state, state.run])) if (s?.trips[sel] === trip) s.trips[sel] = fresh;
+      for (const s of new Set([state, state.run])) { const i = s?.trips.indexOf(trip) ?? -1; if (i >= 0) s.trips[i] = fresh; }
       if (messages.length && (mine || fresh === currentTrip())) toast(messages.map((m) => m[1]).join(" "), messages[0][0]);
     }
   } catch { if (mine) failed = true; } finally { busy.delete(trip); onChange(); }

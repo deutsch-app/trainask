@@ -1,7 +1,7 @@
 // The live screen: from "Start trip" to "You're there". Every second it asks the tracker where you are
 // and redraws the board (board.js) only when something on it changed, without losing the focused button.
 
-import { $, esc, hm, mins, buzz, storage, towards } from "./util.js";
+import { $, esc, hm, mins, buzz, storage, towards, short } from "./util.js";
 import { t, getLang } from "./i18n.js";
 import { icon } from "./icons.js";
 import { isWalk, iconOf, lineBadge, tripKey, trackText, stopWordInline } from "./transport.js";
@@ -24,10 +24,11 @@ import { timeline, tidyTrip, onTimelineClick, walkTitle, goalName } from "./jour
 import { toast } from "./dialog.js";
 import { firstRide } from "./results.js";
 import { setMeIcon, drawTrip, focusLeg, showMe } from "./map.js";
-import { findMyRide } from "./onboard.js";
+import { findMyRide, go } from "./onboard.js";
 import { shareArrival } from "./share.js";
 import { loadSplits } from "./split.js";
 import { openHelp } from "./help.js";
+import { wayAhead, lookAhead, chanceNow, hopeFor } from "./ahead.js";
 import { openClaim, plannedRides } from "./rights.js";
 
 const SAVE = "liveTrip";
@@ -110,6 +111,8 @@ function backup(trip, where, bad) {
   if (bad >= 0 || !["heading", "atStop", "boarding"].includes(where.state)) return "";
   const other = where.li > firstLi(trip) ? (where.ask || where.waits) && state.alt?.trips?.[0] : null; // at a change: what was just loaded
   if (where.li > firstLi(trip) && !other) return "";
+  const way = where.waits && wayAhead(), first = way && way.legs[0]; // nobody knows if it still comes: this one overtakes it
+  if (way) return `<button type="button" class="backup" data-backup="ahead"><span>${t("ah.backup", { line: esc(first.line), time: hm(first.dep) })}, ${esc(t(way.chance.live ? "ah.then" : "ah.maybe", { stop: short(way.chance.stop), line: way.chance.line, time: hm(way.chance.dep) }))}</span>${icon("right", 20)}</button>`;
   const b = other ? { trip: other, i: "alt", later: mins(trip.end, other.end) } : backupTrip();
   if (!b) return "";
   const ride = firstRide({ legs: b.trip.legs.slice(other ? state.alt.keep || 0 : 0) });
@@ -246,6 +249,7 @@ export function tick() {
   const unsure = (where.ask || where.waits) && !["onboard", "alight"].includes(where.state) && where.li > firstLi(trip);
   const [color, html, run = null] = boardFor(trip, where, bad);
   const need = bad >= 0 || run?.calm || where.state === "missed" || pastStop(where) || unsure;
+  if (!where.offRoute && (where.state === "missed" || where.waits) && mine && !state.alt?.loading && (state.alt || where.state !== "missed")) lookAhead(mine, trip.legs, where.li, state.alt?.trips?.[0]?.end || backupTrip()?.trip.end, tick);
   if (need) otherWay(`${where.state === "missed" ? "missed" : pastStop(where) ? "past" : bad >= 0 ? "broken" : run?.calm ? "late" : "unsure"}|${where.li}|${bad}`);
   else if (state.alt) { state.alt = null; altFor = ""; } // it was fine after all
   if (where.offRoute && where.movedAs === "vehicle" && !pastStop(where) && Date.now() - autoLooked > 120_000) { // in some other vehicle: find out which
@@ -271,7 +275,7 @@ export function tick() {
   drawRun(run && !run.calm ? run : null);
   set("b-rail", trackFor(trip, where, bad, run));
   observeRail($("b-rail").querySelector(".rail"));
-  const key = `${tripKey(trip)}#${where.li}#${where.state}#${where.ask}#${bad}#${pastStop(where)}#${stage}#${moved?.to || ""}#${mine?.track || ""}#${!!where.doubt}#${state.arrived}#${run ? `${run.i}${run.calm || ["ok", "away"].includes(run.verdict) && run.verdict}` : ""}`;
+  const key = `${tripKey(trip)}#${where.li}#${where.state}#${where.ask}#${bad}#${pastStop(where)}#${stage}#${moved?.to || ""}#${mine?.track || ""}#${!!where.doubt}#${state.arrived}#${run ? `${run.i}${run.calm || ["ok", "away"].includes(run.verdict) && run.verdict}` : ""}#${wayAhead()?.legs[0].tripId || ""}#${chanceNow(trip, where)?.where || ""}`;
   if (key === lastKey && spot && !wasSpot) $("say").textContent = spoken(trip, where, bad); // you've reached the right place
   wasSpot = spot;
   if (key !== lastKey) {
@@ -367,7 +371,15 @@ function act(what) {
   if (what === "aboard" || what === "missed" || what === "gone") { tracker.answer(what, now()); state.alt = null; }
   else if (what === "off") tracker.answer("off", now());
   else if (what === "alt") { state.alt = null; loadAlternatives(); }
-  else if (what === "take" && state.alt?.trips?.length) return changeTrip(state.alt.trips, 0, state.alt.query);
+  else if (what === "take" && state.alt?.trips?.length) {
+    const trip = liveTrip(), bad = brokenRide(trip), chance = bad > 0 && state.alt.keep ? hopeFor(trip, bad, state.alt.keep - 1) : null; // it only just fails: have a look when you get there
+    return changeTrip(chance ? [{ ...state.alt.trips[0], chance }, ...state.alt.trips.slice(1)] : state.alt.trips, 0, state.alt.query);
+  } else if (what === "ahead" && wayAhead()) { // what you'd do otherwise stays the plan B
+    const way = wayAhead(), first = way.legs[0], same = (x) => x.legs.map((l) => l.tripId || "").join() === way.legs.map((l) => l.tripId || "").join();
+    const others = (state.alt?.trips?.length ? state.alt.trips : [backupTrip()?.trip]).filter((x) => x && !same(x));
+    return changeTrip([way, ...others], 0, { ...state.run.lastQuery, from: { name: first.from, place: first.fromPos.join(",") }, time: first.dep, arriveBy: false });
+  } else if (what === "caught") { const c = chanceNow(liveTrip(), state.where); if (c) return go({ ...c, planned: c.depPlanned }, undefined, { inside: true }); }
+  else if (what === "notthere") { const c = liveTrip().chance; if (["onboard", "alight"].includes(state.where.state)) tracker.answer("off", now()); if (c) c.off = true; save(); } // without a location: you're out, that's sure now
   else if (what === "there") alerts.there();
   else if (what === "notmine") return findMyRide();
   else if (what === "run-no") { state.norun = true; state.tryRun = null; }   // for this trip; "More time" on the first screen is for every trip
@@ -396,7 +408,7 @@ export function initRide() {
   initAlarm(() => { unlock(); enterPocket(() => { hush(); alerts.heard(); if (state.live) tick(); }); tick(); });
   $("board").addEventListener("click", (e) => { const b = e.target.closest("[data-do]"); if (b) act(b.dataset.do); });
   $("l-list").addEventListener("click", onTimelineClick);
-  $("l-backup").addEventListener("click", (e) => { const b = e.target.closest("[data-backup]"); if (b?.dataset.backup === "alt") act("take"); else if (b) changeTrip(state.run.trips, +b.dataset.backup); });
+  $("l-backup").addEventListener("click", (e) => { const b = e.target.closest("[data-backup]"); if (b?.dataset.backup === "alt") act("take"); else if (b?.dataset.backup === "ahead") act("ahead"); else if (b) changeTrip(state.run.trips, +b.dataset.backup); });
   $("l-other").addEventListener("click", () => findMyRide());
   $("l-share").addEventListener("click", () => shareArrival(measured(liveTrip(), state.where)));
   $("lt-share").addEventListener("click", () => $("l-share").click());

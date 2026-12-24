@@ -3,15 +3,16 @@
 
 import { $, esc, hm, dur, mins, dayLabel, changesText, short, lateLook, towards, notChecked } from "./util.js";
 import { now } from "./clock.js";
-import { isWalk, lineBadge, lateBy, sign, tripKey, colorOf, previousRide } from "./transport.js";
+import { isWalk, lineBadge, lateBy, sign, tripKey, colorOf, previousRide, stopWordInline, trackText } from "./transport.js";
 import { t, locale } from "./i18n.js";
 import { icon } from "./icons.js";
 import { state } from "./state.js";
 import { refreshServer } from "./api.js";
+import { changePace } from "./pace.js";
 import { getView, onView } from "./views.js";
 import { toast } from "./dialog.js";
 
-let onPick = () => {}, onAgain = () => {};
+let onPick = () => {}, onAgain = () => {}, onHere = () => {};
 
 export const firstRide = (trip) => trip.legs.find((l) => !isWalk(l)) || trip.legs[0];
 export const isCancelled = (trip) => !!trip.cancelled || trip.legs.some((l) => l.cancelled && !isWalk(l));
@@ -54,8 +55,11 @@ export function clock(actual, planned) {
   return look === "late" ? `<span class="late">${hm(actual)}</span> <s class="was">${hm(planned)}</s>` : look === "few" ? `${hm(actual)} <small class="few">+${late}</small>` : hm(actual);
 }
 
+const lost = (x) => x.legs.some((l, i) => changePace(x.legs, i)?.i === 4); // a change that fails now
 function tagsOf(trip, trips) {
-  const ok = trips.filter((x) => !isCancelled(x));
+  if (lost(trip)) return "";
+  if (trip.chance) return trip.chance.off ? "" : `<span class="tag lt">${esc(t("ah.tag", { line: trip.chance.line, time: hm(trip.chance.end) }))}</span>`; // tight: never "fastest"
+  const ok = trips.filter((x) => !isCancelled(x) && !x.chance && !lost(x));
   const differ = (f) => new Set(ok.map(f)).size > 1;
   const best = (f) => ok.reduce((a, b) => (f(b) < f(a) ? b : a)); // the first of the best: one label, not four
   const tags = [];
@@ -68,6 +72,9 @@ function tagsOf(trip, trips) {
 
 /** A train that doesn't run today, in its place between the others. Nothing to tap. */
 const goneRow = (d, cls) => `<li class="gonerow${cls}"><span class="con-time"><b>${hm(d.planned)}</b></span><span class="con-main"><span class="con-lines">${lineBadge(d)}<span class="g-to">${esc(short(towards(d)))}</span></span></span><strong class="gonetag">${icon("alert", 18)}${t("cancelled")}</strong></li>`;
+
+/** Due now, or just gone by the timetable: you can see whether it's there, the app can't. */
+const hereRow = (d) => `<li class="hererow"><span class="con-time"><b>${hm(d.dep)}</b></span><span class="con-main"><span class="con-lines">${lineBadge(d)}<span class="g-to">${esc(short(towards(d)))}</span></span><small>${t(d.realTime ? "ah.leaving" : "ah.here")}${d.track ? `, ${esc(stopWordInline(d))} ${esc(trackText(d.track))}` : ""}</small></span><button type="button" class="btn" data-here>${t("b.imOn")}</button></li>`;
 
 let known = new Set(), knownFor = null;
 /** The list: connections, with cancelled departures at their time in between. */
@@ -87,7 +94,7 @@ function rows() {
     while (waiting.length && Date.parse(waiting[0].planned) <= at) out.push(gone(waiting.shift()));
     out.push(row(trip, i, enter(tripKey(trip) || trip.start)));
   });
-  return [...out, ...waiting.map(gone)].join("");
+  return [state.here && now() - Date.parse(state.here.dep) < (state.here.realTime ? 1.5 : 6) * MIN ? hereRow(state.here) : "", ...out, ...waiting.map(gone)].join("");
 }
 
 // ---- the time axis all rows share ----
@@ -143,7 +150,7 @@ function ribbon(trip) {
 const cd = (trip) => { const { is } = leaving(trip); return `cd${is === "later" ? " later" : soon(trip) ? " soon" : ""}`; };
 const cdText = (trip) => leaveText(trip, firstRide(state.trips[0]).dep);
 /** The first one you can still take. */
-const firstOpen = () => state.trips.findIndex((x) => !isCancelled(x) && leaving(x).is !== "departed");
+const firstOpen = () => state.trips.findIndex((x) => !isCancelled(x) && !x.chance && leaving(x).is !== "departed");
 
 function row(trip, i, cls) {
   const first = firstRide(trip), off = isCancelled(trip), late = off ? 0 : lateBy(first), look = lateLook(late);
@@ -152,7 +159,7 @@ function row(trip, i, cls) {
   const note = off ? "" : look === "late" ? `<em><s class="was">${hm(first.depPlanned)}</s> <span class="late">+${late}</span></em>` : look === "few" ? `<em class="few">+${late}</em>`
     : first.realTime && trip.checked !== false ? `<em class="ontime">${t("ontime")}</em>` : "";
   const tags = off ? "" : tagsOf(trip, state.trips), wait = off ? null : longWait(trip);
-  return `<li class="${cls}"><button type="button" class="con${off ? " off" : i === firstOpen() ? " first" : ""}" data-i="${i}">
+  return `<li class="${cls}"><button type="button" class="con${off ? " off" : i === firstOpen() ? " first" : ""}" data-i="${i}" data-key="${esc(tripKey(trip) + firstRide(trip).depPlanned)}">
     <span class="c-top"><span class="c-dep"><span class="sr">${esc(t("rs.dep"))} </span><b${look === "late" ? ' class="late"' : ""}>${hm(off ? first.depPlanned || first.dep : first.dep)}</b>${note}</span><span class="c-arr"><span class="sr">${esc(t("arr"))} </span><b>${hm(trip.end)}</b></span></span>
     ${ribbon(trip)}
     <span class="c-low"><span class="con-lines">${lines || `${icon("walk", 20)} ${t("kind.walk")}`}</span>${off
@@ -194,17 +201,25 @@ export function renderResults(answer) {
   $("r-list").innerHTML = rows();
   $("r-later").hidden = !state.trips.length || !!state.lastQuery?.arriveBy || state.lastQuery === lastPage;
 }
+/** The same list with new times. What had the focus keeps it. */
+export function redrawList() {
+  const el = document.activeElement, here = !!el?.closest?.("#r-list [data-here]"), at = el?.closest?.("#r-list [data-i]")?.dataset.key;
+  setAxis();
+  scale();
+  $("r-list").innerHTML = rows();
+  if (here || at) (here ? $("r-list").querySelector("[data-here]") : [...$("r-list").querySelectorAll("[data-key]")].find((x) => x.dataset.key === at))?.focus({ preventScroll: true });
+}
 let lastPage = null; // the search that has nothing later any more
 
 /** "Later connections": the same trip, planned from after the last one shown. */
 async function later() {
   const b = $("r-later"), last = state.trips.filter((x) => x.vsTarget == null).map((x) => x.start).sort().pop();
-  const query = state.lastQuery, shown = state.trips;
+  const query = state.lastQuery;
   if (!last || !query) return;
   b.disabled = true;
   try {
     const { trips } = await refreshServer({ ...query, time: new Date(Date.parse(last) + 60000).toISOString(), arriveBy: false });
-    if (state.lastQuery !== query || state.trips !== shown) return; // you searched for something else meanwhile
+    if (state.lastQuery !== query) return; // you searched for something else meanwhile
     const key = (x) => x.start + x.end + x.legs.map((l) => l.line).join();
     const seen = new Set(state.trips.map(key));
     const more = trips.filter((x) => !seen.has(key(x))), all = [...state.trips, ...more];
@@ -215,10 +230,10 @@ async function later() {
 }
 
 /** onPickTrip(i): a connection was tapped. askAgain(): search again with the corrected place. */
-export function initResults(onPickTrip, askAgain, edit) {
-  onPick = onPickTrip; onAgain = askAgain;
+export function initResults(onPickTrip, askAgain, edit, onBoard = () => {}) {
+  onPick = onPickTrip; onAgain = askAgain; onHere = onBoard;
   $("r-list").parentElement.insertAdjacentHTML("beforebegin", '<p class="walkline" id="r-walk" hidden></p>');
-  $("r-list").addEventListener("click", (e) => { const b = e.target.closest(".con"); if (b) onPick(+b.dataset.i); });
+  $("r-list").addEventListener("click", (e) => { if (e.target.closest("[data-here]") && state.here) return onHere(state.here); const b = e.target.closest(".con"); if (b) onPick(+b.dataset.i); });
   $("r-list").addEventListener("animationend", (e) => { const li = e.target.closest("li"); if (e.animationName === "rib" || !li.querySelector(".rib")) li.classList.remove("in"); });
   // tell the station view which departure you're looking at
   let told = null;

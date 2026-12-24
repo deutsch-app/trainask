@@ -48,6 +48,7 @@
 | 🔄 **Checks every 30 seconds** | Delays, platform changes, and changes that no longer work. |
 | 🧭 **Tells you where to stand** | Platform, stop sign, side of the street, floor in big stations. |
 | ⏭️ **Knows plan B** | For a tight change you see beforehand how you get on if you miss it. |
+| 🏃 **Catches the one you missed** | Missed the 8? If a bus gets to a later stop before the late 8 leaves there, it shows you, with the safe way on if it doesn't work. |
 | ✂️ **Warns when a train is divided** | Some trains split on the way. If yours seems to, it tells you before you sit in the wrong part. |
 | 🔔 **Stays quiet** | Notifications are off. Switch them on and you get only two: platform changed, and get off. |
 | 😴 **Wakes you up** | Sound, voice or "Wake me" before your stop, while the app is open. |
@@ -159,6 +160,7 @@ src/                      backend
   suggest.js              /api/suggest: station names while you type
   station.js              /api/station: platforms and trains of the next 30 minutes
   routing.js              route planner calls, trip shape, Deutschlandticket filter
+  ahead.js                /api/ahead: which bus overtakes the ride you missed?
   split.js                /api/split: is this train divided on the way?
   cancelled.js            finds cancelled trains the route planner leaves out
   status.js               /api/status: is my train still running?
@@ -190,6 +192,7 @@ public/                   what the browser shows
   js/results.js           list of connections, cancelled ones crossed out
   js/journey.js           timeline of one trip
   js/ifmissed.js          "Missed it? Go on at …" for tight changes
+  js/ahead.js             catch the ride you missed further on, live times in the list
   js/split.js             warning when a train is divided
   js/ride.js              the live screen: looks where you are every second
   js/board.js             what the big board says in each situation

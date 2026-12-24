@@ -49,8 +49,8 @@ function askWhere(d) {
   document.getElementById("on-to")?.select(); // the last place you asked for, typed over at once
 }
 
-/** Plan on from the vehicle you're in. */
-async function go(d, to = state.run?.lastQuery?.to || null) {
+/** Plan on from the vehicle you're in, or from one that comes in a few minutes. inside: you said you're in it. */
+export async function go(d, to = state.run?.lastQuery?.to || null, { inside = false } = {}) {
   if (!to) return askWhere(d);
   openDialog(`${d.line} → ${d.headsign}`, loading(t("on.planning")));
   try {
@@ -58,9 +58,10 @@ async function go(d, to = state.run?.lastQuery?.to || null) {
     closeDialog();
     const same = !!liveTrip() && to === state.run.lastQuery?.to; // another train on the same journey: "later than planned" still means your first plan
     Object.assign(state, { trips: data.trips, sel: 0, lastQuery: data.query, lastUnderstood: null });
-    startRide({ aboard: true, same });
+    // found by its movement (no departure time): you're in it. From the departures: only if it's due, a late one is still to come
+    startRide({ aboard: inside || !d.dep || Date.parse(d.dep) < Date.now() + 90_000, same });
   } catch (e) {
-    openDialog(`${d.line} → ${d.headsign}`, `<p role="alert">${esc(e.message)}</p><div class="stack"><button type="button" class="btn main" data-pick="again">${esc(t("err.again"))}</button></div>`, () => go(d, to));
+    openDialog(`${d.line} → ${d.headsign}`, `<p role="alert">${esc(e.message)}</p><div class="stack"><button type="button" class="btn main" data-pick="again">${esc(t("err.again"))}</button></div>`, () => go(d, to, { inside }));
   }
 }
 

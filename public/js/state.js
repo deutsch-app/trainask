@@ -22,6 +22,7 @@ export const state = {
   // the results
   trips: [],            // connections
   cancelled: [],        // cancelled departures between them, shown in the list
+  here: null,           // a departure that may still stand at your stop (ahead.js)
   walk: null,           // minutes on foot, if that is faster than the first connection
   sel: 0,               // which connection is shown
 

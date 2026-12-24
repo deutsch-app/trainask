@@ -59,6 +59,11 @@ export async function statusServer(rides) {
   return data;
 }
 
+/** Can you overtake the ride you missed? { way: trip | null, here: [departure] }. Never throws. */
+export async function aheadServer(body) {
+  try { const { ok, data } = await post("/api/ahead", body); return ok ? data : { way: null, here: [] }; } catch { return { way: null, here: [] }; }
+}
+
 /** Is this train divided on the way? { at, to, others } or null. Never throws. */
 export async function splitServer(ride) {
   try { const { ok, data } = await post("/api/split", ride); return ok ? data.split || null : null; } catch { return null; }

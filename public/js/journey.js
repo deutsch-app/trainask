@@ -119,10 +119,16 @@ function rideRow(legs, li, cls) {
     </div></li>`;
 }
 
+/** "Tight: if you still catch the 8 here …" after the ride that overtakes it. */
+function chanceRow(trip, leg) {
+  const c = trip.chance;
+  return !c || c.off || isWalk(leg) || leg.tripId !== c.with ? "" : `<li class="leg walk chance"><i class="l-rail"></i><div class="l-body"><p class="missed">${icon("alert", 18)}<span>${t(c.live ? "ah.trip" : "ah.maybe", { stop: esc(short(c.stop)), line: esc(c.line), time: hm(c.dep), end: hm(c.end) })}</span></p></div></li>`;
+}
+
 /** The timeline (HTML). current: the step you're at – everything before it is faded. */
 export function timeline(trip, current = -1) {
   const legs = trip.legs, last = legs[legs.length - 1];
-  return `<ol class="tl">${legs.map((leg, li) => (isWalk(leg) ? walkRow : rideRow)(legs, li, current < 0 ? "" : li < current ? "past" : li === current ? "now" : "")).join("")}
+  return `<ol class="tl">${legs.map((leg, li) => (isWalk(leg) ? walkRow : rideRow)(legs, li, current < 0 ? "" : li < current ? "past" : li === current ? "now" : "") + chanceRow(trip, leg)).join("")}
     <li class="leg goal"><i class="l-rail"></i><div class="l-body"><div class="l-stop"><time>${hm(trip.end)}</time><b>${esc(goalName(last))}</b>${icon("flag", 22)}</div></div></li></ol>`;
 }
 /** The planner calls the end of a trip "END": use the place you asked for. */

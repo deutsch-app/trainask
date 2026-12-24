@@ -32,6 +32,9 @@ const coveredByDticket = (trip) =>
 const OWN_FARE = /lufthansa|flix\s*(bus|train)|blablacar|nicht in .* integriert/i;
 const ownFare = (l) => ["BUS", "COACH"].includes(l.mode) && [l.displayName, l.routeShortName, l.agencyName].some((x) => OWN_FARE.test(x || ""));
 
+/** The same for a departure as the planner sends it. */
+export const regional = (s) => !LONG_DISTANCE_MODES.includes(s.mode) && !LONG_DISTANCE_LINES.test(s.displayName || s.routeShortName || "") && !ownFare(s);
+
 /** A key that identifies a connection (same trains = same key), used to match a refreshed trip to the one on screen. */
 export const tripKey = (trip) => trip.legs.filter(isRide).map((l) => l.tripId || `${l.line}@${l.depPlanned}`).join("|");
 
@@ -50,8 +53,9 @@ export async function plan(fromPlace, toPlace, q = {}) {
   const ask = async () => {
     const r = await routerGet(`/api/v5/plan?${params}`);
     const all = (r.itineraries || []).map(toTrip), trips = q.dticket ? all.filter(coveredByDticket) : all; // double-check: no long-distance trains
-    const direct = Math.round((r.direct?.find((d) => d.legs?.every((l) => l.mode === "WALK"))?.duration || 0) / 60), walk = trips.length ? 0 : direct;
+    const foot = r.direct?.find((d) => d.legs?.length && d.legs.every((l) => l.mode === "WALK")), direct = Math.round((foot?.duration || 0) / 60), walk = trips.length ? 0 : direct;
     if (direct) Object.defineProperty(trips, "direct", { value: direct }); // the whole way on foot, in minutes
+    if (direct && direct <= 30) Object.defineProperty(trips, "onFoot", { value: toTrip(foot) }); // the same as a trip: from a stop near the goal you don't wait for a bus
     if (walk && walk <= 30) Object.defineProperty(trips, "walk", { value: walk }); // so close that no bus is worth it
     return trips;
   };

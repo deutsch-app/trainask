@@ -140,3 +140,37 @@ test("a phone whose clock is wrong: a new GPS reading still counts as new, a lat
   assert.equal(takenAt(at + 5000 - ahead, at + 25_000), at + 5000);      // reached the page 20 s late
   assert.equal(takenAt(undefined, at), at);
 });
+
+test("the chance to catch the 8: shown on the way, a question on arrival, gone after two looks that say so", async () => {
+  const { boardFor } = await import("../public/js/board.js");
+  const { chanceNow, chanceChecked, hopeFor, listQuestion } = await import("../public/js/ahead.js");
+  const t0 = Date.now(), at = (m) => new Date(t0 + m * 60000).toISOString();
+  const leg = (line, a, b, o = {}) => ({ mode: "TRAM", tripId: line, line, headsign: "x", from: "s", to: "t", fromStopId: `de:1:${line}f:1`, toStopId: `de:1:goal:1`, dep: at(a), depPlanned: at(a), arr: at(b), arrPlanned: at(b), stops: [], alerts: [], minutes: b - a, realTime: true, ...o });
+  const trip = () => ({ legs: [leg("H", -4, -1), leg("4", 8, 11)], start: at(-4), end: at(11), chance: { tripId: "8", line: "8", with: "H", dep: at(0), depPlanned: at(-3), live: true, end: at(4), stop: "square", stopId: "de:1:sq:4", goalId: "de:1:goal:1" } });
+  const x = trip();
+  state.lastFix = { t: t0 };
+  assert.equal(chanceNow(x, { li: 0, state: "onboard" }).where, "riding");
+  state.lastFix = null; // no location: the bus is due there a minute ago, so it asks, and names the safe ride
+  assert.deepEqual([chanceNow(x, { li: 0, state: "alight" }).where, chanceNow(x, { li: 0, state: "alight" }).li], ["there", 1]);
+  assert.match(boardFor(x, { li: 0, state: "onboard" }, -1)[1], /ah\.out|Erst in|First get off at/, "you may still be on the bus: it keeps saying where to get off");
+  assert.equal(chanceNow({ ...x, legs: [leg("H", -4, 1), x.legs[1]] }, { li: 0, state: "onboard" }).where, "riding", "not there yet");
+  assert.equal(chanceNow(x, { li: 0, state: "boarding" }), null, "not on the bus yet");
+  assert.equal(chanceNow(x, { li: 1, state: "heading" }).where, "there");
+  assert.equal(chanceNow({ ...x, chance: { ...x.chance, dep: at(-2) } }, { li: 1, state: "atStop" }), null, "live: it left 2 minutes ago");
+  assert.ok(chanceNow({ ...x, chance: { ...x.chance, dep: at(-4), live: false } }, { li: 1, state: "atStop" }), "no live data: worth a look");
+  chanceChecked(x, { found: true, realTime: true, dep: at(2), arr: at(6) });
+  assert.deepEqual([x.chance.dep, x.chance.end], [at(2), at(6)]);
+  const gone = { found: true, realTime: true, dep: at(-4), arr: at(0) };
+  chanceChecked(x, gone); assert.ok(!x.chance.off, "once may be a jump in the data");
+  chanceChecked(x, gone); assert.ok(x.chance.off);
+  // a change that fails by a minute: remembered for the way round; by five: not
+  const broken = (a) => ({ legs: [leg("H", -4, 3), leg("8", a, 9)], end: at(12) });
+  assert.equal(hopeFor(broken(2), 1, 0).tripId, "8");
+  assert.equal(hopeFor(broken(-2), 1, 0), null);
+  assert.equal(hopeFor({ ...broken(2), legs: [leg("H", -4, 3), leg("8", 2, 9, { cancelled: true })] }, 1, 0), null);
+  // the list: only for "now"
+  const list = [{ legs: [{ mode: "WALK", minutes: 2 }, leg("4", 8, 11), { mode: "WALK", minutes: 12 }], end: at(23) }], to = { name: "Gym", place: "49,8" };
+  assert.deepEqual(listQuestion(list, { to }, t0).goals, [{ stopId: "de:1:goal:1", rest: 12 }]);
+  assert.equal(listQuestion(list, { to, time: at(60) }, t0), null);
+  assert.equal(listQuestion(list, { to, arriveBy: true }, t0), null);
+});

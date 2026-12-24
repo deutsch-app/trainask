@@ -70,5 +70,5 @@ export async function lookAhead(): Promise<void> {
   if (here[0]) search.setHere(here[0]);
   if (!way || s.trips.some((x) => x.chance)) return;
   const list = inOrder(s.trips), i = list.findIndex((x) => isCancelled(x) || Date.parse(firstRide(x).dep) > Date.parse(firstRide(way).dep));
-  search.setTrips(i < 0 ? [...list, way] : list.toSpliced(i, 0, way));
+  search.setTrips(i < 0 ? [...list, way] : [...list.slice(0, i), way, ...list.slice(i)]);
 }

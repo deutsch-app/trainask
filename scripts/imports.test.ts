@@ -28,3 +28,8 @@ test("endings, texts and colours", () => {
   expect(wrong("web/src/features/trip/Trip.module.css", ".a{color:#fff}\n.b{color:rgb(255 0 0/.5)}\n.c{color:rgb(var(--white)/.5)}\n#head{color:var(--ink)}")).toBe(2);
   expect(wrong("web/src/ui/tokens.css", ":root{--ink:#fff}")).toBe(0);
 });
+
+test("functions that older phones don't have are found in the page, not in tests or on the server", () => {
+  for (const code of ["[].toSorted()", "[].toSpliced(1)", "AbortSignal.any([])"]) expect(wrong("web/src/core/x.ts", code), code).toBe(1);
+  for (const file of ["server/x.ts", "web/src/core/x.test.ts"]) expect(wrong(file, "[].toSorted()"), file).toBe(0);
+});

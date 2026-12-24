@@ -29,21 +29,23 @@ export type Reply<T> = { ok: true; status: number; data: T } | { ok: false; stat
 
 /** signal: give up earlier (the screen is gone); then the browser's AbortError comes through. */
 async function post<R extends Route>(route: R, body: Api[R]["body"], signal?: AbortSignal): Promise<Reply<Api[R]["answer"]>> {
-  const limit = new AbortController(), timer = setTimeout(() => limit.abort(), LIMIT[route] * 1000);
+  const limit = new AbortController(), timer = setTimeout(() => limit.abort(), LIMIT[route] * 1000), give = () => limit.abort();
+  signal?.addEventListener("abort", give); // by hand: joining two signals is missing on phones from before 2024
+  if (signal?.aborted) give();
   const always = { lang: getLang(), ...(useSettings.getState().moreTime ? { moreTime: true } : {}) };
   try {
     const res = await fetch(route, {
       method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...body, ...always }),
-      signal: signal ? AbortSignal.any([limit.signal, signal]) : limit.signal,
+      signal: limit.signal,
     });
-    const data = await res.json().catch((e: unknown) => { if (limit.signal.aborted || signal?.aborted) throw e; return null; }) as unknown;
+    const data = await res.json().catch((e: unknown) => { if (limit.signal.aborted) throw e; return null; }) as unknown;
     if (data === null || typeof data !== "object") return { ok: false, status: res.status, data: { error: t("err.server") } };
     return res.ok ? { ok: true, status: res.status, data: data as Api[R]["answer"] } : { ok: false, status: res.status, data: data as Problem };
   } catch (e) {
     if (signal?.aborted) throw e;
     if (limit.signal.aborted) throw new ApiError(t("err.slow"), "slow");
     throw new ApiError(t("err.offline"), "offline"); // never the browser's own "Failed to fetch"
-  } finally { clearTimeout(timer); }
+  } finally { clearTimeout(timer); signal?.removeEventListener("abort", give); }
 }
 /** The answer, or an ApiError with a text to show. */
 async function need<R extends Route>(route: R, body: Api[R]["body"], fallback: TextKey, signal?: AbortSignal): Promise<Api[R]["answer"]> {

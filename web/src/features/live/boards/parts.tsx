@@ -69,7 +69,7 @@ export type StripLook = "warn" | "stop" | "split";
 export const Strip = ({ icon, look = [], children }: { icon: IconName; look?: StripLook[]; children: ReactNode }) => <p className={cx(css.strip, ...look.map((x) => css[x]))} data-strip={look.join(" ")}><Icon name={icon} size={22} /><span>{children}</span></p>;
 export const Label = ({ big, children }: { big?: boolean; children: ReactNode }) => <p className={cx(css.label, big && css.big)}>{children}</p>;
 /** The stop in big letters. Long German words get smaller letters and a hyphen, never a cut in the middle. */
-export const StopName = ({ name }: { name: string }) => <p className={cx(css.stopname, /[^\s-]{13}/.test(name) && css.long)} lang="de">{name}</p>;
+export const StopName = ({ name }: { name: string }) => <p className={cx(css.stopname, /[^\s-]{13}/.test(name) && css.long)} lang="de"><Breakable name={name} /></p>;
 export const Words = ({ say }: { say: Say | string }) => (typeof say === "string" ? <>{say}</> : <T {...say} />);
 
 /** One, or two next to each other (the likely one is wider). slim: below other things. stick: has to be seen without scrolling. */

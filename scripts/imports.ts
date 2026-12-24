@@ -30,6 +30,7 @@ export function problems(file: string, text: string): string[] {
     }
     return out;
   }
+  if (!test && /^(web|shared)\//.test(file)) for (const [, name] of text.matchAll(/(\.(?:toSorted|toReversed|toSpliced)\(|\bAbortSignal\.any\b)/g)) say(`${name} is missing on older phones (iPhones before iOS 16 or 17)`);
   for (const m of text.matchAll(/(?:^|\n)\s*(?:import|export)\s+([^"';]*?\sfrom\s+)?["']([^"']+)["']|\bimport\(\s*["']([^"']+)["']\s*\)/g)) {
     const clause = m[1] ?? "", name = m[2] ?? m[3] ?? "";
     if (!name.startsWith(".")) continue;

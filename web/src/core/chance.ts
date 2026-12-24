@@ -61,12 +61,12 @@ export function listQuestion(trips: Trip[], query: Query | null, at = now()): Ah
   const open = trips.filter((x) => !isCancelled(x) && !x.chance && isRide(firstRide(x)));
   if (!query?.to?.place || query.arriveBy || !open.length || Date.parse(query.time || "") > at + 2 * MIN) return null;
   const walkTo = (x: Trip) => walkMinutes(x.legs.slice(0, x.legs.indexOf(firstRide(x))));
-  const near = open.toSorted((a, b) => walkTo(a) - walkTo(b))[0]!, stop = firstRide(near).fromStopId;
+  const near = [...open].sort((a, b) => walkTo(a) - walkTo(b))[0]!, stop = firstRide(near).fromStopId;
   if (!stop || walkTo(near) > 10) return null;
   const goals = new Map<string, AheadGoal>();
   for (const x of open) {
     const ride = firstRide(x), id = stopOnly(ride.toStopId);
     if (stopOnly(ride.fromStopId) === stopOnly(stop) && id && !goals.has(id)) goals.set(id, { stopId: ride.toStopId, rest: restAfter(x.legs, x.legs.indexOf(ride)) });
   }
-  return { stopId: stop, goals: [...goals.values()], walk: walkTo(near) * 60, end: open.map((x) => x.end).toSorted()[0]!, skip: open.map((x) => firstRide(x).tripId), to: query.to };
+  return { stopId: stop, goals: [...goals.values()], walk: walkTo(near) * 60, end: open.map((x) => x.end).sort()[0]!, skip: open.map((x) => firstRide(x).tripId), to: query.to };
 }

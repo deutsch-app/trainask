@@ -5,6 +5,7 @@ import type { Ride } from "../../../../../shared/contracts.ts";
 import { short, towards } from "../../../core/format.ts";
 import { hm } from "../../../core/time.ts";
 import { stopWord, stopWordInline, trackMoved, trackText } from "../../../core/transport.ts";
+import { Breakable } from "../../../ui/Breakable.tsx";
 import { cx } from "../../../ui/cx.ts";
 import { Fill } from "../../../ui/Fill.tsx";
 import { Icon } from "../../../ui/Icon.tsx";
@@ -59,7 +60,7 @@ export function Onboard({ b }: { b: BoardOf<"onboard"> }) {
     <>
       <Arriving ride={ride} />
       <Main>
-        <Fact big={b.stops} unit={t("b.stops", { n: b.stops })}><Fill k="b.getOffAt" v={{ stop: <strong lang="de">{ride.to}</strong> }} /></Fact>
+        <Fact big={b.stops} unit={t("b.stops", { n: b.stops })}><Fill k="b.getOffAt" v={{ stop: <strong lang="de"><Breakable name={ride.to} /></strong> }} /></Fact>
         <Sign word="min" value={String(b.minutes)} />
       </Main>
       <Belt ride={ride} stops={b.stops} of={b.of} />

@@ -1,4 +1,5 @@
 /* The pieces of a board (parts.tsx). The display itself with its colours: ../LiveBoard.module.css */
+.to,.stopname,.label,.due{hyphenate-limit-chars:13 4 4} /* "Dom/Römer" and "Warte" go to the next line as a whole */
 .top{display:flex;align-items:center;gap:10px;min-height:48px;padding-left:36px;font-size:1.1875rem;font-weight:600;line-height:1.15}
 .top>:first-child:not(.to){min-height:34px;font-size:1.3125rem}
 .to{flex:1;overflow-wrap:break-word;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;hyphens:auto}
@@ -14,7 +15,7 @@
 .num{display:flex;align-items:baseline;gap:9px;line-height:.86;font-family:var(--num);font-variant-numeric:tabular-nums}
 .num b{flex:none;font-size:min(5.75rem,27vw);font-weight:700;letter-spacing:-.02em}.num>span{font-size:2rem;font-weight:600}
 .label{margin-top:10px;font-size:1.25rem;line-height:1.2}
-.label,.big,.due,.strip>span{overflow-wrap:break-word;hyphens:auto}.strip>span{min-width:0}
+.label,.big,.due,.strip>span{overflow-wrap:break-word}:is(.label,.due) [lang=de]{hyphens:auto}.strip>span{min-width:0}
 .big{margin-top:12px;font-size:1.6875rem;font-weight:700;line-height:1.2}
 .cost{margin-top:12px;font:700 1.6875rem/1.2 var(--num)}
 .due{display:block;margin-top:6px;font-size:1.0625rem;font-weight:500;line-height:1.3}

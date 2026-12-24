@@ -16,7 +16,7 @@ type What = { is: "trip"; trip: Trip } | { is: "gone"; dep: CancelledDeparture }
 export type Row = { key: string } & What;
 /** Connections, with the cancelled departures at their time in between. trips: inOrder. */
 export function rowsOf(trips: Trip[], cancelled: CancelledDeparture[]): Row[] {
-  const waiting = cancelled.toSorted((a, b) => Date.parse(a.planned) - Date.parse(b.planned)), out: Row[] = [], used = new Map<string, number>();
+  const waiting = [...cancelled].sort((a, b) => Date.parse(a.planned) - Date.parse(b.planned)), out: Row[] = [], used = new Map<string, number>();
   const add = (key: string, what: What) => {
     const n = used.get(key) ?? 0;
     used.set(key, n + 1);

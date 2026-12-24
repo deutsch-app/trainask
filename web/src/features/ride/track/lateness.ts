@@ -6,7 +6,7 @@ import type { OnTrack, RideMemory } from "./memory.ts";
 
 /** How much later than its live times, in ms, and how far off that can be between two stops. */
 function lateness(track: OnTrack[], sh: Shape): { by: number; blur: number } {
-  const list = track.map((x) => x.t - timeAt(sh, x.along)).toSorted((a, b) => a - b), at = timeAt(sh, track.at(-1)!.along);
+  const list = track.map((x) => x.t - timeAt(sh, x.along)).sort((a, b) => a - b), at = timeAt(sh, track.at(-1)!.along);
   // times are only known at the stops; in between, trains are faster and slower than the average
   return { by: list[list.length >> 1]!, blur: Math.min(...sh.marks.map((k) => Math.abs(k.t - at))) * 0.15 };
 }

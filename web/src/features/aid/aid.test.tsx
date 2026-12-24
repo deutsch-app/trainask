@@ -140,6 +140,59 @@ test("without location: a stop by name, and a chip from your trip", async () => 
   await waitFor(() => expect(server.calls.find((c) => c.route === "/api/ask")?.body.text).toBe("von Langen nach Langen"));
 });
 
+test("the stop you typed is found although the answer is slower than the next look around", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  begin();
+  rideStore.begin({ trips: [trip([{ ...train, fromStopId: "" }])], sel: 0, query: answers.query });
+  let reply = (_: typeof answers.ask) => {};
+  const server = serve({ "/api/departures": answers.departures, "/api/ask": () => new Promise((done) => { reply = done; }) });
+  await show(() => openAid("other"));
+  fireEvent.change(await screen.findByLabelText(/Ohne Standort/), { target: { value: "Langen" } });
+  fireEvent.click(screen.getByRole("button", { name: "Abfahrten zeigen" }));
+  expect(screen.getByRole("button", { name: "Abfahrten zeigen …" })).toBeTruthy();
+  await act(() => vi.advanceTimersByTimeAsync(11_000));
+  await act(async () => reply(answers.ask));
+  await waitFor(() => expect(server.asked("/api/departures")).toHaveLength(1));
+  expect(await screen.findByRole("button", { name: "Abfahrten zeigen" })).toBeTruthy();
+  vi.useRealTimers();
+});
+test("odd answers are no lists: nothing breaks", async () => {
+  const errors = vi.spyOn(console, "error");
+  begin(); here();
+  serve({ "/api/departures": {} as never, "/api/detect": {} as never, "/api/switch": {} as never });
+  await show(() => openAid("other"));
+  await screen.findByText("In deiner Nähe finde ich gerade kein Fahrzeug.");
+  await act(() => boardVehicle(picked));
+  await screen.findByRole("alert");
+  expect(errors).not.toHaveBeenCalled();
+});
+test("the minutes in the list go on counting", async () => {
+  begin(); here();
+  const row = { ...answers.departures.departures[0]!, dep: at(5), planned: at(5), cancelled: false };
+  serve({ "/api/detect": "offline", "/api/departures": { stop: "Schule", departures: [row] } });
+  await show(() => openAid("other"));
+  await screen.findByText("5 min");
+  act(() => setClock({ at: NOW + 4 * 60_000, rate: 0 }));
+  await screen.findByText("1 min");
+});
+test("'No, show others' really looks for others", async () => {
+  begin(); here();
+  serve({ "/api/detect": { sure: false, candidates: [{ ...first!, tripId: "x1" }] }, "/api/departures": answers.departures });
+  await show(() => openAid("other", [{ ...first!, tripId: "x1" }]));
+  fireEvent.click(screen.getByRole("button", { name: "Nein, andere zeigen" }));
+  await screen.findByText(/^Abfahrten: /);
+});
+test("closed, and the button that opened it is gone: the focus goes to the board", async () => {
+  begin();
+  const board = document.createElement("div"), button = document.createElement("button");
+  board.id = "board"; board.tabIndex = -1; document.body.append(board, button); button.focus();
+  await show(() => openAid("help"));
+  button.remove();
+  act(closeAid);
+  expect(document.activeElement).toBe(board);
+  board.remove();
+});
+
 const picked = { tripId: "h1", line: "H", mode: "BUS" as const, headsign: "Kleyerstraße", stopId: "s", stop: "Schule", planned: at(3), dep: at(4) };
 test("planning on: the same journey changes the trip, another one starts it anew", async () => {
   const change = vi.spyOn(rideEngine, "change"), start = vi.spyOn(rideEngine, "start"), send = vi.spyOn(rideEngine, "send");

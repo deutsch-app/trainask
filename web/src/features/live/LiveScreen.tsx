@@ -16,6 +16,7 @@ import { rideEngine, useRideInfo, type BackupView, type NextView, type SenseView
 import { shareArrival, Timeline } from "../trip/index.ts";
 import { Pocket } from "./Pocket.tsx";
 import { Switches } from "./Switches.tsx";
+import { useFocusKept } from "./useFocusKept.ts";
 import "./tokens.css";
 import css from "./LiveScreen.module.css";
 
@@ -59,12 +60,12 @@ function Whole({ current }: { current: number }) {
 }
 
 export function LiveScreen() {
-  const t = useT(), view = useRideInfo((s) => s.view), pocket = useRideInfo((s) => s.pocket);
+  const t = useT(), kept = useFocusKept(), view = useRideInfo((s) => s.view), pocket = useRideInfo((s) => s.pocket);
   const phone = useIsPhone(), lying = useMedia(LYING), low = useMedia(LOW);
   if (!view) return null;
   const { sense, last, backup, next, over, riding, trip } = view, bar = phone && !over;
   return (
-    <div className={css.live}>
+    <div {...kept} className={css.live}>
       {sense && <Sense sense={sense} />}
       {last && <p className={css.last}><Icon name="clock" size={22} /><span>{t("ms.last", { time: hm(last) })}</span></p>}
       {backup && <Backup backup={backup} />}

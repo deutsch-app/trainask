@@ -16,6 +16,10 @@ async function save(cache: Cache, file: string): Promise<void> {
   const known = hashed(file) ? await caches.match(file, { ignoreVary: true }) : undefined;
   const answer = known ?? await fetch(file, hashed(file) ? {} : { cache: "no-cache" });
   if (!answer.ok) throw new Error(`${file}: ${answer.status}`);
+  if (file === "/") { // while the host changes versions this may still be the old page: its scripts will be gone soon
+    const script = (await answer.clone().text()).match(/<script[^>]*\ssrc="([^"]+)"/)?.[1];
+    if (!script || !FILES.includes(script)) throw new Error("/: another version");
+  }
   await cache.put(file, answer);
 }
 const saved = async (file: string | Request) => (await caches.open(CACHE)).match(file, { ignoreVary: true });

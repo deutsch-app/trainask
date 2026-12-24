@@ -8,7 +8,7 @@ import { useView } from "../../app/stores/view.ts";
 import { isRealTime, now } from "../../core/clock.ts";
 import { brokenRide, measured, pastStop } from "../../core/moving.ts";
 import { iconOf, isRide, isWalk, rideAfter } from "../../core/transport.ts";
-import { tripKey } from "../../core/trip.ts";
+import { sameTrip, tripKey } from "../../core/trip.ts";
 import type { Where } from "../../core/where.ts";
 import { say } from "../../ui/say.ts";
 import { buzz } from "../../ui/toast.ts";
@@ -23,7 +23,7 @@ import { startChecks, stopChecks } from "./look/checks.ts";
 import { lastConnection } from "./look/last.ts";
 import { lookAhead, wayAhead } from "./look/overtake.ts";
 import { firstWay, forgetWay, needWay, nextOne } from "./look/ways.ts";
-import { atSpot, gpsFresh, inVehicle, lastMetres, moreTime, sample } from "./look/you.ts";
+import { atSpot, gpsFresh, inVehicle, lastMetres, mayBeWalking, moreTime, sample } from "./look/you.ts";
 import { pocketTrouble, resetMoments, ringAll, runNudge } from "./moments.ts";
 import { backupNow, guessNow, nextNow, onFoot, pocketNow, railNow, senseNow, wrongNow } from "./panel.ts";
 import { saveRide } from "./saved.ts";
@@ -34,7 +34,7 @@ import type { Board } from "./view.ts";
 
 const MIN = 60_000, CLOSE = 10 * MIN;            // real time after arriving: then the trip ends by itself
 const LOOK = 120_000;                            // real time between two looks which vehicle this is
-const SLEPT = 90_000, GPS_WAKES = 4000;          // the phone slept: when you open the app, GPS needs a moment as well
+const SLEPT = 90_000, GPS_WAKES = 6000, GPS_SLOW = 30_000;          // the phone slept: when you open the app, GPS needs a moment as well
 
 export const tracker = createTracker(), alerts = createAlerts();
 export const save = (): void => saveRide(tracker.serialize(), alerts.serialize());
@@ -44,6 +44,8 @@ let mem = { ...START };
 let close = () => {};
 /** A trip begins. over: end it, you arrived long ago. */
 export function resetTick(over: () => void): void { mem = { ...START }; close = over; resetMoments(); }
+/** After a reload in the middle of a ride: GPS needs a moment. */
+export function gpsComes(): void { mem.awakeAt = Date.now(); }
 /** You look at the live screen again: say and show the situation once more. */
 export function sayAgain(): void { mem.situation = ""; }
 
@@ -66,7 +68,7 @@ function reachedNow(trip: Trip, where: Where): string | null {
 }
 function hasArrived(trip: Trip, where: Where): boolean {
   if (where.state !== "done") return false;
-  return useRide.getState().arrived || !lastMetres(trip) || now() > Date.parse(trip.end) + 10 * MIN; // stays, even if you walk on
+  return useRide.getState().arrived || (!lastMetres(trip) && !mayBeWalking(trip)) || now() > Date.parse(trip.end) + 10 * MIN; // stays, even if you walk on
 }
 
 /** Another way is worth loading when something broke, or when a change may have been missed. */
@@ -80,19 +82,20 @@ function lookForWays(trip: Trip, where: Where, bad: number, board: Board): void 
 }
 
 /** In some other vehicle, or it skipped a stop: a quiet look which one this is. Only a sure answer is worth a question. */
-async function whichVehicle(mine: string): Promise<void> {
+async function whichVehicle(): Promise<void> {
   const { trail } = useMe.getState(), trip = liveTrip();
   if (!trail.length || !trip || !isRealTime()) return;
   try {
     const { sure, candidates } = await api.detect({ fixes: trail, prefer: trip.legs.map((l) => l.tripId).filter(Boolean) }), [first] = candidates;
-    if (sure && first && first.tripId !== mine && liveTrip()) useRideInfo.setState((s) => ({ other: { n: (s.other?.n ?? 0) + 1, list: candidates } }));
+    const live = liveTrip(), li = useRide.getState().where?.li ?? -1; // as it is now: you may have changed trains meanwhile
+    if (sure && first && sameTrip(live, trip) && first.tripId !== live?.legs[li]?.tripId) useRideInfo.setState((s) => ({ other: { n: (s.other?.n ?? 0) + 1, list: candidates } }));
   } catch { /* the next look comes */ }
 }
 function doubts(ride: Ride, where: Where): void {
   const driving = where.offRoute && where.movedAs === "vehicle" && !pastStop(where) && Date.now() - mem.looked > LOOK, doubted = !!where.doubt && mem.doubted !== ride.tripId;
   if (driving) mem.looked = Date.now();
   if (doubted) mem.doubted = ride.tripId;
-  if (driving || doubted) void whichVehicle(ride.tripId);
+  if (driving || doubted) void whichVehicle();
 }
 
 /** You're there: no more requests, sensors or bright screen. Taken back if you turn out to be still riding. */
@@ -143,7 +146,7 @@ function look(): void {
   const mine = raw.legs[seen.li], next = trip.legs[rideAfter(trip.legs, seen.li)];
   const metersLeft = riding && mine && isRide(mine) && (seen.progress ?? 0) > 0 ? (1 - seen.progress!) * rideLine(mine).total : null;
   const was = useRide.getState(), { stage, moved, events } = wakingUp() ? { stage: was.where?.stage, moved: was.where?.moved, events: [] }
-    : alerts.update({ legs: trip.legs, where: seen, now: now(), fresh: gpsFresh(30), speed: useMe.getState().speeds.moving, metersLeft });
+    : alerts.update({ legs: trip.legs, where: seen, now: now(), fresh: gpsFresh(30), soon: Date.now() - mem.awakeAt < GPS_SLOW, speed: useMe.getState().speeds.moving, metersLeft });
   const told = ringAll(alerts, events, trip, seen);
   const where: Where = { ...seen, stage, moved, ringing: isRinging(), risk: riding && !!next && isRide(next) && !!next.risk };
   const reached = reachedNow(trip, where);

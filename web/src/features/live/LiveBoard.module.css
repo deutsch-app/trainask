@@ -27,7 +27,7 @@
 .awake{position:sticky;bottom:-16px;z-index:1;margin:0 calc(-1*var(--pad)) -16px;padding:0 var(--pad) 16px;background:linear-gradient(transparent,rgb(var(--night)/.55) 30%)}
 .yellow .awake{background:linear-gradient(transparent,var(--lb-lit-2) 30%)}
 
-@media (max-width:860px){.done{max-height:84dvh}}
+.done{max-height:84dvh}
 /* short phones: the map and the panel give way first, so that every button of the board is in view */
 @media (max-height:700px) and (max-width:860px){.board:not(.done){max-height:80dvh}}
 @media (max-height:620px){

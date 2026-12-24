@@ -1,10 +1,11 @@
 // The pieces every board is made of: top line, big number, platform sign, a line of text, big buttons.
 
-import { Fragment, useLayoutEffect, useRef, type ReactNode } from "react";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
 import type { Iso, Ride } from "../../../../../shared/contracts.ts";
 import { short, towards } from "../../../core/format.ts";
 import { hm, lateLook, mins } from "../../../core/time.ts";
 import { stopWord, trackMoved, trackText } from "../../../core/transport.ts";
+import { Breakable } from "../../../ui/Breakable.tsx";
 import { cx } from "../../../ui/cx.ts";
 import { Icon, type IconName } from "../../../ui/Icon.tsx";
 import { LineBadge } from "../../../ui/signs.tsx";
@@ -14,9 +15,6 @@ import { rideEngine, type RideCommand, type Say, type Until } from "../../ride/i
 import css from "./board.module.css";
 
 type Vehicle = Pick<Ride, "line" | "mode" | "headsign" | "tripId"> & Partial<Pick<Ride, "last" | "to">>;
-
-/** "Frankfurt(Main)Hbf" has no place to break: it gets one at each bracket, else the narrow line would cut it off. */
-export const Breakable = ({ name }: { name: string }) => <>{name.split(/(?=\()|(?<=\))/).map((part, i) => <Fragment key={i}>{i > 0 && <wbr />}{part}</Fragment>)}</>;
 
 /** Line sign, direction, and on the right a time. */
 export const Top = ({ ride, children }: { ride: Vehicle; children?: ReactNode }) => (

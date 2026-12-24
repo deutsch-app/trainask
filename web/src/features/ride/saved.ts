@@ -11,13 +11,13 @@ import { readMemory } from "./track/memory.ts";
 
 const MIN = 60_000;
 /** reached: the arrival measured by GPS, for a reload on the last screen */
-type Kept = SavedRide & { reached?: Iso | null };
+type Kept = SavedRide & { reached?: Iso | null; arrived?: boolean };
 
 export function saveRide(tracker: TrackerSaved, alarms: AlertsSaved): void {
-  const { run, alt, promise, norun, reached } = useRide.getState(), trip = liveTrip();
+  const { run, alt, promise, norun, reached, arrived } = useRide.getState(), trip = liveTrip();
   if (!run || !trip || practice()) return;       // a practice ride is never kept
   const backup = nextOne()?.trip;                // the way out if you miss it survives a reload too
-  const kept: Kept = { trip, ...(backup && { backup }), alt: alt && "trips" in alt ? { ...alt, trips: alt.trips.slice(0, 1) } : null, query: run.query, tracker, alarms, promise, norun, reached };
+  const kept: Kept = { trip, ...(backup && { backup }), alt: alt && "trips" in alt ? { ...alt, trips: alt.trips.slice(0, 1) } : null, query: run.query, tracker, alarms, promise, norun, reached, arrived };
   storage.set("liveTrip", kept);
 }
 /** The practice ride leaves the real one alone. */

@@ -10,10 +10,11 @@
 @keyframes flash{0%,30%{opacity:.9}to{opacity:0}}
 
 .main{display:flex;align-items:flex-end;gap:14px;margin-top:10px}
-.fact,.main>.big{flex:1}
+.fact,.main>.big{flex:1;min-width:0}
 .num{display:flex;align-items:baseline;gap:9px;line-height:.86;font-family:var(--num);font-variant-numeric:tabular-nums}
 .num b{flex:none;font-size:min(5.75rem,27vw);font-weight:700;letter-spacing:-.02em}.num>span{font-size:2rem;font-weight:600}
 .label{margin-top:10px;font-size:1.25rem;line-height:1.2}
+.label,.big,.due,.strip>span{overflow-wrap:break-word;hyphens:auto}.strip>span{min-width:0}
 .big{margin-top:12px;font-size:1.6875rem;font-weight:700;line-height:1.2}
 .cost{margin-top:12px;font:700 1.6875rem/1.2 var(--num)}
 .due{display:block;margin-top:6px;font-size:1.0625rem;font-weight:500;line-height:1.3}

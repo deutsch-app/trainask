@@ -21,7 +21,7 @@ export function ringAll(alerts: Alerts, events: AlertEvent[], trip: Trip, where:
       if (where.ask || where.doubt) text = plain("al.if", { line: ride.line, text }); // not sure it's your train: ring all the same, someone asleep can't answer
     }
     if (e.kind !== "ready") void device.notify(e.kind, e.id, text);
-    if (!ring(e.kind, text)) alerts.again(e);    // no sound yet: once more with the next look
+    if (!ring(e.kind, text, e.kind === "track" ? `${e.id}>${e.to}` : e.id)) alerts.again(e);    // no sound yet: once more with the next look
   }
   return text;
 }
@@ -30,7 +30,7 @@ let upset = "";                                  // the trouble you know about
 /** In the pocket something new went wrong: that has a sound of its own, once per reason. What was wrong before stays quiet. */
 export function pocketTrouble(why: string, pocket: boolean): void {
   if (!pocket || !why) upset = why;
-  else if (why !== upset && ring("trouble", why)) upset = why;
+  else if (why !== upset && ring("trouble", why, why)) upset = why;
 }
 
 let mood = "", nudged = 0;

@@ -50,13 +50,13 @@ export function StationBoard({ at }: StationProps) {
   const [still, setStill] = useState(() => !!useStation.getState().data);
   useEffect(() => setStill(false), []);
   // the button you were on is gone (its platform is no longer free, its train has left): the focus goes to the station's name
-  const root = useRef<HTMLElement>(null), title = useRef<HTMLButtonElement>(null), inside = useRef(false);
+  const title = useRef<HTMLButtonElement>(null), inside = useRef(false);
   useLayoutEffect(() => {
     if (inside.current && document.activeElement === document.body) title.current?.focus({ preventScroll: true });
   }, [picture]);
 
   return (
-    <section ref={root} className={cx(css.station, loading && css.loading, !data?.trains.length && css.nothing)} aria-label={t("st.title")}
+    <section className={cx(css.station, loading && css.loading, !data?.trains.length && css.nothing)} aria-label={t("st.title")}
       onFocus={() => { inside.current = true; }} onBlur={() => { inside.current = false; }}>
       <header className={css.head}>
         <button ref={title} type="button" className={css.name} onClick={() => setChoosing(true)}>

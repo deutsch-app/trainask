@@ -3,8 +3,11 @@
 import { storage } from "../core/storage.ts";
 
 const MINUTE = 60_000;
-/** Nothing would be lost by loading the page again: no trip is running and nothing is half typed. Results come back by themselves. */
-const calm = () => !storage.get("liveTrip") && ![...document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("input:not([type=checkbox],[type=radio]),textarea")].some((x) => x.value.trim() && x.value !== x.defaultValue);
+/** Nothing would be lost by loading the page again: no trip is running and nothing is typed. Results come back by themselves. */
+const calm = () => !storage.get("liveTrip") && ![...document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("input:not([type=checkbox],[type=radio]),textarea")].some((x) => x.value.trim());
+
+/** The file this page was started with: it stands for its version. */
+const ownScript = () => { const src = document.querySelector<HTMLScriptElement>("script[type=module][src]")?.src; return src ? new URL(src).pathname : null; };
 
 /** After the page has loaded. A browser that can't do it, or doesn't want to: the app works all the same. */
 export function keepOffline(): void {
@@ -14,14 +17,18 @@ export function keepOffline(): void {
   // a part of this version is gone from the server: get the new one. Not twice in a row
   addEventListener("vite:preloadError", () => {
     const [entry] = performance.getEntriesByType("navigation") as PerformanceNavigationTiming[];
-    if (navigator.onLine && entry?.type !== "reload") location.reload();
+    if (calm() && navigator.onLine && entry?.type !== "reload") location.reload();
   });
 }
 
 async function register(): Promise<void> {
   const reg = await navigator.serviceWorker.register("/sw.js");
   let asked = false, checked = Date.now(), away: ReturnType<typeof setTimeout> | undefined;
-  navigator.serviceWorker.addEventListener("controllerchange", () => { if (asked) location.reload(); });
+  navigator.serviceWorker.addEventListener("controllerchange", async () => {
+    if (asked) return location.reload();
+    const script = ownScript(); // another tab changed the version: this one's files are no longer saved
+    if (script && document.hidden && calm() && !(await caches.match(script))) location.reload();
+  });
 
   /** The new version, if it is ready and this is a good moment. */
   const change = () => {
@@ -31,8 +38,8 @@ async function register(): Promise<void> {
   };
   /** This page may be the new version already (it came from the network): then the worker takes over unnoticed. */
   const same = () => {
-    const script = document.querySelector<HTMLScriptElement>("script[type=module][src]")?.src;
-    if (script) reg.waiting?.postMessage({ script: new URL(script).pathname });
+    const script = ownScript();
+    if (script) reg.waiting?.postMessage({ script });
   };
   const watch = (worker: ServiceWorker | null) => worker?.addEventListener("statechange", () => { if (worker.state === "installed" && reg.waiting) same(); });
   watch(reg.installing);

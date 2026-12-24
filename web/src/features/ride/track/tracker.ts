@@ -181,12 +181,14 @@ export function createTracker(): Tracker {
     }
     skipAhead(legs, you);
 
-    const mine = m, at = lookAtRide(you, rideAt(legs, mine.li), mine), there = reachStop(mine, you, at);
+    const mine = m, ride = rideAt(legs, mine.li), drawn = shapeOf(ride).line.length > 1;
+    if (!drawn) Object.assign(you, { here: null, isNew: false }); // nobody knows where it runs: as without GPS, by the timetable
+    const at = lookAtRide(you, ride, mine), there = reachStop(mine, you, at);
     learn(mine, you, at);
     const ridden = mine.hits >= 2 && at.pr ? at.pr.along - mine.hitAlong : 0;
     if (stillMissed(mine, you, at, ridden)) return say(you, "missed", mine.li, { sure: true, offRoute: mine.left });
-    decideAboard(mine, you, at, ridden, everGps);
-    if (!mine.aboard) return whileWaiting(mine, you, at, there, everGps);
+    decideAboard(mine, you, at, ridden, everGps && drawn);
+    if (!mine.aboard) return whileWaiting(mine, you, at, there, everGps && drawn);
 
     const where = whileRiding(legs, mine, you, at);
     if (where !== "over") return where;

@@ -16,6 +16,7 @@ import { Act, Acts } from "./boards/parts.tsx";
 import { Alight, Onboard, Ready } from "./boards/Riding.tsx";
 import { Run } from "./boards/Run.tsx";
 import { Broken, Calm, CatchUp, Look, Missed, Past } from "./boards/Trouble.tsx";
+import { useFocusKept } from "./useFocusKept.ts";
 import "./tokens.css";
 import css from "./LiveBoard.module.css";
 
@@ -49,20 +50,6 @@ const LOOK: Partial<Record<BoardView["board"], string | undefined>> = { alight: 
 function Track({ ride }: { ride: Ride }) {
   const trains = useMemo(() => [ride], [ride]), near = useTick(() => Date.parse(ride.dep) - now() <= railSpan() * 60_000);
   return near ? <div className={css.rail} aria-hidden="true"><div><Rail trains={trains} /></div></div> : null;
-}
-
-/** The button you just used is gone: the focus goes to what the board says now, not to the top of the page. */
-function useFocusKept() {
-  const el = useRef<HTMLDivElement>(null), last = useRef<HTMLElement | null>(null);
-  useLayoutEffect(() => {
-    const had = last.current;
-    if (!had || had.isConnected) return;
-    last.current = null;
-    if (document.activeElement && document.activeElement !== document.body) return;
-    const again = el.current?.querySelector<HTMLElement>(`[data-do="${had.dataset.do ?? ""}"]`);
-    (again ?? el.current?.closest<HTMLElement>("#board"))?.focus({ preventScroll: true });
-  });
-  return { ref: el, onFocus: (e: React.FocusEvent<HTMLElement>) => { last.current = e.target; }, onBlur: (e: React.FocusEvent<HTMLElement>) => { if (e.target.isConnected && document.hasFocus()) last.current = null; } };
 }
 
 export function LiveBoard() {

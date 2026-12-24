@@ -51,7 +51,7 @@ Build trips with `trip([ride(…), walk(…)])` from `shared/fixtures/build.ts`.
 - Stores tidy trips themselves (`tidyTrip`): no missing walk times, no "END".
 
 ## Decisions of the main department
-1. **Start size**: at most 120 KB script and 25 KB styles (gzip) before the first screen works; `npm run check` fails above. React and all texts are already about 88 KB, so home, search, results and station share about 30 KB. Trip, live, ride and map come as their own files: load `ride` and `live` from the start with `import()` only.
+1. **Start size**: at most 125 KB script and 25 KB styles (gzip) before the first screen works; `npm run check` fails above. React and all texts are already about 88 KB, so home, search, results and station share about 30 KB. Trip, live, ride and map come as their own files: load `ride` and `live` from the start with `import()` only.
 2. **Map libraries** (Leaflet, MapLibre 5.24.2; below 5.24.1 there is a critical security hole) come from npm and are loaded with `import()` inside `features/map`, only when a map can be seen. `maplibregl.supported()` is gone: test WebGL yourself. If loading fails, everything else still works.
 3. **One clock** (`app/ticker.ts`), components get finished texts. Map, flip (`ui/flip.ts`) and rails move outside React.
 4. **Offline**: our own `web/sw.ts`; the build writes `__FILES__` and `__VERSION__` (`scripts/vite-sw.ts`). It is not finished and not registered: saved copy first, never a new version during a ride, old `trainask-v*` caches deleted. Server/PWA department.

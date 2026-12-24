@@ -10,7 +10,7 @@ const BUZZ: Record<Tune, number[]> = { ready: [120, 90, 120], off: [200, 100, 20
 const AGAIN = 3500, MOST = 200;                  // "Wake me": every 3.5 s; after 200 times nobody is there
 
 let ringing = false, ringTimer: ReturnType<typeof setInterval> | undefined, talk: ReturnType<typeof setTimeout> | undefined;
-let muted: Tune | "" = "";                       // it already buzzed for this, only the sound is still missing
+const muted = new Set<string>();                 // it already buzzed for these, only the sound is still missing
 
 const setting = () => useSettings.getState();
 /** The voice comes after the chime. */
@@ -27,17 +27,20 @@ export function hush(): void {
   ringing = false;
   device.hush();
 }
+/** You tapped something: quiet, and what comes next buzzes again. */
+export function answered(): void { hush(); muted.clear(); }
 /** The trip is over. */
-export function silence(): void { hush(); muted = ""; device.sleepSound(); }
+export function silence(): void { hush(); muted.clear(); device.sleepSound(); }
 
 /**
  * One of the moments. With "Wake me", get ready and get off repeat until you tap.
- * False: the chime should sound but can't yet (after a reload before the first tap, during a call): try again with the next look.
+ * id: what it is about, so each of two waiting alarms buzzes once. False: the chime should sound but can't yet (after a reload before the first tap, during a call): try again with the next look.
  */
-export function ring(kind: Tune, text: string): boolean {
+export function ring(kind: Tune, text: string, id = ""): boolean {
   const heard = !setting().sound || device.chime(kind), stop = kind === "ready" || kind === "off";
-  if (!heard && muted === kind) return false;
-  muted = heard ? "" : kind;
+  const key = `${kind}|${id}`;
+  if (!heard && muted.has(key)) return false;
+  if (heard) muted.delete(key); else muted.add(key);
   if (stop) hush();
   if (stop && setting().wake) {
     let n = 0, loud = 0;

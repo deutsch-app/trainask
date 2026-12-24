@@ -117,6 +117,16 @@ test("the button you pressed is gone: the focus goes to the board; a button that
   put({ ...EXAMPLES.missed!, board: { ...BOARDS.missed, other: { is: "loading" } } });
   expect(document.activeElement).toBe(on);
 });
+test("a button of the panel or the bar is gone: the focus goes to the board too", () => {
+  for (const name of [/^If you miss it/, "Help"]) {
+    put(SPECIAL.headingBackup!);
+    render(<All />);
+    screen.getByRole("button", { name }).focus();
+    put(EXAMPLES.arrived!);
+    expect(document.activeElement?.id).toBe("board");
+    cleanup();
+  }
+});
 test("arrived: first the planned time, then it flips to the real one", async () => {
   vi.useFakeTimers();
   put(EXAMPLES.arrived!);

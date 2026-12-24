@@ -18,7 +18,7 @@ import type { AlertsSaved, Promised, TrackerSaved } from "../../core/where.ts";
 import { buzz, toast } from "../../ui/toast.ts";
 import { device } from "../device/index.ts";
 import { setMeIcon, showGuess } from "../map/index.ts";
-import { hush, silence } from "./alarm.ts";
+import { answered, silence } from "./alarm.ts";
 import { mayRun, resetBefore } from "./boards/before.ts";
 import { clearInfo, useRideInfo } from "./info.ts";
 import { check, checkSoon, startChecks, stopChecks } from "./look/checks.ts";
@@ -28,7 +28,7 @@ import { loadSplits } from "./look/splits.ts";
 import { backOnline, firstWay, forgetWay, loadWays, nextOne, startWays } from "./look/ways.ts";
 import { inVehicle, moreTime, sample } from "./look/you.ts";
 import { forgetRide, savedRide } from "./saved.ts";
-import { alerts, resetTick, save, sayAgain, tick, tracker } from "./tick.ts";
+import { alerts, gpsComes, resetTick, save, sayAgain, tick, tracker } from "./tick.ts";
 
 /** What you can tell the engine by tapping. Every answer also means "I'm awake". */
 export type RideCommand =
@@ -75,10 +75,10 @@ function listen(): void {
 }
 function stopListening(): void { for (const stop of stops) stop(); stops = []; }
 
-type Carried = Partial<Pick<RideStore, "promise" | "norun" | "tryRun" | "reached" | "alt">>;
-interface How { tracker?: TrackerSaved | null; alarms?: AlertsSaved | null; aboard?: boolean; replace?: boolean }
+type Carried = Partial<Pick<RideStore, "promise" | "norun" | "tryRun" | "reached" | "arrived" | "alt">>;
+interface How { reloaded?: boolean; tracker?: TrackerSaved | null; alarms?: AlertsSaved | null; aboard?: boolean; replace?: boolean }
 /** Start, or go on, with this trip. carried: what stays from before. */
-function begin(run: Run, carried: Carried, { tracker: known, alarms, aboard = false, replace = false }: How): void {
+function begin(run: Run, carried: Carried, { tracker: known, alarms, aboard = false, replace = false, reloaded = false }: How): void {
   stopListening();
   tracker.reset();
   if (known) tracker.restore(known);
@@ -86,6 +86,7 @@ function begin(run: Run, carried: Carried, { tracker: known, alarms, aboard = fa
   if (alarms) alerts.restore(alarms);
   resetBefore();
   resetTick(() => end());
+  if (reloaded && known?.everGps) gpsComes();
   rideStore.begin(run, carried);
   startWays(tick, carried.alt ?? null);
   useRideInfo.setState({ other: null });
@@ -124,7 +125,7 @@ function resume(): boolean {
   try {
     const run: Run = { trips: [kept.trip, ...(kept.backup ? [kept.backup] : [])], sel: 0, query: kept.query };
     onScreen(run);
-    begin(run, { promise: kept.promise ?? null, norun: !!kept.norun, reached: kept.reached ?? null, alt: kept.alt ?? null }, { tracker: kept.tracker, alarms: kept.alarms });
+    begin(run, { promise: kept.promise ?? null, norun: !!kept.norun, reached: kept.reached ?? null, arrived: !!kept.arrived, alt: kept.alt ?? null }, { tracker: kept.tracker, alarms: kept.alarms, reloaded: true });
     return true;
   } catch { end(); return false; }               // broken data
 }
@@ -172,7 +173,7 @@ function send(command: RideCommand): void {
   const { run, where } = useRide.getState(), trip = liveTrip();
   if (!run || !trip) return;
   buzz();
-  hush();                                        // any answer means you're awake
+  answered();                                    // any answer means you're awake
   alerts.heard();
   switch (command) {
     case "aboard": case "missed": case "gone": tracker.answer(command, now()); forgetWay(); break;
@@ -195,7 +196,7 @@ function send(command: RideCommand): void {
 }
 function setPocket(on: boolean): void {
   if (!liveTrip() || on === useRideInfo.getState().pocket) return;
-  if (on) device.unlockSound(); else { hush(); alerts.heard(); } // you look at it again: that's an answer
+  if (on) device.unlockSound(); else { answered(); alerts.heard(); } // you look at it again: that's an answer
   useRideInfo.setState({ pocket: on });
   tick();
 }

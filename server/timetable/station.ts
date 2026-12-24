@@ -22,7 +22,7 @@ const known = new Map<string, string[]>(); // station -> platforms seen since th
 
 /** "4 A-C" -> platform "4", section "A-C"; "Bstg. 7" -> "7". Bus bays such as "4 Ost" keep their full name. */
 export function platformOf(track: string | undefined, kind: StationKind = "rail"): { track: string; section: string } {
-  const name = (track || "").trim().replace(/^(Bstg|Bussteig|Steig|Gleis|Gl|Pl)(\.\s*|\s+|(?=\d))(?=\S)/i, "");
+  const name = String(track || "").trim().replace(/^(Bstg|Bussteig|Steig|Gleis|Gl|Pl)(\.\s*|\s+|(?=\d))(?=\S)/i, "");
   const m = kind === "rail" && name.match(/^(\d+)\s*([A-Z](?:\s*[-–]\s*[A-Z])?)$/);
   return m ? { track: m[1], section: m[2].replace(/\s/g, "") } : { track: name, section: "" };
 }

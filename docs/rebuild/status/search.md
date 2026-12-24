@@ -47,9 +47,10 @@ Other old bugs fixed: an answer that isn't ours with status 200 (login page of a
 
 ## Needed from others
 - Main department: `device.watchLocation()` once at the start (`main.tsx`). Without it questions carry no position until you tap the location line.
-- Start size: at the time of our first build the start was 130 KB (limit 120), all departments together.
+- Start size: 126 KB script in the last build (limit 120), all departments together.
 
 ## Not checked
 - A real iPhone / Safari: the 3 px of the light layer, and that the keyboard really stays open after tapping a suggestion. Headless Chrome only showed that focus and cursor stay.
 - Real speech recognition (a made-up one in the tests), a real screen reader, large system text.
 - "Ask again after saving a key" with the real key panel.
+- Your address saved in another tab is known here only after a reload (addresses are read from `ui/myPlaces.ts`).

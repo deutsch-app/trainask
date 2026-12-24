@@ -16,7 +16,7 @@ import { wayAhead } from "./look/overtake.ts";
 import { firstWay, newRide, nextOne } from "./look/ways.ts";
 import { gpsFresh, inVehicle, moreTime } from "./look/you.ts";
 import { plain, sayMoved, sayText } from "./spoken.ts";
-import { alongAt, pointAt, shapeOf } from "./track/line.ts";
+import { pointAt, rideLine, shapeOf } from "./track/line.ts";
 import type { BackupView, Board, NextView, PocketView, SenseView } from "./view.ts";
 
 const RAIL = 20;                                 // minutes before departure the train comes into the picture
@@ -71,7 +71,7 @@ export function guessNow(trip: Trip, where: Where): Pos | null {
   const ride = trip.legs[where.li];
   if (!ride || !isRide(ride) || !inVehicle(where) || where.offRoute || gpsFresh(30)) return null;
   const shape = shapeOf(ride);
-  return shape.line.length ? pointAt(shape, alongAt(shape, now())) : null;
+  return shape.line.length ? pointAt(shape, rideLine(ride).alongAt(now())) : null; // with its stands at the stops
 }
 
 /** What went wrong, for the pocket: cancelled, broken change, missed, past your stop ("" = nothing). */

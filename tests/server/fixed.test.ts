@@ -10,6 +10,10 @@ import { toldBy } from "../../server/messages.ts";
 import { ask } from "../../server/routes/ask.ts";
 import { plan } from "../../server/timetable/routing.ts";
 import { findTrips } from "../../server/timetable/search.ts";
+import { ahead } from "../../server/routes/ahead.ts";
+import { refresh } from "../../server/routes/refresh.ts";
+import { readTripWithAI } from "../../server/understand/ai.ts";
+import { repairAIAnswer } from "../../server/understand/repair.ts";
 import { berlinMoment } from "../../server/understand/dates.ts";
 import { fake, forget } from "./help.ts";
 import { world } from "./world.ts";
@@ -143,4 +147,30 @@ test("connections far away in time don't share a plan by mistake", async () => {
   useWorld(asked);
   await Promise.all([plan("50,8", "50,8.2", { time: "2026-12-24T10:00:00Z" }), plan("50,8", "50,8.2", { time: "2026-12-24T10:01:00Z" }), plan("50,8", "50,8.2", { time: "2026-12-24T10:00:00Z" })]);
   expect(asked.length).toBe(2);
+});
+
+test("odd answers from the AI: read as well as possible, never a crash or a time that is lost", async () => {
+  const clock = (x: unknown) => repairAIAnswer({ to: "Mainz", clock: x }, "nach Mainz").clock;
+  expect(["08:30", 9, "9", "9 am", "9 pm", "12 am", "8.15", "18 Uhr", "25:70", "24:00", "soon", null, {}].map(clock)).toEqual(["08:30", "09:00", "09:00", "09:00", "21:00", "00:00", "08:15", "18:00", null, null, null, null, null]);
+  expect(repairAIAnswer({ to: "Mainz", arriveBy: "false", dticket: "false", early: 1e12, lateOk: -5 }, "nach Mainz")).toMatchObject({ arriveBy: false, dticket: false, early: 600, lateOk: 0 });
+  withAI();
+  for (const [said, read] of [['{"trips":{"to":"Mainz"}}', { to: "Mainz" }], ['{"trips":"x"}', {}], ['{"trips":5,"to":"Ulm"}', { to: "Ulm" }], ["[1,null]", { trips: [] }], ["no idea", {}]] as const) {
+    globalThis.fetch = fake(() => Response.json({ choices: [{ message: { content: said } }] }));
+    expect(await readTripWithAI("x", {}), said).toEqual(read);
+  }
+  globalThis.fetch = fake((url, o) => (url.startsWith("http://ai.test") ? Response.json({ choices: [{ message: { content: '{"trips":[{"to":"Mainz Hbf"},{"to":{"a":1}},{"to":"Köln Hbf"}]}' } }] }) : world()(url, o)));
+  expect(await ask({ text: "zwei ganz andere sachen bitte", lat: 49.87, lon: 8.63 })).toMatchObject({ choose: [{ to: "Mainz Hbf" }, { to: "Köln Hbf" }] });
+});
+
+test("empty entries in the timetable's lists are left out instead of costing the whole answer", async () => {
+  const w = world();
+  const holes = (x: unknown): unknown => (Array.isArray(x) ? [null, ...x.map(holes), null] : typeof x === "object" && x !== null ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, holes(v)])) : x);
+  globalThis.fetch = fake(async (url, o) => Response.json(holes(await (await w(url, o)).json())));
+  const { trips } = await refresh({ from: { place: "49.8728,8.6303" }, to: { place: "50.0013,8.2589" }, time: "2026-12-24T14:00:00Z" });
+  expect(trips.length).toBeGreaterThan(2);
+});
+
+test("/api/ahead is an extra: whatever is sent, it never fails", async () => {
+  useWorld();
+  expect(await ahead({ stopId: "a", to: { place: "50,8" }, goals: [{ stopId: "b", rest: 1 }], end: Date.now() + 1e6, skip: [Object.create(null), { toString: 1, valueOf: 1 }] })).toHaveProperty("here");
 });

@@ -7,6 +7,8 @@ export interface Guest {
   from: string;
   /** null: "near me" was tapped */
   ask: AtStop | null;
+  /** you chose this one yourself: it stays when you go back home */
+  mine?: boolean;
 }
 const firstRides = (trips: Trip[]) => trips.map((x) => x.legs.find(isRide)).filter((l) => !!l);
 export const firstOf = (trips: Trip[]): Pointed[] => firstRides(trips).map(({ tripId, line, dep }) => ({ tripId, line, dep }));

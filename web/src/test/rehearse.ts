@@ -27,8 +27,7 @@ export const onward = (dep = 26, o: Partial<Ride> = {}): Ride => train({ tripId:
 export const tripOf = (...legs: Leg[]): Trip => ({ legs, start: legs[0]!.dep, end: legs.at(-1)!.arr, minutes: 20, transfers: legs.length - 1 });
 
 /** What the phone did. */
-export const phone = { chimes: [] as number[], said: [] as string[], locks: 0, audible: true };
-const vibrations: unknown[] = [];
+export const phone = { chimes: [] as number[], said: [] as string[], locks: 0, audible: true, buzzes: [] as unknown[] };
 class Sound {
   destination = {}; currentTime = 0;
   get state() { return phone.audible ? "running" : "interrupted"; }
@@ -42,11 +41,11 @@ let stopViews = () => {};
 /** A clean phone at minute -1. Call it first in every test. */
 export function newPhone(replies: Replies = {}): ReturnType<typeof fakeServer> {
   vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "setTimeout", "clearTimeout", "Date"], now: T - 60_000 });
-  Object.assign(phone, { chimes: [], said: [], locks: 0, audible: true });
-  vibrations.length = 0;
+  Object.assign(phone, { chimes: [], said: [], locks: 0, audible: true, buzzes: [] });
   vi.stubGlobal("AudioContext", Sound);
   vi.stubGlobal("SpeechSynthesisUtterance", Words);
   vi.stubGlobal("speechSynthesis", { speak: (w: Words) => { if (w.text) phone.said.push(w.text); }, cancel() {} });
+  Object.defineProperty(navigator, "vibrate", { configurable: true, value: (p: unknown) => { phone.buzzes.push(p); return true; } });
   Object.defineProperty(navigator, "wakeLock", { configurable: true, value: { request: async () => { phone.locks++; return { released: false, addEventListener() {}, release: async () => { phone.locks--; } }; } } });
   const server = fakeServer({ "/api/status": (body) => ({ rides: body.rides.map(({ tripId }) => ({ tripId, found: false as const })), checked: iso(0) }), "/api/refresh": { trips: [], cancelledDepartures: [], checked: iso(0) }, "/api/detect": { sure: false, candidates: [] }, ...replies });
   vi.stubGlobal("fetch", server.fetch);

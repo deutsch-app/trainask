@@ -122,7 +122,7 @@ export async function readTripWithAI(text: string, who: Who): Promise<AiAnswer> 
   try {
     const all: unknown = JSON.parse(out.trim().startsWith("[") ? out.trim() : out.slice(out.indexOf("{"), out.lastIndexOf("}") + 1));
     const list: unknown[] | null = Array.isArray(all) ? all : isObject(all) && Array.isArray(all.trips) ? all.trips : null;
-    if (!list) return isObject(all) ? all : {};
+    if (!list) { const { trips: only, ...one } = isObject(all) ? all : {}; return isObject(only) ? only : one; }
     const trips = list.filter(isObject);
     return { ...trips[0], trips }; // several trips: you pick one
   } catch {

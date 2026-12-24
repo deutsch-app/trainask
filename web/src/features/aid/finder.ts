@@ -26,6 +26,8 @@ export interface Found {
   all: boolean;
   /** nothing has come back yet */
   waiting: boolean;
+  /** finding the stop you named */
+  naming: boolean;
   /** still getting better */
   looking: boolean;
   error: string;
@@ -50,19 +52,20 @@ export function knownStops(): { name: string; place: AtStop }[] {
 
 /** found: the app noticed it by itself and is sure. onMine: it is your train after all. */
 export function createFinder(found: Candidate[] | null, onMine: (ride: Ride) => void) {
-  const store = createStore<Found>()(() => ({ likely: found ?? [], near: [], stop: "", sure: !!found, all: false, waiting: !found, looking: !found, error: "" }));
+  const store = createStore<Found>()(() => ({ likely: found ?? [], near: [], stop: "", sure: !!found, all: false, waiting: !found, naming: false, looking: !found, error: "" }));
   const { getState: get, setState: set } = store;
   let place: AtStop | null = null, asked = 0;
 
   /** Departures at the stop you named, the one of this ride, or around you. */
   async function loadNear(signal: AbortSignal): Promise<void> {
-    const ride = myRide(), { pos } = useMe.getState(), nth = ++asked;
+    const ride = myRide(), { pos } = useMe.getState();
     const atStop = ride?.fromStopId && (!pos || !ride.fromPos || metersBetween(posOf(pos), ride.fromPos) < NEAR);
     const where = place ?? (atStop ? { stopId: ride.fromStopId } : pos);
     if (!where) return;
+    const nth = ++asked;
     try {
       const data = await api.departures(where, signal);
-      if (nth === asked) set({ near: data.departures, stop: data.stop, error: "" }); // a slow answer for the stop before this one comes too late
+      if (nth === asked) set({ near: data.departures ?? [], stop: data.stop ?? "", error: "" }); // a slow answer for the stop before this one comes too late
     } catch (e) { if (!signal.aborted && nth === asked) set({ error: errorText(e) }); }
   }
   /** Compare your trail with every vehicle around. The rows keep their place; new ones are added below. */
@@ -72,7 +75,7 @@ export function createFinder(found: Candidate[] | null, onMine: (ride: Ride) => 
     try {
       const prefer = (liveTrip()?.legs ?? []).filter(isRide).map((l) => l.tripId).filter(Boolean);
       const r = await api.detect({ fixes: trail, prefer }, signal);
-      if (signal.aborted) return;
+      if (signal.aborted || !r.candidates) return;
       const { likely } = get(), sure = r.sure && r.candidates.length > 0, fresh = new Map(r.candidates.map((d) => [d.tripId, d]));
       const kept = likely.flatMap((d) => fresh.get(d.tripId) ?? []);
       set({ sure, likely: sure ? r.candidates : [...kept, ...r.candidates.filter((d) => !kept.includes(d))] });
@@ -85,7 +88,7 @@ export function createFinder(found: Candidate[] | null, onMine: (ride: Ride) => 
     showAll: () => set({ all: true }),
     /** Whatever comes first is shown first; then again and again until it is sure. */
     async look(signal: AbortSignal): Promise<void> {
-      if (found) return;
+      if (found && !get().all) return; // "No, show others": then it looks around like always
       await Promise.all([loadNear(signal), loadLikely(signal)]);
       if (signal.aborted) return;
       set({ waiting: false });
@@ -93,7 +96,7 @@ export function createFinder(found: Candidate[] | null, onMine: (ride: Ride) => 
       while (!signal.aborted && !get().sure && Date.now() < until) {
         await pause(AGAIN, signal);
         if (signal.aborted) return;
-        if (!get().near.length) await loadNear(signal);
+        if (!get().near.length && !get().naming) await loadNear(signal);
         await loadLikely(signal);
       }
       if (!signal.aborted) set({ looking: false });
@@ -102,18 +105,20 @@ export function createFinder(found: Candidate[] | null, onMine: (ride: Ride) => 
     async nameStop(name: string, known: AtStop | null, signal: AbortSignal): Promise<void> {
       let here = known;
       const nth = ++asked;
+      set({ naming: true, error: "" });
       if (!here) { // the normal search knows every stop: ask it for this name (no AI needed for "from X to X")
         try {
           const { data } = await api.ask({ text: t("q.fromTo", { from: name, to: name }) }, signal);
           const at = "understood" in data ? data.understood?.from?.place : null, point = at ? pointOf(at) : null;
           here = point ? { lat: point[0], lon: point[1] } : at ? { stopId: at } : null;
           if (nth !== asked || signal.aborted) return;
-          if (!here) return set({ error: ("error" in data && data.error) || t("err.generic") });
-        } catch (e) { if (!signal.aborted && nth === asked) set({ error: errorText(e) }); return; }
+          if (!here) return set({ naming: false, error: ("error" in data && data.error) || t("err.generic") });
+        } catch (e) { if (!signal.aborted && nth === asked) set({ naming: false, error: errorText(e) }); return; }
       }
       place = here;
-      set({ near: [], error: "" });
+      set({ near: [] });
       await loadNear(signal);
+      if (nth + 1 === asked) set({ naming: false }); // not if you named another one meanwhile
     },
   };
 }

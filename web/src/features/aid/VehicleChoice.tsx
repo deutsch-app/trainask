@@ -36,14 +36,14 @@ export function VehicleChoice() {
     toast(t("on.rightOne", { line: ride.line }));
   }));
   const s = useStore(finder.store), { only, likely, near } = rowsOf(s), signal = useRef<AbortSignal>(null);
-  const picking = !plan;
+  const picking = !plan, all = s.all;
   useEffect(() => {
     if (!picking) return;
     const stop = new AbortController();
     signal.current = stop.signal;
     void finder.look(stop.signal);
     return () => stop.abort();
-  }, [finder, picking]);
+  }, [finder, picking, all]);
   const order = [...likely, ...near].map((d) => d.tripId).join(), moved = useRef(0);
   useEffect(() => { moved.current = performance.now(); }, [order]);
 
@@ -66,7 +66,7 @@ export function VehicleChoice() {
       {!only && s.looking && any && <p className="hint">{t("on.improving")}</p>}
       {likely.length > 0 && <>{near.length > 0 && <h3>{t("on.likely")}</h3>}{list(likely)}</>}
       {near.length > 0 && <><h3>{t("on.fromStop", { stop: s.stop })}</h3>{list(near)}</>}
-      {!hasGps && !s.waiting && !only ? <StopForm error={s.error} onName={(name, place) => { if (signal.current) void finder.nameStop(name, place, signal.current); }} />
+      {!hasGps && !s.waiting && !only ? <StopForm error={s.error} busy={s.naming} onName={(name, place) => { if (signal.current) void finder.nameStop(name, place, signal.current); }} />
         : !any && (s.waiting ? <p className={css.wait} role="status">{t("on.detecting")}</p> : <p>{s.error || t("on.noneNear")}</p>)}
       {only && <div className={css.stack}><Button icon="clock" onClick={finder.showAll}>{t("on.showList")}</Button></div>}
       <Answers />

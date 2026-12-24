@@ -4,7 +4,7 @@
 .thumb [aria-pressed=true],.thumb [aria-pressed=true]:active{background:var(--ink);color:var(--onyellow)}
 .thumb :focus-visible{outline-offset:-3px}
 @media (max-height:28em) and (orientation:portrait){.thumb button{font-size:min(.875rem,20px)}}
-/* messages: above the bar; while it rings at the top, so they never lie on "I'm awake" */
+/* messages: above the bar; while it rings at the top, so they never lie on "I'm awake" (also on wide phones, which have no bar) */
 .thumb~:global([role=alert])>div{bottom:calc(76px + (1rem - 16px)*3 + env(safe-area-inset-bottom))}
-:global(#board:has([data-ringing]))~.thumb~:global([role=alert])>div{top:calc(10px + env(safe-area-inset-top));bottom:auto}
-@media (max-height:500px) and (orientation:landscape){.thumb~:global([role=alert])>div{left:auto;right:10px;width:46vw}}
+:global(#board:has([data-ringing])~[role=alert]>div){top:calc(10px + env(safe-area-inset-top));bottom:auto}
+@media (max-height:500px) and (orientation:landscape){:global(#board~[role=alert]>div){left:auto;right:10px;width:46vw}}

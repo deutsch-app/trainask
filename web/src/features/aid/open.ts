@@ -55,6 +55,7 @@ export async function boardVehicle(vehicle: Vehicle, to: End | null = useRide.ge
     const data = await api.switchTo({ tripId: vehicle.tripId, stopId: vehicle.stopId, ...(dep ? { dep } : {}), to, prefer: query?.prefer ?? null, dticket: query?.dticket ?? useSettings.getState().dticket }, stop.signal);
     const { rideEngine } = await import("../ride/index.ts"); // not in the start of the page
     if (stop.signal.aborted) return;
+    if (!data.trips?.length) throw new Error("an answer without a trip");
     const same = sameJourney(to);
     // found by its movement (no departure time): you're in it. From the departures: only if it's due, a late one is still to come
     const aboard = inside || !vehicle.dep || Date.parse(vehicle.dep) < now() + 90_000;

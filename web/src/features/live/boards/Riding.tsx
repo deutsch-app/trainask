@@ -59,7 +59,7 @@ export function Onboard({ b }: { b: BoardOf<"onboard"> }) {
     <>
       <Arriving ride={ride} />
       <Main>
-        <Fact big={b.stops} unit={t("b.stops", { n: b.stops })}><Fill k="b.getOffAt" v={{ stop: <strong>{ride.to}</strong> }} /></Fact>
+        <Fact big={b.stops} unit={t("b.stops", { n: b.stops })}><Fill k="b.getOffAt" v={{ stop: <strong lang="de">{ride.to}</strong> }} /></Fact>
         <Sign word="min" value={String(b.minutes)} />
       </Main>
       <Belt ride={ride} stops={b.stops} of={b.of} />

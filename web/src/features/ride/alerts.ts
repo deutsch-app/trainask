@@ -6,9 +6,11 @@ import { isRide, isRoad, kindOf, rideAfter, trackText } from "../../core/transpo
 import type { AlertsSaved, Where } from "../../core/where.ts";
 
 const SEC = 1000;
-const idOf = (leg: Leg) => `${leg.tripId || leg.line}@${leg.depPlanned || leg.dep}`;
+const idOf = (leg: Leg) => (leg.tripId ? `${leg.tripId}@${leg.depPlanned}` : `${leg.line}@${leg.depPlanned || leg.dep}`);
+/** Get ready and get off belong to the stop, too: with another connection you may stay in the same train for longer. */
+const exitOf = (leg: Leg) => `${idOf(leg)}>${leg.toStopId || leg.to}`;
 
-export interface Look { legs: Leg[]; where: Where; now: number; /** GPS is recent */ fresh?: boolean; metersLeft?: number | null; /** m/s */ speed?: number | null }
+export interface Look { legs: Leg[]; where: Where; now: number; /** GPS is recent */ fresh?: boolean; /** it will be back any moment: not yet the early times of a tunnel */ soon?: boolean; metersLeft?: number | null; /** m/s */ speed?: number | null }
 /** id: of the ride. track: from = what you were told last. */
 export type AlertEvent = { id: string; li: number } & ({ kind: "ready" | "off" } | { kind: "track"; from: string; to: string });
 export interface Told { stage: "" | "ready" | "off"; moved: { li: number; from: string; to: string } | null; events: AlertEvent[] }
@@ -48,7 +50,7 @@ export function createAlerts(): Alerts {
     const id = idOf(leg), track = trackText(leg.track), was = mem.tracks[id];
     if (!track) return;
     if (mem.moved?.id === id && mem.moved.at === track) mem.moved = null; // back to where you still stand: nothing to do
-    else if (was && was !== track && (!riding || (mine && mem.fired[`ready|${idOf(mine)}`]))) { // on the way there it's just the platform; once you were told, it's news
+    else if (was && was !== track && (!riding || (mine && mem.fired[`ready|${exitOf(mine)}`]))) { // on the way there it's just the platform; once you were told, it's news
       mem.moved = { id, at: mem.moved?.id === id ? mem.moved.at : was, from: was, to: track };
       events.push({ kind: "track", id, li: next, from: was, to: track });
     }
@@ -56,8 +58,12 @@ export function createAlerts(): Alerts {
   }
 
   /** Your stop: how close is it? */
-  function exit({ where, now, fresh = true, metersLeft = null, speed = null }: Look, leg: Ride, events: AlertEvent[]): Told["stage"] {
-    const id = idOf(leg), lead = leadTimes(leg, fresh), { fired, blind } = mem, li = where.li;
+  function exit({ where, now, fresh = true, soon = false, metersLeft = null, speed = null }: Look, leg: Ride, events: AlertEvent[]): Told["stage"] {
+    const id = exitOf(leg), lead = leadTimes(leg, fresh || soon), { fired, blind } = mem, li = where.li;
+    for (const kind of ["ready", "off"]) { // a trip saved by the old app: it didn't write down which stop
+      const old = `${kind}|${idOf(leg)}`;
+      if (fired[old]) { delete fired[old]; fired[`${kind}|${id}`] = 1; }
+    }
     const last = where.stopsLeft === 1 && where.clear !== false; // not while it rolls into the stop before yours
     const sched = (Date.parse(leg.arr) - now) / SEC;
     const eta = last && fresh && metersLeft != null && speed != null && speed > 5 ? metersLeft / speed : sched; // no more stops: distance and speed know best
@@ -78,6 +84,7 @@ export function createAlerts(): Alerts {
 
   return {
     update(look) {
+      unheard = [];                              // what still can't be heard comes again right now
       const { legs, where } = look, events: AlertEvent[] = [], riding = where.state === "onboard" || where.state === "alight", mine = legs[where.li];
       platform(look, riding, mine, events);
       const { moved } = mem, rideOf = (id: string) => legs.findIndex((l) => isRide(l) && idOf(l) === id);

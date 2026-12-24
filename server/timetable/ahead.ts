@@ -4,6 +4,7 @@
 
 import type { AheadGoal, HereDeparture, Named, RideMode, Trip } from "../../shared/contracts.ts";
 import { memory } from "../memory.ts";
+import { metres } from "./geo.ts";
 import { routerGet, type RawBoard, type RawDeparture, type RawStop } from "./planner.ts";
 import { plan, type PlanWishes } from "./routing.ts";
 import { isCancelled, lineName, rides } from "./shape.ts";
@@ -16,7 +17,7 @@ const GAIN = 3, LOSS = 1; // minutes: what the chance has to bring, what the saf
 const APART = 250;      // metres between the two platforms: further is a run through a big station
 const ms = (iso: string | undefined) => Date.parse(iso ?? "");
 const dep = (p: RawStop) => ms(p.departure || p.scheduledDeparture), arr = (p: RawStop) => ms(p.arrival || p.scheduledArrival);
-const meters = (a: RawStop, b: RawStop) => Math.hypot((b.lon - a.lon) * Math.cos((a.lat * Math.PI) / 180), b.lat - a.lat) * 111_320;
+const meters = (a: RawStop, b: RawStop) => metres([a.lat, a.lon], [b.lat, b.lon]);
 const off = (s: RawDeparture) => s.cancelled || s.tripCancelled || s.place.cancelled;
 const canBoard = (p: RawStop) => !p.cancelled && p.pickupType !== "NOT_ALLOWED" && dep(p) > 0;
 const canLeave = (p: RawStop) => !p.cancelled && p.dropoffType !== "NOT_ALLOWED" && arr(p) > 0;

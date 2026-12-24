@@ -76,5 +76,6 @@ test("a failed request isn't kept, and running ones are joined", async () => {
   expect([n, both.map((x) => x.status)]).toEqual([1, ["rejected", "rejected"]]);
   expect(await routerGet("/x")).toEqual([2]);
   expect(await routerGet("/x")).toEqual([3]); // nobody said an older one will do
-  expect(await routerGet("/x", 1000)).toEqual([3]);
+  expect(await routerGet("/x", 1000)).toEqual([4]);
+  expect(await routerGet("/x", 1000)).toEqual([4]);
 });

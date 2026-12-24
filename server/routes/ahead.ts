@@ -14,6 +14,6 @@ export async function ahead(body: check.Sent<"/api/ahead">): Promise<AheadAnswer
   if (!stopId || !to || !goals.length || !(end > now)) return nothing;
   const q = { prefer: check.prefer(body.prefer), dticket: !!body.dticket, moreTime: body.moreTime === true };
   const only = q.dticket || q.prefer === "no_highspeed";
-  const question = { now, end, goals, missed: check.text(body.missed), slow: q.moreTime, skip: check.list(body.skip, 20).map(String), walk: minutes(body.walk, 900) ?? 0 }; // walk: seconds
+  const question = { now, end, goals, missed: check.text(body.missed), slow: q.moreTime, skip: check.list(body.skip, 20).flatMap((x) => check.text(x) ?? []), walk: minutes(body.walk, 900) ?? 0 }; // walk: seconds
   return lookAhead(stopId, to.place, question, q, (s) => !only || regional(s)).catch(() => nothing); // it's an extra: the connections you already have stay
 }

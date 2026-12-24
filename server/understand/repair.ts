@@ -14,7 +14,15 @@ export interface Repaired {
   arriveBy: boolean; lateOk: number | null; early: number | null; prefer: Prefer | null; dticket: boolean;
 }
 const word = (x: unknown): string | null => (typeof x === "string" && x ? x : null);
-const minutes = (x: unknown): number | null => { const n = typeof x === "string" ? Number.parseInt(x, 10) : x; return typeof n === "number" && Number.isFinite(n) ? n : null; };
+const yes = (x: unknown): boolean => x === true || x === "true";
+/** "08:30", "9", 9, "9 pm" -> "HH:MM"; a time that doesn't exist is none. */
+function time(x: unknown): string | null {
+  const m = String(typeof x === "number" ? x : word(x) ?? "").match(/^\s*(\d{1,2})(?:[:.](\d{2}))?(?::\d{2})?\s*(?:(am|pm)|uhr|h)?\s*$/i), pm = m?.[3]?.toLowerCase();
+  if (!m) return null;
+  const h = pm ? Number(m[1]) % 12 + (pm === "pm" ? 12 : 0) : Number(m[1]), min = Number(m[2] ?? 0);
+  return h < 24 && min < 60 ? `${String(h).padStart(2, "0")}:${String(min).padStart(2, "0")}` : null;
+}
+const minutes = (x: unknown): number | null => { const n = typeof x === "string" ? Number.parseInt(x, 10) : x; return typeof n === "number" && Number.isFinite(n) ? Math.min(Math.max(n, 0), 600) : null; };
 
 // "work", "home", "my location" … are labels, not places. If the AI returns one as the destination,
 // take the place named with it: "to work my location: Monkey Drive Printing from …" -> "Monkey Drive Printing".
@@ -31,10 +39,10 @@ export const HERE = /^(here|hier|(my )?(current )?location|(my )?current positio
 
 /** If the AI's answer is missing or misplaces something, repair it from the sentence. */
 export function repairAIAnswer(said: AiTrip, text: string): Repaired {
-  const wish = check.prefer(said.prefer), day = word(said.day), clock = word(said.clock);
+  const wish = check.prefer(said.prefer), day = word(said.day), clock = time(said.clock);
   const q: Repaired = {
     from: word(said.from ?? said.origin), to: word(said.to || said.destination || said.dest), day, clock, time: word(said.time),
-    arriveBy: !!said.arriveBy, lateOk: minutes(said.lateOk), early: minutes(said.early), prefer: wish, dticket: !!said.dticket,
+    arriveBy: yes(said.arriveBy), lateOk: minutes(said.lateOk), early: minutes(said.early), prefer: wish, dticket: yes(said.dticket),
   };
   if (q.from && (/^(null|none)$/i.test(q.from.trim()) || HERE.test(q.from.trim()))) q.from = null;
   // "from my current location in Darmstadt" -> the AI may answer "Darmstadt Hbf", but they mean where the phone is

@@ -9,6 +9,7 @@ import { hm } from "../../core/time.ts";
 import { isRide, stopWord, trackText } from "../../core/transport.ts";
 import { goalName } from "../../core/trip.ts";
 import type { Where } from "../../core/where.ts";
+import { Breakable } from "../../ui/Breakable.tsx";
 import { Button } from "../../ui/Button.tsx";
 import { Dialog } from "../../ui/Dialog.tsx";
 import { Fill } from "../../ui/Fill.tsx";
@@ -33,7 +34,7 @@ export function WhereYouAre({ trip, where }: { trip: Trip; where: Where | null }
   const next = where?.next ?? (ride && { name: ride.to, time: ride.arr });
   return (
     <>
-      {ride && <p className={css.ride}><Fill k="hc.ride" v={{ line: <LineBadge line={ride.line} mode={ride.mode} />, way: short(towards(ride)) }} /></p>}
+      {ride && <p className={css.ride}><Fill k="hc.ride" v={{ line: <LineBadge line={ride.line} mode={ride.mode} />, way: <Breakable name={short(towards(ride))} /> }} /></p>}
       {ride && now && RIDING.includes(now) && next && <p><Fill k="hc.next" v={{ stop: bold(next.name), time: hm(next.time) }} /></p>}
       {ride && now && BEFORE.includes(now) && <p><Fill k={now === "heading" ? "hc.from" : "hc.at"} v={{ stop: bold(ride.from), time: hm(ride.dep) }} />{ride.track && `, ${stopWord(ride)} ${trackText(ride.track)}`}</p>}
       <p><Fill k="hc.dest" v={{ to: bold(goalName(trip.legs.at(-1)!)) }} /></p>

@@ -55,6 +55,11 @@ export function lastMetres(trip: Trip): number {
   const far = last && isWalk(last) && last.minutes > 0 && pos && last.toPos ? metersBetween(pos, last.toPos) : 0;
   return far > 80 && far < 5000 ? far : 0;
 }
+/** GPS is still looking for you (just after a reload): nobody knows yet how far it is. Once the walk should be over, you count as there. */
+export function mayBeWalking(trip: Trip): boolean {
+  const last = trip.legs.at(-1), { pos, location } = useMe.getState();
+  return !!last && isWalk(last) && last.minutes > 0 && !pos && (location === "searching" || location === "failed") && now() < Date.parse(last.arr);
+}
 /** When you arrived: measured by GPS, if that is later than the live times. */
 export function arrivedAt(trip: Trip): string {
   const { reached } = useRide.getState();

@@ -10,7 +10,7 @@ import { mins } from "../../../core/time.ts";
 import { isRide, kindOf, lateBy, rideAfter } from "../../../core/transport.ts";
 import { goalName, plannedEnd } from "../../../core/trip.ts";
 import type { Promised, Where } from "../../../core/where.ts";
-import { arrivedAt, atSpot, inVehicle, lastMetres, moreTime, practice } from "../look/you.ts";
+import { arrivedAt, atSpot, inVehicle, lastMetres, mayBeWalking, moreTime, practice } from "../look/you.ts";
 import { wayAhead } from "../look/overtake.ts";
 import { firstWay, newRide } from "../look/ways.ts";
 import type { Board, ChangeView } from "../view.ts";
@@ -26,6 +26,7 @@ export const mayClaim = (promise: Promised | null, end: string): boolean =>
 function atTheEnd(trip: Trip): Board {
   const { arrived, promise } = useRide.getState(), last = trip.legs.at(-1)!, far = arrived ? 0 : lastMetres(trip);
   if (far) return { board: "lastWalk", to: goalName(last), minutes: Math.max(1, Math.round((far * DETOUR) / WALK)), meters: Math.round((far * DETOUR) / 10) * 10 };
+  if (!arrived && mayBeWalking(trip)) return { board: "lastWalk", to: goalName(last), minutes: last.minutes, meters: Math.round(last.meters / 10) * 10 };
   const end = arrivedAt(trip), planned = promise?.planned ?? plannedEnd(trip), rides = trip.legs.filter(isRide);
   return {
     board: "arrived", to: goalName(last), planned, end, later: mins(planned, end), minutes: Math.max(1, mins(promise?.start ?? trip.start, end)),

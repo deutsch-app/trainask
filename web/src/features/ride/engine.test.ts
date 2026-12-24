@@ -10,7 +10,7 @@ import { device } from "../device/index.ts";
 import { alarm } from "./alarm.ts";
 import { rideEngine } from "./engine.ts";
 import { board, boardOf, drive, km, newPhone, onScreen, onward, phone, query, rang, reload, settle, train, travel, tripOf } from "../../test/rehearse.ts";
-import { iso } from "./track/testing.ts";
+import { aWalk, iso } from "./track/testing.ts";
 import { useRideInfo } from "./info.ts";
 
 const realTimeout = globalThis.setTimeout;
@@ -288,4 +288,134 @@ test("the position is only read, never kept, and no timer stays behind", async (
   await new Promise((done) => realTimeout(done, 100)); // the last answers are read to their end
   vi.advanceTimersByTime(5000); // the back button settles
   assert.strictEqual(vi.getTimerCount(), 0);
+});
+
+// ---- what the independent checker found ----
+test("an alarm that had to wait for the sound doesn't swallow or repeat a later one", async () => {
+  phone.audible = false;
+  start();
+  await travel(26.2, (m) => (m < 5 || m > 18.6 ? drive(6)(m) : null), (m) => { if (m > 18.3) phone.audible = true; if (Math.abs(m - 20) < 0.005) rideEngine.send("awake"); });
+  assert.ok(rang().some((m) => m > 24 && m < 25.5), rang().join());
+});
+const move = (track: string) => { const { run } = useRide.getState(), t = run!.trips[0]!; useRide.setState({ run: { ...run!, trips: [{ ...t, legs: [{ ...t.legs[0]!, track } as never, ...t.legs.slice(1)] }] } }); };
+test("two platform changes, the first one unheard: each rings once, 'I'm there' stays", async () => {
+  phone.audible = false;
+  start(tripOf(train({ dep: iso(3), arr: iso(23) })));
+  await travel(-0.8, () => 0);
+  move("2");
+  await travel(-0.5, () => 0);
+  phone.audible = true;
+  await travel(-0.3, () => 0);
+  move("3");
+  await travel(0, () => 0);
+  rideEngine.send("there");
+  await travel(0.3, () => 0);
+  assert.strictEqual(rang().length, 2);
+  assert.notStrictEqual(board().board, "moved");
+});
+test("a reload shortly before the stop: no alarm before GPS is back, and none twice", async () => {
+  for (const at of [13.5, 18.05, 18.2]) {
+    localStorage.clear();
+    newPhone();
+    start();
+    await travel(at, drive());
+    assert.ok(reload());
+    await travel(at + 0.05, () => null);           // three seconds without a position
+    await travel(19.9, drive());
+    near(rang(), [15, 18.6]);
+    rideEngine.end();
+  }
+});
+test("two alarms wait for the sound: the phone buzzes once for each", async () => {
+  phone.audible = false;
+  start(tripOf(train(), onward(26)));
+  await travel(18.7, drive());
+  const n = phone.buzzes.length;
+  const { run } = useRide.getState(), t = run!.trips[0]!;
+  useRide.setState({ run: { ...run!, trips: [{ ...t, legs: [t.legs[0]!, { ...t.legs[1]!, track: "9" } as never] }] } });
+  await travel(19.2, drive());
+  assert.ok(phone.buzzes.length - n <= 3, String(phone.buzzes.length - n));
+});
+test("GPS needs longer after a reload: still at the normal time and once", async () => {
+  for (const slow of [8, 12]) {
+    localStorage.clear();
+    newPhone();
+    start();
+    await travel(18.05, drive());
+    assert.ok(reload());
+    await travel(18.05 + slow / 60, () => null);
+    await travel(19.9, drive());
+    near(rang(), [15, 18.6]);
+    rideEngine.end();
+  }
+});
+test("a trip saved by the old app: what rang there doesn't ring again", async () => {
+  start();
+  await travel(18.8, drive());
+  const n = rang().length, kept = JSON.parse(localStorage.getItem("liveTrip")!);
+  kept.alarms.fired = Object.fromEntries(Object.keys(kept.alarms.fired).map((k) => [k.replace(/>.*/, ""), 1]));
+  localStorage.setItem("liveTrip", JSON.stringify(kept));
+  assert.ok(reload());
+  await travel(19.8, drive());
+  assert.strictEqual(rang().length, n);
+});
+test("no sound: after an answer the next platform change buzzes again", async () => {
+  phone.audible = false;
+  const alarms = () => phone.buzzes.filter((b) => String(b) === "300,120,300").length; // not the short one for a new situation
+  start(tripOf(train({ dep: iso(3), arr: iso(23) })));
+  await travel(-0.8, () => 0);
+  move("2");
+  await travel(-0.5, () => 0);
+  assert.strictEqual(alarms(), 1);
+  rideEngine.send("there");
+  await travel(-0.3, () => 0);
+  move("3");
+  await travel(0, () => 0);
+  assert.strictEqual(alarms(), 2);
+});
+test("the answer 'you're in the S9' comes when you have said so already: no question", async () => {
+  let answer = (_: unknown) => {};
+  const candidate = { tripId: "S9", line: "S9", mode: "SUBURBAN" as const, headsign: "East", score: 1, meters: 5, stopId: "x", stop: "A", planned: iso(0), next: { name: "E", time: iso(5) }, delay: 0 };
+  newPhone({ "/api/detect": () => new Promise((done) => { answer = done as typeof answer; }) });
+  start();
+  await travel(8, (m) => km(0, Math.max(0, m)));
+  rideEngine.change([tripOf(train({ tripId: "S9" }))], 0, query);
+  rideEngine.send("aboard");
+  answer({ sure: true, candidates: [candidate] });
+  await settle();
+  assert.strictEqual(useRideInfo.getState().other, null);
+});
+test("a reload on the last bit on foot: not 'you're there' while GPS is still looking", async () => {
+  const home = aWalk({ dep: iso(20), arr: iso(32), minutes: 12, meters: 900, to: "Home", fromPos: km(20), toPos: km(20.9) });
+  start(tripOf(train(), home));
+  await travel(24, (m) => (m < 20.5 ? drive()(m) : 20 + (m - 20.5) * 0.08));
+  assert.strictEqual(board().board, "lastWalk");
+  Object.defineProperty(navigator, "geolocation", { configurable: true, value: { watchPosition: () => 1, clearWatch() {} } });
+  const kept = localStorage.getItem("liveTrip")!;
+  device.fake.gps(false);                          // the real one, still looking
+  localStorage.setItem("liveTrip", kept);
+  assert.ok(reload());
+  await travel(24.1, () => null);
+  assert.strictEqual(board().board, "lastWalk");
+  await travel(24.3, (m) => 20 + (m - 20.5) * 0.08);
+  assert.ok(boardOf("lastWalk").meters < 900);
+  Reflect.deleteProperty(navigator, "geolocation");
+});
+test("the same train, but to a later stop: its alarms ring there again", async () => {
+  start(tripOf(train({ to: "Mid", toStopId: "m", toPos: km(10), arr: iso(10), arrPlanned: iso(10), stops: [], path: train().path.slice(0, 41) })));
+  await travel(9.4, (m) => Math.max(0, Math.min(10, m)));
+  const before = rang().length;
+  rideEngine.change([tripOf(train())], 0, query);
+  await travel(19.8, (m) => Math.max(0, Math.min(20, m)));
+  assert.strictEqual(rang().length, before + 2, rang().join());
+});
+test("a ride without any line: by the timetable, like without GPS", async () => {
+  for (const fromPos of [null, km(0)]) {
+    localStorage.clear();
+    newPhone();
+    start(tripOf(train({ fromPos, toPos: null, path: [], stops: [] })));
+    await travel(19.5, drive());
+    near(rang(), [15, 18.7]);
+    rideEngine.end();
+  }
 });

@@ -55,13 +55,20 @@ interface Asked { at: number; running: boolean; answer: Promise<unknown> }
 const saved = new Map<string, Asked>();
 const count = { asked: 0, shared: 0 };
 
+/** An empty entry in a list is left out: one broken train must not cost the whole answer. */
+function withoutHoles(x: unknown): unknown {
+  if (Array.isArray(x)) return x.flatMap((v: unknown) => (v == null ? [] : [withoutHoles(v)]));
+  if (typeof x === "object" && x !== null) for (const [k, v] of Object.entries(x)) if (typeof v === "object" && v !== null) (x as Record<string, unknown>)[k] = withoutHoles(v);
+  return x;
+}
+
 async function ask(path: string): Promise<unknown> {
   let res;
   try {
     res = await fetch(config.routing.url + path, { headers: { "User-Agent": config.routing.userAgent, Accept: "application/json" }, signal: AbortSignal.timeout(PATIENCE) });
   } catch (e) { throw new PlannerError(null, e instanceof Error ? e.name : "error"); }
   if (!res.ok) throw new PlannerError(res.status);
-  return res.json();
+  return withoutHoles(await res.json());
 }
 
 /** fresh: how old (ms) an answer may be that someone else got. 0: only one that is on its way right now. */
@@ -74,7 +81,8 @@ export function routerGet<T>(path: string, fresh = 0): Promise<T> {
   const mine: Asked = { at: now, running: true, answer: ask(path) };
   saved.delete(path);
   saved.set(path, mine);
-  mine.answer.then(() => { mine.running = false; }, () => { if (saved.get(path) === mine) saved.delete(path); }); // a failed one may be tried again right away
+  const forgetIt = () => { if (saved.get(path) === mine) saved.delete(path); };
+  mine.answer.then(() => { mine.running = false; if (!fresh) forgetIt(); }, forgetIt); // a failed one may be tried again right away
   return mine.answer as Promise<T>;
 }
 /** Would asking this cost nothing? */

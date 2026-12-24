@@ -29,7 +29,8 @@ type Own = Pick<StationState, "data" | "leaving" | "kind" | "name"> & { loadedAt
 
 let chosen = storage.get("station");                       // what you picked
 let loadedAt = 0, request: AbortController | null = null, picking = false;
-let near: Pos | null = null, nearAt = 0;                   // where you were when we last looked for the station around you
+let reason: "fresh" | "kind" = "fresh", owed = false;       // why the picture is fading; a load that had to wait for your choice
+let near: Pos | null = null, nearTry = { at: 0 };          // where the station around you was last found, and when we last asked
 let own: Own | null = null;                                // your station while a guest is shown: coming home needs no request
 let fixed: AtStop | null = null;                           // StationBoard({ at })
 
@@ -64,21 +65,26 @@ function where(why: Why, name: string | null): [StationAsk, Source] {
 
 /** name: the station you picked has a new id, look for it by its name. */
 async function load(why: Why, name: string | null = null): Promise<void> {
-  if (picking) return;                                     // a station you just chose is on its way
-  const [ask, source] = where(why, name), signal = begin(), { kind } = get(), pos = source === "near" ? posOf(useMe.getState().pos!) : null, wasNear = near;
-  if (pos) { near = pos; nearAt = Date.now(); }
+  if (picking) { owed ||= why === "fresh" || why === "kind"; return; } // a station you just chose is on its way
+  if (why === "fresh" || why === "kind") reason = why;
+  else if (get().loading) why = reason;                    // it takes the place of a load for another station or kind: then it is that load
+  const [ask, source] = where(why, name), signal = begin(), { kind } = get(), pos = source === "near" ? posOf(useMe.getState().pos!) : null, mine = { at: Date.now() };
+  const givenUp = () => { if (pos && nearTry === mine) nearTry = { at: 0 }; };
+  owed = false;
+  if (pos) nearTry = mine;
   if (why === "fresh" || why === "kind") set({ loading: true });
   try {
     const answer = await api.station({ ...ask, kind }, signal);
-    if (signal.aborted) return;
+    if (signal.aborted) return givenUp();
     end(signal);
+    if (pos) near = pos;
     if (source === "name") choose(answer);
     take(answer, why === "again" || (why === "moved" && answer.id === get().data?.id) ? "again" : "fresh");
   } catch (e) {
-    if (signal.aborted) return;
+    if (signal.aborted) return givenUp();
     end(signal);
-    if (pos) near = wasNear;
     const gone = e instanceof ApiError && e.status === 400;
+    if (pos && gone) near = pos;
     if (gone && source === "chosen") { const known = storedName(chosen!.stopId); if (!known) unchoose(); return load(why, known); }
     if (gone && source === "name") { unchoose(); return load(why); }
     if (gone && source === "last") { storage.set("stationLast", null); return load(why); }
@@ -92,12 +98,14 @@ function take(answer: StationAnswer, why: "fresh" | "again"): void {
   const { data, leaving, kind, guest } = get();
   set({ data: answer, leaving: data ? stillLeaving([...leaving, ...data.trains], answer.trains, now()) : [], name: answer.stop, loading: false, failure: null });
   loadedAt = Date.now();
+  if (guest?.mine) own = snapshot();
   if (answer.id && answer.trains.length && kind === "rail" && !guest) storage.set("stationLast", { stopId: answer.id });
   repaint();
 }
 const retry = () => load(get().data ? "again" : get().name ? "kind" : "fresh");
 function tick(): void {
   if (!covered(null)) repaint();                           // under a dialog the station stands still
+  if (!request) moved();
   if (!request && Date.now() - loadedAt >= EVERY) void retry();
 }
 
@@ -126,6 +134,7 @@ export async function pick(ask: StationAsk, kind: StationKind): Promise<boolean>
     choose(answer);
     keepHere({ stopId: answer.id });
     take(answer, "fresh");
+    owed = false;
     return done = true;
   } catch (e) {
     if (signal.aborted) return false;
@@ -140,29 +149,36 @@ export function cancelPick(): void {
   makeUp();
 }
 /** The load this choice had replaced. */
-const makeUp = () => { if (!get().data || get().loading) void load("fresh"); };
+const makeUp = () => { if (!get().data || get().loading || owed) void load("fresh"); };
+const snapshot = (): Own => { const { data, leaving, kind, name } = get(); return { data, leaving, kind, name, loadedAt }; };
 /** Your own choice while a guest is shown: it also stays when you go back home. */
-function keepHere(ask: AtStop | null): void { const { guest } = get(); if (guest) { set({ guest: { ...guest, ask } }); own = null; } }
+function keepHere(ask: AtStop | null): void {
+  const { guest } = get();
+  if (!guest) return;
+  set({ guest: { ...guest, ask, mine: true } });
+  own = { ...snapshot(), data: null };                     // take() fills it in
+}
 export function pickNear(): void { picking = false; unchoose(); keepHere(null); void load("fresh"); }
 export function toggleAll(): void { set((s) => ({ showAll: !s.showAll })); repaint(); }
 
 // ---- the station of your search (computers), and where you are ----
 function visit(): void {
-  const { guest, data, leaving, kind, name } = get(), { view } = useView.getState();
+  const { guest, data, kind } = get(), { view } = useView.getState();
   const start = !fixed && view === "results" && !isPhone() ? guestOf(useSearch.getState().trips) : null;
   const want = fixed ? { from: JSON.stringify(fixed), ask: fixed, kind } : start && { from: start.stopId, ask: { stopId: start.stopId }, kind: start.kind };
   if (want) {
     if (guest?.from === want.from) return;
-    if (!guest) own = { data, leaving, kind, name, loadedAt };
+    if (!guest) own = snapshot();
     set({ guest: { from: want.from, ask: want.ask }, kind: want.kind });
     void load("fresh");
   } else if (guest && view === "home") {
     const was = own;
     own = null;
     set({ guest: null, wished: null });
-    if (!was) return;                                      // you chose a station meanwhile: it stays
+    if (!was || (was.data && was.data === data)) return repaint(); // you chose it yourself meanwhile: it stays
     set({ kind: was.kind });
     if (!was.data) return void load("fresh");
+    if (was.data.kind !== was.kind) { clear(); set({ name: was.name }); return void load("kind"); } // you had just switched to the other kind
     request?.abort();
     request = null;
     clear();
@@ -174,7 +190,7 @@ function visit(): void {
 /** The first position, or you moved to another station. In a train not at every village. */
 function moved(): void {
   const { pos } = useMe.getState();
-  if (!pos || chosen || picking || get().guest || Date.now() - nearAt < MOVED_EVERY) return;
+  if (!pos || chosen || picking || document.hidden || get().guest || Date.now() - nearTry.at < MOVED_EVERY) return;
   if (!near || metersBetween(near, posOf(pos)) > MOVED) void load(get().data ? "moved" : "fresh");
 }
 
@@ -183,7 +199,7 @@ const isPointed = (x: unknown): x is Pointed => typeof x === "object" && x !== n
 export function runStation(at: AtStop | null = null): () => void {
   fixed = at;
   const pointed = (e: Event) => { const what = e instanceof CustomEvent ? e.detail as unknown : null; set({ wished: isPointed(what) ? what : null }); repaint(); };
-  const online = () => { if (get().failure) void retry(); };
+  const online = () => { if (get().failure && !document.hidden) void retry(); };
   document.addEventListener("result-focus", pointed);
   addEventListener("online", online);
   addEventListener("resize", repaint);
@@ -201,7 +217,7 @@ export function runStation(at: AtStop | null = null): () => void {
 /** For tests: as after loading the page. */
 export function restartStation(): void {
   request?.abort();
-  request = null; picking = false; near = null; nearAt = loadedAt = 0; own = fixed = null;
+  request = null; picking = owed = false; near = null; nearTry = { at: 0 }; loadedAt = 0; own = fixed = null;
   chosen = storage.get("station");
   set({ ...useStation.getInitialState(), kind: storage.get("stationKind") }, true);
 }

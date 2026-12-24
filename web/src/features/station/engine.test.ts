@@ -93,13 +93,10 @@ test("old bug: more than 500 m further on the station there is shown, at most on
   await wait();
   expect(asked()).toEqual([50]);                        // too soon
   await wait(56_000);
-  fix(50.101);
-  await wait();
-  expect(asked().at(-1)).toBe(50.101);
-  expect(s().data?.id).toBe("at50.101");
-  await wait(61_000);
+  expect([asked().at(-1), s().data?.id]).toEqual([50.1, "at50.1"]);
   const before = asked().length;
-  fix(50.102);                                          // 110 m
+  await wait(61_000);
+  fix(50.101);                                          // 110 m
   await wait();
   expect(asked().slice(before).filter((x) => typeof x === "number")).toEqual([]);
 });
@@ -114,9 +111,8 @@ test("walking on without a connection keeps the station, and tries again", async
   expect([s().data?.id, s().failure?.offline]).toEqual(["at50", true]);
   await wait(61_000);
   down = false;
-  fix(50.1);
-  await wait();
-  expect([asked().at(-1), s().data?.id]).toEqual([50.1, "at50.1"]);
+  await wait(61_000);
+  expect([asked().find((x) => x === 50.1), s().data?.id]).toEqual([50.1, "at50.1"]);
 });
 test("a picked station stays where you go", async () => {
   storage.set("station", { stopId: "mine" });
@@ -245,4 +241,105 @@ test("pointing at a result", async () => {
   expect([...s().picture!.known, ...s().picture!.open].filter((l) => l.wish).map((l) => l.first?.tripId)).toEqual(["re60"]);
   document.dispatchEvent(new CustomEvent("result-focus", { detail: null }));
   expect(s().picture!.known.some((l) => l.wish)).toBe(false);
+});
+
+// ---- found by the checker: a load that takes the place of another ----
+const never = () => new Promise<StationAnswer>(() => {});
+test("picked beside the results, then the trips start elsewhere: home shows the picked one", async () => {
+  const asked = await start();
+  results("guest");
+  await wait();
+  await pick({ stopId: "mine" }, "road");
+  results("elsewhere");
+  await wait();
+  expect(s().data?.id).toBe("elsewhere");
+  const before = asked().length;
+  useView.setState({ view: "home" });
+  await wait();
+  expect([s().data?.id, s().kind, asked().length]).toEqual(["mine", "road", before]);
+});
+test("picked beside the results: going home changes nothing on screen", async () => {
+  await start();
+  results("guest");
+  await wait();
+  await pick({ stopId: "mine" }, "rail");
+  const { round } = s();
+  useView.setState({ view: "home" });
+  await wait();
+  expect([s().round, s().guest]).toEqual([round, null]);
+});
+test.each([[GONE, false], ["offline", true]] as const)("the first position arrives while the other kind is loading and fails: no old trains stay", async (trouble, offline) => {
+  await start((b) => ("lat" in b ? trouble : b.kind === "road" ? never() : echo(b)));
+  setKind("road");
+  await wait();
+  fix(50);
+  await wait();
+  expect([s().data, s().loading, s().failure?.offline, s().name]).toEqual([null, false, offline, good.station.stop]);
+});
+test("back online while the other kind is loading: no old trains stay", async () => {
+  let down = false;
+  await start((b) => (down ? "offline" : b.kind === "road" ? never() : echo(b)));
+  down = true;
+  await wait(31_000);
+  down = false;
+  setKind("road");
+  await wait();
+  down = true;
+  window.dispatchEvent(new Event("online"));
+  await wait();
+  expect([s().data, s().loading]).toEqual([null, false]);
+});
+test("looking for the station near you was interrupted: it is made up for", async () => {
+  let slow = true;
+  await start((b) => ("name" in b ? GONE : "lat" in b && slow ? "silence" : echo(b)));
+  fix(50);
+  await wait();
+  await expect(pick({ name: "xyz" }, "rail")).rejects.toThrow();
+  slow = false;
+  await wait(2000);
+  expect(s().data?.id).toBe("at50");
+});
+test("the first position while results are open is used at home", async () => {
+  await start();
+  results("guest");
+  await wait();
+  fix(50);
+  useView.setState({ view: "home" });
+  await wait(1100);
+  expect(s().data?.id).toBe("at50");
+});
+test("nothing is asked while the page is hidden", async () => {
+  const asked = await start(), hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+  document.dispatchEvent(new Event("visibilitychange"));
+  fix(50);
+  await wait(120_000);
+  expect(asked()).toHaveLength(1);
+  hidden.mockReturnValue(false);
+  document.dispatchEvent(new Event("visibilitychange"));
+  await wait();
+  expect(asked().at(-1)).toBe(50);
+});
+test("other trips while a choice is loading, and the choice is given up: the new guest is shown", async () => {
+  await start((b) => ("name" in b ? never() : echo(b)));
+  results("one");
+  await wait();
+  void pick({ name: "Mainz" }, "rail");
+  results("two");
+  await wait();
+  cancelPick();
+  await wait();
+  expect(s().data?.id).toBe("two");
+});
+test("other kind tapped, results opened before the answer, back home: never the old trains under the new kind", async () => {
+  let slow = true;
+  const asked = await start((b) => (b.kind === "road" && slow ? "silence" : echo(b)));
+  setKind("road");
+  results("guest");
+  await wait();
+  useView.setState({ view: "home" });
+  await wait();
+  expect([s().data, s().loading, s().name]).toEqual([null, true, good.station.stop]);
+  slow = false;
+  await wait(35_000);
+  expect([s().data?.kind, s().kind, asked().includes("guest")]).toEqual(["road", "road", true]);
 });

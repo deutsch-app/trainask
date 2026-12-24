@@ -54,7 +54,7 @@ export async function loadWays({ quiet = false } = {}): Promise<void> {
 
   const bad = brokenRide(trip, where, moreTime()), current = Math.max(0, where?.li ?? 0);
   const keep = bad > current ? previousRide(legs, bad) : isRiding(where) ? current : -1; // the last ride that still works
-  const last = legs[keep], head = last ? legs.slice(0, keep + 1) : [];
+  const kept = legs[keep], last = kept?.toPos ? kept : null, head = last ? legs.slice(0, keep + 1) : [];
   let from: End = base.from, time = now();
   if (last?.toPos) { from = { name: last.to, place: placeAt(last.toPos) }; time = Math.max(time, Date.parse(last.arr)); }
   else if (pos && Date.parse(trip.start) < now() + 30 * MIN) from = { name: t("loc.yours"), place: placeAt(pos) };

@@ -107,7 +107,7 @@ export function Look({ b }: { b: BoardOf<"look"> }) {
       <Departing ride={ride} />
       <Main>
         <p className={css.big}>{t(b.coming ? "ah.comes" : "ah.look", { line: ride.line, time })}
-          {b.inside && <small className={css.due}><Fill k="ah.out" v={{ stop: short(b.inside.to) }} /></small>}
+          {b.inside && <small className={css.due}><Fill k="ah.out" v={{ stop: <span lang="de">{short(b.inside.to)}</span> }} /></small>}
           {!ride.live && <small className={css.due}>{t("ah.due", { time })}</small>}
         </p>
         <PlatformOf ride={ride} />

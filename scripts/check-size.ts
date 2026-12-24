@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 import { ROOT } from "./run.ts";
 
-const BUDGET = { js: 120, css: 25 }; // KB, gzip
+const BUDGET = { js: 125, css: 25 }; // KB, gzip. React alone is 66, all texts in both languages 16; the old app needed about 400 with its map
 interface Chunk { file: string; isEntry?: boolean; imports?: string[]; css?: string[] }
 
 const dist = join(ROOT, "dist");

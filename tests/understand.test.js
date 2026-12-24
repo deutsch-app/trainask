@@ -107,10 +107,10 @@ test("the AI is busy: the second model answers, and without any AI a time is nev
     return { ok: true, status: 200, json: async () => ({ choices: [{ message: { content: '{"from":null,"to":"Mainz Hbf","day":"tomorrow","clock":"09:00"}' } }] }) };
   };
   try {
-    assert.equal((await understand("i must reach mainz tomorrow 9 am please")).to, "Mainz Hbf");
+    assert.equal((await understand("i must reach mainz tomorrow 9 am, 10 min late is ok")).to, "Mainz Hbf");
     assert.deepEqual(models, ["openai/gpt-oss-120b", "openai/gpt-oss-20b"]);
     both = true;
-    await assert.rejects(understand("be in Ulm tomorrow at 8", "en"), /minute/);
+    await assert.rejects(understand("be in Ulm tomorrow at 8, 10 min late is ok", "en"), /minute/);
     assert.equal((await understand("rewe")).to, "Rewe");
   } finally { globalThis.fetch = real; Object.assign(config.ai, was); console.error = log; }
 });

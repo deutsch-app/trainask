@@ -1,0 +1,51 @@
+// Days, times and wishes in the usual words are read without the AI; anything unclear is left to it.
+import { test, mock } from "node:test";
+import assert from "node:assert/strict";
+import { readWhen } from "../src/dates.js";
+import { understand } from "../src/understand.js";
+import { config } from "../src/config.js";
+
+mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-12-24T14:00:00Z") }); // a Thursday, 15:00 in Germany
+const local = (t) => (t ? new Date(t).toLocaleString("sv-SE", { timeZone: "Europe/Berlin" }).slice(5, 16) : null);
+const read = (text) => { const r = readWhen(text); return r && [local(r.time), r.arriveBy, r.text]; };
+
+test("days and times, German and English", () => {
+  for (const [text, time, rest] of [
+    ["i want to go to Darmstadt Hbf at 8 am tomorrow", "12-25 08:00", "i want to go to Darmstadt Hbf"], ["nach Mainz morgen um 8", "12-25 08:00", "nach Mainz"], ["tomorow 9am to frankfurt", "12-25 09:00", "to frankfurt"],
+    ["am Freitag um 14:30 nach Köln", "12-25 14:30", "nach Köln"], ["nach Ulm am 28.12. um 7:15", "12-28 07:15", "nach Ulm"], ["nach Ulm am 3. Januar", "01-03 08:00", "nach Ulm"], ["on Dec 28 at 5pm to Ulm", "12-28 17:00", "to Ulm"],
+    ["Freitag, 25. Dezember um 9 nach Mainz", "12-25 09:00", "nach Mainz"], ["heute Abend nach Mainz", "12-24 18:00", "nach Mainz"], ["tonight to Mainz", "12-24 18:00", "to Mainz"], ["morgen früh nach Mainz", "12-25 08:00", "nach Mainz"],
+    ["nach Mainz morgen um halb 9", "12-25 08:30", "nach Mainz"], ["tomorrow at quarter to 8 to Mainz", "12-25 07:45", "to Mainz"], ["nach Mainz um 8 Uhr abends", "12-24 20:00", "nach Mainz"], ["nach Mainz heute um 16 Uhr 20", "12-24 16:20", "nach Mainz"],
+    ["übermorgen nach Bonn", "12-26 08:00", "nach Bonn"], ["um 20 am Montag nach Mainz", "12-28 20:00", "nach Mainz"], ["von Mainz nach Ulm ab 20 uhr", "12-24 20:00", "von Mainz nach Ulm"], ["nach 18 uhr nach Mainz", "12-24 18:00", "nach Mainz"],
+    ["nach Mainz um 8", "12-25 08:00", "nach Mainz"], ["nach Mainz heute um 8", "12-24 20:00", "nach Mainz"], ["nach Mainz mittags", "12-25 12:00", "nach Mainz"], ["at 12 am tomorrow to Mainz", "12-25 00:00", "to Mainz"],
+  ]) assert.deepEqual(read(text), [time, false, rest], text);
+});
+
+test("'by' and 'bis' mean the arrival", () => {
+  for (const [text, time] of [["nach Köln bis 18 Uhr", "12-24 18:00"], ["to Köln by 6 pm", "12-24 18:00"], ["before 9 am to Köln", "12-25 09:00"], ["nach Köln, Ankunft um 19:30", "12-24 19:30"]]) assert.deepEqual(read(text).slice(0, 2), [time, true], text);
+});
+
+test("no time, or one that isn't clear: left alone", () => {
+  for (const text of ["nach Mainz", "Neckarstr 8 darmstadt", "nach Maidorf", "Morgenstraße mannheim", "guten morgen, nach Mainz", "um 5 nach 8 nach Mainz", "zwischen 8 und 9 nach Mainz", "nach Mainz 8-9 uhr", "heute oder morgen nach Mainz", "nach Mainz am 31.2.", "nach Mainz um 24 uhr", "morgen um 8"]) assert.equal(readWhen(text), null, text);
+});
+
+test("such questions cost no AI; the unclear ones still go there", async () => {
+  const was = { ...config.ai }, real = globalThis.fetch, log = console.log;
+  let asked = 0;
+  Object.assign(config.ai, { provider: "groq", groqUrl: "http://ai.test" });
+  console.log = () => {};
+  globalThis.fetch = async (url) => (String(url).includes("ai.test") ? (asked++, { ok: true, status: 200, json: async () => ({ choices: [{ message: { content: '{"from":null,"to":"Mainz Hbf"}' } }] }) }) : { ok: true, json: async () => [] });
+  const ask = async (text) => { const q = await understand(text); return [q.from, q.to, local(q.time), q.arriveBy, q.prefer, q.dticket]; };
+  try {
+    assert.deepEqual(await ask("i want to go to darmsatdt hbf at 8 am tomorrow"), [null, "Darmstadt Hbf", "12-25 08:00", false, null, false]);
+    assert.deepEqual(await ask("von Darmstadt nach Köln morgen bis 18 Uhr mit wenig umsteigen"), ["Darmstadt", "Köln", "12-25 18:00", true, "fewest_changes", false]);
+    assert.deepEqual(await ask("nach München mit dem Deutschlandticket am schnellsten"), [null, "München", null, false, "fastest", true]);
+    for (const text of ["ich muss morgen um 9 in Mainz sein", "i must be in mainz tomorrow at 9 please", "must reach mainz tomorrow by 9 am"]) assert.deepEqual((await ask(text)).slice(2, 4), ["12-25 09:00", true], text);
+    const two = await understand("darmstadt frankfurt morgen um 8");
+    assert.deepEqual([two.two, ...two.trips.map((x) => local(x.time))], [true, "12-25 08:00", "12-25 08:00", "12-25 08:00", "12-25 08:00"]);
+    assert.equal(asked, 0);
+    await ask("zwischen 8 und 9 nach Mainz");
+    await ask("i must be in Ulm tomorrow at 9 for a meeting");
+    await ask("nach Mainz morgen um 8, darf 10 min später sein");
+    assert.equal(asked, 3);
+  } finally { globalThis.fetch = real; console.log = log; Object.assign(config.ai, was); }
+});

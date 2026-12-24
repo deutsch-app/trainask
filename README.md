@@ -132,7 +132,7 @@ No app store needed. Open [trainask.de](https://trainask.de), then:
 flowchart LR
     A["💬 Your question"] --> B{"Simple?"}
     B -- yes --> D["📍 Find the exact places"]
-    B -- no --> C["🤖 AI reads it"] --> D
+    B -- "no (about 1,100 tokens)" --> C["🤖 AI reads it"] --> D
     D --> E["🚆 Plan the route"]
     E --> F["📱 Guide you live"]
     F -- "every 30 s" --> F
@@ -154,7 +154,7 @@ src/                      backend
   http.js                 web server, page files, limit per visitor
   handlers.js             /api/ask (a question), /api/key (check a visitor's AI key), /api/refresh (live update)
   check.js                checks everything the page sends
-  understand.js           reading a question: quick reader first, AI only if needed, cache
+  understand.js           reading a question: quick reader first (also days, times, wishes), AI only if needed, cache
   ai.js                   Groq / Claude calls, visitors' own keys, the (short) prompt, second model when busy
   dates.js                "monday 8 am" -> exact time, summer/winter time
   places.js               place search: typos, nearby places, Germany first, "Did you mean…"

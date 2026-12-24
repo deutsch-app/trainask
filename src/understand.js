@@ -6,7 +6,7 @@
 //   3. a cache, so the same question never goes to the AI twice in a day
 
 import { readTripWithAI, hasAI } from "./ai.js";
-import { berlinNow, whenFrom, inAWhile } from "./dates.js";
+import { berlinNow, whenFrom, inAWhile, readWhen } from "./dates.js";
 import { DTICKET_WORDS } from "./routing.js";
 import { msg, UserError } from "./i18n.js";
 import { onlySaid } from "./places.js";
@@ -27,6 +27,7 @@ const NEEDS_AI = new RegExp("(?<!\\p{L})(" + [
   "schnell\\p{L}*", "umsteig\\p{L}*", "direkt\\p{L}*", "günstig\\p{L}*", "billig\\p{L}*", "spät\\p{L}*", "verspät\\p{L}*",
   "montags?", "dienstags?", "mittwochs?", "donnerstags?", "freitags?", "samstags?", "sonntags?", "wochenende",
   // times in both
+  "between", "zwischen", "noon", "halb", "half\\s+past", "viertel\\s+(?:vor|nach)", "quarter\\s+(?:to|past)",
   "\\d{1,2}[:.]\\d{2}", "\\d{1,2}\\s*(am|pm|uhr|h)",
 ].join("|") + ")(?!\\p{L})", "iu");
 
@@ -214,8 +215,31 @@ async function readWithAICached(text, who) {
  * @param {object} who  { userKey, report, here }: the visitor's own AI key, see ai.js; here: { lat, lon }
  */
 export async function understand(text, lang = "de", who = {}) {
-  const p = peel(text);
-  return p.put(await read(p.text, lang, who));
+  const p = peel(text), plain = await readFree(p.text, lang, who);
+  return p.put(plain || await read(p.text, lang, who));
+}
+// wishes said in the usual words
+const WISHES = [
+  [/(?<!\p{L})(?:(?:mit|with|using)\s+(?:dem\s+|the\s+|my\s+|meinem\s+)?)?(?:deutschland\s*-?\s*ticket|d-?ticket)(?!\p{L})/iu, { dticket: true }],
+  [/(?<!\p{L})(?:(?:mit\s+)?(?:möglichst\s+|so\s+)?wenig(?:en|e|er)?\s+(?:wie\s+möglich\s+)?(?:umsteigen|umstiegen?)|(?:with\s+)?(?:the\s+|as\s+)?few(?:est|er)?\s+(?:changes|transfers)(?:\s+as\s+possible)?)(?!\p{L})/iu, { prefer: "fewest_changes" }],
+  [/(?<!\p{L})(?:möglichst\s+schnell|so\s+schnell\s+wie\s+möglich|am\s+schnellsten|as\s+fast\s+as\s+possible|(?:the\s+)?fastest(?:\s+way)?)(?!\p{L})/iu, { prefer: "fastest" }],
+];
+// "ich muss in Mainz sein", "i have to be in Frankfurt", "must reach ulm": with an hour that's when you arrive
+const BE_THERE = [/^(?:(?:ich|wir)\s+)?(?:(?:muss|müssen|will|wollen|möchten?|sollte?n?)\s+)?(?:in|im|am|an|bei|beim)\s+(.+?)\s+(?:da\s+)?(?:sein|ankommen)$/iu, /^(?:(?:i|we)\s+)?(?:(?:must|should|(?:have|need|want|got)\s+to|gotta|wanna)\s+)?(?:(?:be|arrive)\s+(?:in|at)|reach)\s+(.+)$/iu];
+/** A question with a time or a wish in the usual words and places we know: read without the AI. null: that isn't enough. */
+async function readFree(text, lang, who) {
+  let rest = text;
+  const more = {};
+  for (const [re, wish] of WISHES) if (re.test(rest)) { rest = rest.replace(re, " ").replace(/\s+/g, " ").replace(/\s+,/g, ",").replace(/^[\s,;.]+|[\s,;]+$/g, ""); Object.assign(more, wish); }
+  const when = readWhen(rest);
+  if (when) { rest = when.text; Object.assign(more, { time: when.time, arriveBy: when.arriveBy }); }
+  const there = when?.clock && when.time && BE_THERE.map((re) => rest.match(re)).find(Boolean);
+  if (there && !readPlaces(there[1]) && !(await readAround(there[1], who.here))) return null; // "… in Ulm for a meeting"
+  if (there) { rest = `nach ${there[1]}`; more.arriveBy = true; }
+  if (rest === text || !rest) return null;
+  const q = await read(rest, lang, who, true);
+  if (q) for (const x of [q, ...(q.trips || [])]) Object.assign(x, more);
+  return q;
 }
 /** A word the AI left out is named on the page. Was it the place we know ("xyzzy" kept, "darmstadt" gone)? Then the whole question is looked up. */
 function honest(q, text) {
@@ -224,7 +248,8 @@ function honest(q, text) {
 }
 /** Two places and nothing says which one is the start: you choose. Without a location the last two are left out. */
 const either = (trip, { from, to }) => ({ two: true, trips: [trip(from, to), trip(to, from), trip(null, from), trip(null, to)] });
-async function read(text, lang, who) {
+/** free: only what needs no AI, else null. */
+async function read(text, lang, who, free = false) {
   const ai = hasAI(who.userKey);
   const simple = () => ({ ...readSimple(text), usedQuickReader: ai }); // no AI to ask later: search places less strictly right away
   if (!text || (!/[:;,]/.test(text) && !NEEDS_AI.test(text) && isLabel(readSimple(text).to))) return { ...readSimple(text), to: null }; // "take me home": the AI doesn't know where that is either
@@ -236,6 +261,7 @@ async function read(text, lang, who) {
     if (q && (q.plain || q.wrong)) return one(q.from, q.from || q.wrong || needsAI(text) ? q.to : readSimple(text).to);
   }
   if (!needsAI(text)) return simple();
+  if (free) return null;
   try {
     if (!ai) throw new Error("no key");
     const q = await readWithAICached(text, who);

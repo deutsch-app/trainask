@@ -3,7 +3,8 @@
 //   POST /api/refresh  live update -> the same trip planned again with fresh data (no AI)
 
 import { understand, readAgain, isLabel } from "./understand.js";
-import { findPlace } from "./places.js";
+import { findPlace, km } from "./places.js";
+import { corrected, mentioned } from "./spots.js";
 import { plan, routerGet, tripKey, cancelledLast, isCancelled } from "./routing.js";
 import { verifyTrips } from "./status.js";
 import { summarize } from "./summary.js";
@@ -58,23 +59,27 @@ async function answer(body, who) {
   const text = check.text(body.text, 2000);
   if (!text) throw new UserError(msg(lang, "noText"));
 
-  let q = await understand(text, lang, who);
+  const here = check.position(body), gps = here && `${here.lat},${here.lon}`;
+  let q = await understand(text, lang, { ...who, here });
   if (isLabel(q.to)) q.to = null; // "home" is no place on the map
   if (!q.to) throw Object.assign(new UserError(msg(lang, "noDestination")), q.noAI ? { noAI: true } : {});
   /** Several trips in one message: plan the one the user picked, or ask which one. */
   const which = () => {
     if (!q.trips) return null;
     const pick = q.trips[Number(body.trip)];
-    if (!pick) return { choose: q.trips.map((x) => ({ from: x.from || null, to: x.to })) };
+    if (!pick) return { choose: q.trips.filter((x) => !q.two || x.from || gps).map((x) => ({ from: x.from || null, to: x.to })), two: !!q.two }; // two: only two places, without "from" and "to"
     q = { ...pick };
     return null;
   };
+  if (q.pair && body.trip == null) { // "mcfit luisenplatz": the McFit there, if there is one
+    const there = q.pair.at && await findPlace(q.pair.name, { strict: true, near: gps, lang }).catch(() => null);
+    if (there && km(there.place.split(",").map(Number), q.pair.at.split(",").map(Number)) < 0.4) q = { ...q, from: null, to: q.pair.name, trips: null };
+  }
   const choose = which();
   if (choose) return choose;
 
   const understood = { from: null, to: null, time: null, arriveBy: false, prefer: null, dticket: false };
   const fail = failWith(understood);
-  const here = check.position(body), gps = here && `${here.lat},${here.lon}`;
   const fromPick = check.place(body.fromPick), toPick = check.place(body.toPick);
   const typedStart = check.text(body.fromText, 200), fromText = isLabel(typedStart) ? null : typedStart; // typed after "Where do you start?"
 
@@ -87,15 +92,25 @@ async function answer(body, who) {
     Object.assign(understood, {
       time: q.time, arriveBy: !!q.arriveBy, prefer: q.prefer || null, dticket: q.dticket,
       lateOk: q.arriveBy && q.time ? clampLateOk(q) : null, early: q.early || null,
-      ...(q.ignored ? { ignored: q.ignored } : {}),
+      ...(q.ignored ? { ignored: q.ignored } : {}), ...(q.leftOut ? { leftOut: q.leftOut } : {}),
     });
 
     const strict = !!q.usedQuickReader;
     /** Not found: the page shows what was searched and what is close to it. */
-    const look = (which, name, near) => findPlace(name, { strict: strict && !(which === "from" && fromText), near, lang }).catch((e) => {
+    const look = async (which, name, near) => {
+      const right = await corrected(name, here).catch(() => null); // misspelled? Unless there is a place with exactly this name
+      if (right) try {
+        return await findPlace(name, { exact: true, near, lang }).catch((e) => { if (!(e instanceof UserError)) throw e; return findPlace(right, { near, lang }); });
+      } catch (e) { if (!(e instanceof UserError)) throw e; } // not found either: the usual way
+      return findPlace(name, { strict: strict && !(which === "from" && fromText), near, lang }).catch((e) => miss(which, name, e));
+    };
+    const miss = async (which, name, e) => {
+      const said = await Promise.all((await mentioned(name, here).catch(() => [])).map((n) => findPlace(n, { near: gps, lang }).catch(() => null)));
+      const known = said.filter(Boolean).map(({ name, kind, place }) => ({ name, kind, place }));
+      if (known.length) e.options = [...known, ...(e.options || []).filter((o) => !known.some((k) => k.name === o.name))].slice(0, 4);
       if (e.options) understood[which] = { name, kind: "place", place: null, unknown: true, options: e.options };
       throw e;
-    });
+    };
     let from;
     if (fromPick) from = { ...fromPick, options: [] };              // tapped "Did you mean…"
     else if (q.from) from = await look("from", q.from, gps);

@@ -47,6 +47,11 @@ export async function stationServer(body) {
   return data;
 }
 
+/** Which words of a question are places: { marks: [[start, end]], read: the name without mistakes | null }. Never throws. */
+export async function spotsServer(body) {
+  try { const { ok, data } = await post("/api/spots", body); return ok ? data : null; } catch { return null; }
+}
+
 /** Station suggestions: { text } anywhere, or { lat, lon } for the stops around there. Never throws: no suggestions is fine. */
 export async function suggestServer(body) {
   try { const { ok, data } = await post("/api/suggest", body); return ok ? data.stops || [] : []; } catch { return []; }

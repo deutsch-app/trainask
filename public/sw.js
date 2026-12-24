@@ -4,7 +4,7 @@
 // the saved copy is only used when the network fails. Questions and live updates (/api/…) are never saved –
 // timetables must always be fresh. Map tiles and other sites are left alone.
 
-const CACHE = "trainask-v31";
+const CACHE = "trainask-v32";
 const SHELL = [
   "/", "/css/app.css", "/css/station.css", "/css/live.css", "/css/home.css", "/manifest.webmanifest", "/icons/icon-192.png",
   "/js/about.js", "/js/alarm.js", "/js/alerts.js", "/js/api.js", "/js/board.js", "/js/chase.js", "/js/clock.js", "/js/demo.js", "/js/dialog.js", "/js/flip.js", "/js/home.js", "/js/i18n.js",

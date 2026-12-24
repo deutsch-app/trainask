@@ -47,10 +47,10 @@ export function askStart() {
   if (!isPhone()) $("sw-in").focus({ preventScroll: true }); // on a phone the keyboard would cover the quick choices
 }
 
-/** The question has several trips: list = [{ from, to }]. */
-export function askWhich(list) {
-  showing = { what: "which", list };
-  draw(`<h2 id="r-startt">${esc(t("choose.lead"))}</h2><div class="stack">${list.map((x, i) => `<button type="button" class="btn wide" data-trip="${i}"><span>${esc(x.from ? short(x.from) : t("loc.yours"))} → ${esc(short(x.to))}</span></button>`).join("")}</div>`);
+/** The question has several trips: list = [{ from, to }]. two: it has just two places, and nothing says which one is the start. */
+export function askWhich(list, two = false) {
+  showing = { what: "which", list, two };
+  draw(`<h2 id="r-startt">${esc(t(two ? "choose.two" : "choose.lead"))}</h2><div class="stack">${list.map((x, i) => `<button type="button" class="btn wide" data-trip="${i}"><span>${esc(x.from ? short(x.from) : t("loc.yours"))} → ${esc(short(x.to))}</span></button>`).join("")}</div>`);
 }
 
 export function hideStart() {
@@ -64,7 +64,7 @@ export function hideStart() {
 export function renderStart() {
   if (!showing) return;
   const typed = $("sw-in")?.value || "";
-  if (showing.what === "which") return askWhich(showing.list);
+  if (showing.what === "which") return askWhich(showing.list, showing.two);
   askStart();
   $("sw-in").value = typed;
 }

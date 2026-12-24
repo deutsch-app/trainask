@@ -39,7 +39,7 @@ const SAME = [["airport", "flughafen"], ["cathedral", "dom", "munster"], ["castl
 const words = (x) => core(x).split(" ").filter((w) => w && !SMALL.has(w));
 
 /** Letters you'd have to change to turn a into b; two swapped letters count once ("darmsatd"). */
-function typos(a, b) {
+export function typos(a, b) {
   const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
   for (let j = 1; j <= b.length; j++) d[0][j] = j;
   for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) {
@@ -59,7 +59,9 @@ function cost(word, name) {
   if (all.some((x) => (word.length >= 3 && x.startsWith(word)) || (word.length >= 5 && x.includes(word)))) return 0.3;
   if (all.some((x) => close(word, x))) return 0.5;
   // "luisen platz" / "merckstadion": written apart or together
-  if (word.length >= 7 && all.some((x, i) => all[i + 1] && close(word, x + all[i + 1]))) return 0.3;
+  const pairs = word.length >= 7 ? all.slice(1).map((x, i) => all[i] + x) : [];
+  if (pairs.includes(word)) return 0.3;
+  if (pairs.some((x) => close(word, x))) return 0.35;
   return word.length >= 3 && word.length <= 5 && all.map((x) => x[0]).join("").includes(word) ? 0.5 : 1;
 }
 const has = (word, name) => cost(word, name) < 1;
@@ -210,7 +212,7 @@ async function lookUp(said, center) {
     if (list.length || !center) return { nearby: true, list };
   }
   const name = GERMAN.reduce((x, [from, to]) => x.replace(from, to), typed);
-  const other = name !== typed ? typed : /universität(?!\p{L})/iu.test(name) ? name.replace(/universität(?!\p{L})/iu, "Uni") : "";
+  const other = name !== typed ? typed : /krankenhaus/i.test(name) ? name.replace(/krankenhaus/i, "Klinikum") : /universität(?!\p{L})/iu.test(name) ? name.replace(/universität(?!\p{L})/iu, "Uni") : "";
   const [plainly, literal] = await Promise.all([geocode(name), other ? soft(geocode(other)) : []]);
   const list = rank(name, unique([...plainly, ...literal]), center);
   if (/flughafen/i.test(name) && !/hotel|parkplatz|parkhaus/i.test(name)) { // an airport: its stations, the big ones first, not the middle of the runway
@@ -255,11 +257,12 @@ async function lookUp(said, center) {
  * @param {string} name     what to look for, best as "name, street, town"
  * @param {object} options
  * @param {boolean} options.strict  throw if the best match doesn't explain every typed word (used without AI)
+ * @param {boolean} options.exact   throw unless every word is there without a spelling mistake
  * @param {string}  options.near    "lat,lon" – prefer results close to this point
  * @param {string}  options.lang    "de" | "en" – language of error messages
  * @returns {{name, kind, place: "lat,lon", searched, options: Array}} best match + "Did you mean…" alternatives
  */
-export async function findPlace(name, { strict = false, near = null, lang = "de" } = {}) {
+export async function findPlace(name, { strict = false, exact = false, near = null, lang = "de" } = {}) {
   const center = near ? near.split(",").map(Number) : null;
   const { name: read = name, list, spot, nearby: one } = await lookUp(name, center);
   if (one && !center) throw new UserError(msg(lang, "whichTown", { name }));
@@ -270,6 +273,7 @@ export async function findPlace(name, { strict = false, near = null, lang = "de"
     .filter((o) => !seen.has(o.name) && seen.add(o.name)).slice(0, 4);
   // Nothing fits: say so and offer what is close, instead of sending someone to the wrong place.
   if (!good.length) throw Object.assign(new UserError(msg(lang, "notFound", { name })), { searched: name, options: offer });
+  if (exact && !one && !words(read).every((w) => costIn(w, good[0]) <= 0.3)) throw new UserError(msg(lang, "notSure", { name }));
   if (strict && !one && !explained(read, good[0], spot)) throw new UserError(msg(lang, "notSure", { name }));
   return { ...offer[0], searched: name, options: offer.slice(1) };
 }

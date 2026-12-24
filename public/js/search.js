@@ -6,6 +6,8 @@ import { t, getLang } from "./i18n.js";
 import { onView } from "./views.js";
 import { toast } from "./dialog.js";
 import { suggestions, partOf, putStop, validPicks } from "./suggest.js";
+import { spotsServer } from "./api.js";
+import { icon } from "./icons.js";
 
 const EXAMPLES = ["ex.1", "ex.2", "ex.3"]; // text keys
 
@@ -57,6 +59,35 @@ export function fitQuestion() {
   if (!q.offsetParent) return; // not on screen: nothing to measure, home does it when it's shown
   q.style.height = "auto";
   q.style.height = `${q.scrollHeight}px`;
+  drawMarks();
+}
+
+// ---- the places in your question light up, misspelled ones too ----
+let marks = [], markedText = "", wait = null; // marks: [start, end] in markedText
+/** What still stands at the same place keeps its light while you type on. */
+function drawMarks() {
+  const text = $("q").value;
+  marks = marks.filter(([a, b]) => text.slice(0, b) === markedText.slice(0, b) && !/^[\p{L}\d]/u.test(text.slice(b)));
+  let at = 0, html = "";
+  for (const [a, b] of marks) { html += `${esc(text.slice(at, a))}<mark>${esc(text.slice(a, b))}</mark>`; at = b; }
+  $("q-marks").innerHTML = marks.length ? `${html}${esc(text.slice(at))}` : "";
+  $("q-marks").scrollTop = $("q").scrollTop;
+  if (text !== markedText) { $("q-read").hidden = true; }
+}
+/** Ask which words are places, a moment after the last letter. */
+function findMarks() {
+  clearTimeout(wait);
+  const text = $("q").value;
+  if (text === markedText || text.trim().length < 3 || text.length > 200) return;
+  wait = setTimeout(async () => {
+    const r = await spotsServer({ text, ...(state.pos ? { lat: state.pos.lat, lon: state.pos.lon } : {}) });
+    if (!r || $("q").value !== text) return;
+    marks = r.marks; markedText = text;
+    drawMarks();
+    $("q-read").innerHTML = r.read ? `${icon("pin", 22)}<span>${t("hs.read", { name: `<b>${esc(short(r.read))}</b>` })}</span>` : "";
+    $("q-read").dataset.name = r.read || "";
+    $("q-read").hidden = !r.read;
+  }, 300);
 }
 
 // ---- stations while you type ----
@@ -132,7 +163,9 @@ export function initSearch(ask) {
   $("f").addEventListener("submit", (e) => { e.preventDefault(); $("q").blur(); list.shut(); ask(validPicks(picks, $("q").value)); });
   // The box grows with the text so the whole question stays visible; Enter searches, Shift+Enter is a new line.
   const q = $("q");
-  q.addEventListener("input", fitQuestion);
+  q.addEventListener("input", () => { fitQuestion(); findMarks(); });
+  q.addEventListener("scroll", () => { $("q-marks").scrollTop = q.scrollTop; });
+  $("q-read").addEventListener("click", (e) => { q.value = t("q.to", { to: e.currentTarget.dataset.name }); e.currentTarget.hidden = true; fitQuestion(); q.blur(); list.shut(); ask({}); });
   addEventListener("resize", fitQuestion);
   onView((v) => { if (v === "home") fitQuestion(); });
   document.fonts?.ready.then(fitQuestion); // the web font changes the text width

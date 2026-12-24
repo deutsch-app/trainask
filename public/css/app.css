@@ -127,6 +127,15 @@ s.was{font-size:.75em;font-weight:600;opacity:1;color:var(--mute)}
 .search{display:flex;align-items:flex-end;background:rgb(255 255 255/.09);border:1px solid rgb(255 255 255/.42);box-shadow:var(--edge);border-radius:var(--r);padding:6px;margin-top:8px;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
 .search:focus-within{outline:3px solid var(--ring);outline-offset:1px}
 .search textarea{flex:1;border:0;background:none;outline:none;resize:none;font-size:1.375rem;font-weight:600;line-height:1.3;padding:10px 4px 10px 12px;max-height:150px;overflow-y:auto;scrollbar-width:none}
+/* the places in the question: a light behind the same letters, so both need exactly the same measures */
+.qwrap{position:relative;flex:1;min-width:0;display:flex}
+#q-marks{position:absolute;inset:0;overflow:hidden;color:transparent;font-size:1.375rem;font-weight:600;line-height:1.3;padding:10px 4px 10px 12px;white-space:pre-wrap;overflow-wrap:break-word;pointer-events:none}
+#q-marks mark{color:transparent;background:rgb(255 208 47/.26);border-radius:7px;box-shadow:0 0 0 2px rgb(255 208 47/.26),inset 0 -2px 0 var(--yellow);animation:lit .25s ease-out}
+@keyframes lit{from{background:none;box-shadow:none}}
+@supports (-webkit-touch-callout:none){#q-marks{padding-left:15px;padding-right:7px}} /* Safari on iPhones moves the text in a box by 3px */
+.search textarea{position:relative;min-width:0}
+.qread{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;margin-bottom:8px;padding:8px 12px;border-radius:14px;background:rgb(255 208 47/.16);box-shadow:inset 0 0 0 1px rgb(255 208 47/.5);text-align:left;font-size:1.0625rem;line-height:1.25}
+.qread[hidden]{display:none}.qread .ic{flex:none;color:var(--yellow)}
 .search textarea::placeholder{color:var(--mute);opacity:1}
 .search .round{border-radius:13px}
 .search .go{background:var(--yellow);color:var(--onyellow)}

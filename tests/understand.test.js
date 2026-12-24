@@ -111,7 +111,7 @@ test("the AI is busy: the second model answers, and without any AI a time is nev
     assert.deepEqual(models, ["openai/gpt-oss-120b", "openai/gpt-oss-20b"]);
     both = true;
     await assert.rejects(understand("be in Ulm tomorrow at 8", "en"), /minute/);
-    assert.equal((await understand("rewe")).to, "rewe");
+    assert.equal((await understand("rewe")).to, "Rewe");
   } finally { globalThis.fetch = real; Object.assign(config.ai, was); console.error = log; }
 });
 

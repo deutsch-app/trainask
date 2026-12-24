@@ -48,6 +48,7 @@
 | 🔄 **Checks every 30 seconds** | Delays, platform changes, and changes that no longer work. |
 | 🧭 **Tells you where to stand** | Platform, stop sign, side of the street, floor in big stations. |
 | ⏭️ **Knows plan B** | For a tight change you see beforehand how you get on if you miss it. |
+| 🔤 **Forgives mistakes** | "macfi darmsatd" finds McFit in Darmstadt. Places light up while you type, and with two places it asks which trip you mean. |
 | 🏃 **Catches the one you missed** | Missed the 8? If a bus gets to a later stop before the late 8 leaves there, it shows you, with the safe way on if it doesn't work. |
 | ✂️ **Warns when a train is divided** | Some trains split on the way. If yours seems to, it tells you before you sit in the wrong part. |
 | 🔔 **Stays quiet** | Notifications are off. Switch them on and you get only two: platform changed, and get off. |
@@ -160,6 +161,7 @@ src/                      backend
   suggest.js              /api/suggest: station names while you type
   station.js              /api/station: platforms and trains of the next 30 minutes
   routing.js              route planner calls, trip shape, Deutschlandticket filter
+  spots.js                /api/spots: which words are places? Typos, no "to", two places
   ahead.js                /api/ahead: which bus overtakes the ride you missed?
   split.js                /api/split: is this train divided on the way?
   cancelled.js            finds cancelled trains the route planner leaves out

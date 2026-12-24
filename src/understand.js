@@ -10,6 +10,7 @@ import { berlinNow, whenFrom, inAWhile } from "./dates.js";
 import { DTICKET_WORDS } from "./routing.js";
 import { msg, UserError } from "./i18n.js";
 import { onlySaid } from "./places.js";
+import { readPlaces, readAround, isBare, leftOut, placesIn } from "./spots.js";
 
 // Questions can be German or English.
 // Words that mean the question is more than "from X to Y" / "von X nach Y" – those go to the AI.
@@ -210,20 +211,36 @@ async function readWithAICached(text, who) {
  * Understand a question as cheaply as possible.
  * Returns { ..., usedQuickReader: true } when no AI was used (so the caller can still fall back to the AI).
  * noAI: the AI was needed but gave no answer (on the result, or on the error).
- * @param {object} who  { userKey, report }: the visitor's own AI key, see ai.js
+ * @param {object} who  { userKey, report, here }: the visitor's own AI key, see ai.js; here: { lat, lon }
  */
 export async function understand(text, lang = "de", who = {}) {
   const p = peel(text);
   return p.put(await read(p.text, lang, who));
 }
+/** A word the AI left out is named on the page. Was it the place we know ("xyzzy" kept, "darmstadt" gone)? Then the whole question is looked up. */
+function honest(q, text) {
+  const lost = q.to && !q.trips ? leftOut(text, [q.from, q.to]) : null;
+  return !lost ? q : placesIn(lost).length ? { ...q, from: null, to: text } : { ...q, leftOut: lost };
+}
+/** Two places and nothing says which one is the start: you choose. Without a location the last two are left out. */
+const either = (trip, { from, to }) => ({ two: true, trips: [trip(from, to), trip(to, from), trip(null, from), trip(null, to)] });
 async function read(text, lang, who) {
   const ai = hasAI(who.userKey);
   const simple = () => ({ ...readSimple(text), usedQuickReader: ai }); // no AI to ask later: search places less strictly right away
   if (!text || (!/[:;,]/.test(text) && !NEEDS_AI.test(text) && isLabel(readSimple(text).to))) return { ...readSimple(text), to: null }; // "take me home": the AI doesn't know where that is either
+  if (!NEEDS_AI.test(text) && !/[:;\n]/.test(text) && text.length < 90) { // only places, maybe misspelled, maybe without "nach": the AI often sees no trip in that
+    const plainly = readPlaces(text), known = !needsAI(text) && isLabel(readSimple(text).from);
+    const q = known || (plainly && !plainly.wrong) ? plainly : await readAround(text, who.here); // clean names need no look at the map
+    const one = (from, to) => ({ ...readSimple(""), dticket: false, from, to, usedQuickReader: ai });
+    if (q?.two) return { ...one(q.from, q.to), pair: q.pair, ...either(one, q) };
+    if (q && (q.plain || q.wrong)) return one(q.from, q.from || q.wrong || needsAI(text) ? q.to : readSimple(text).to);
+  }
   if (!needsAI(text)) return simple();
   try {
     if (!ai) throw new Error("no key");
-    return await readWithAICached(text, who);
+    const q = await readWithAICached(text, who);
+    // "engale darmstadt hbf": the AI takes a guess at which one is the start
+    return q.from && q.to && !q.trips && !NEEDS_AI.test(text) && isBare(text) ? { ...q, ...either((from, to) => ({ ...q, from, to }), q) } : honest(q, text);
   } catch (e) {
     console.error("AI not available:", e.message);
     if (NEEDS_AI.test(text) || (!HAS_TO.test(text) && text.trim().split(/\s+/).length > 3)) throw Object.assign(new UserError(msg(lang, "busy")), { noAI: true }); // a time or a wish would be lost: better say so

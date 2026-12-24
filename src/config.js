@@ -64,6 +64,7 @@ export const config = {
     "/api/status": Number(env.REFRESH_LIMIT || 150) * 2,  // checked every 30 s during a trip
     "/api/detect": Number(env.REFRESH_LIMIT || 150),
     "/api/station": Number(env.STATION_LIMIT || 400),          // the live station refreshes every 30 s
+    "/api/spots": Number(env.SUGGEST_LIMIT || 400),            // places in the question while typing
     "/api/suggest": Number(env.SUGGEST_LIMIT || 400),          // station suggestions while typing
     "/api/ahead": Number(env.REFRESH_LIMIT || 150),        // can you overtake the one you missed?
     "/api/split": Number(env.REFRESH_LIMIT || 150),        // is this train divided on the way?

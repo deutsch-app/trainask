@@ -41,7 +41,7 @@ const known = (p) => ({ ...shape(p), importance: p.importance || 0, home: !p.cou
 const shape = (p) => ({ name: p.name, lat: p.lat, lon: p.lon, rail: !!p.modes?.some((m) => RAIL.test(m)) });
 
 /** Every stop within about 6 km, one entry per name, closest first. */
-const stopsAround = (lat, lon) => around(`${lat.toFixed(2)},${lon.toFixed(2)}`, async () => {
+export const stopsAround = (lat, lon) => around(`${lat.toFixed(2)},${lon.toFixed(2)}`, async () => {
   const list = await routerGet(`/api/v1/map/stops?min=${(lat - FAR).toFixed(4)},${(lon - FAR * 1.6).toFixed(4)}&max=${(lat + FAR).toFixed(4)},${(lon + FAR * 1.6).toFixed(4)}`);
   const byName = new Map();
   for (const p of Array.isArray(list) ? list : []) {

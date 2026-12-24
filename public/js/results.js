@@ -183,7 +183,8 @@ function renderHead() {
   $("r-head").innerHTML = `<button type="button" class="asked" id="r-edit" aria-label="${esc(`${name(u.from)} – ${name(u.to)}, ${wishes}. ${t("edit")}`)}">
       <span><span class="a-way"><b>${esc(name(u.from))}</b>${icon("go", 18)}<b>${esc(name(u.to))}</b></span><small>${esc(wishes)}</small></span>${icon("edit", 20)}</button>
     ${(u.ignored || []).filter((x) => ["via", "last", "back"].includes(x)).map((x) => `<p class="ignored">${esc(t(`ig.${x}`))}</p>`).join("")}
-    ${alts.length ? `<details class="mean"><summary>${t("und.wrong")}</summary>${alts.map(([key, p]) => `<p>${t("und.insteadOf", { name: esc(p.name) })}</p>
+    ${u.leftOut ? `<p class="ignored">${t("und.leftOut", { word: esc(u.leftOut) })}</p>` : ""}
+    ${alts.length ? `<details class="mean"${alts.some(([, p]) => p.unknown) ? " open" : ""}><summary>${t("und.wrong")}</summary>${alts.map(([key, p]) => `<p>${t("und.insteadOf", { name: esc(p.name) })}</p>
       <div class="chips">${p.options.map((o, i) => `<button type="button" class="chip" data-mean="${key}" data-n="${i}">${esc(o.name)}</button>`).join("")}</div>`).join("")}</details>` : ""}`;
 }
 

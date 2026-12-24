@@ -75,7 +75,7 @@ async function ask(picks = {}) {
     const { ok, status, data } = await askServer({ text, dticket: state.dticket, prefer: state.prefer, ...picks, ...(state.pos || {}) });
     if (mine !== asking) return;
     clearResults();
-    if (ok && data.choose) return askWhich(data.choose); // the question named several trips
+    if (ok && data.choose) return askWhich(data.choose, data.two); // the question named several trips
     if (ok && data.keyRefused) toast(t("ai.refusedOk"), "warn", { label: t("key.change"), run: () => openKey() }); // answered without it
     state.lastUnderstood = data.understood;
     answer = data.answers || {};

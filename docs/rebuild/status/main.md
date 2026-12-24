@@ -25,7 +25,7 @@ Every line of the four feature lists (1102) is named in a status file. These twe
 - Long stop names ran out of their card on the live screen: measured again on every board at 320 and 375 px with "Schwarzwaldstraße/Hauptfriedhof".
 
 ## Verdict, 24 Dec 2026: approved for a test on real phones
-`npm run check` green (types, lint, tests, build, 122.3 of 125 KB), no known holes in the packages. Old tests: 277 of 278; the last one (`tests/trip.test.js`, money back) only fails between 23:00 and 24:00, because it takes any "23:" for a mistake.
+`npm run check` green (types, lint, tests, build, 122.3 of 125 KB), no known holes in the packages. Old tests: 277 of 278; the last one (`tests/help.test.js`, money back) only fails between 23:00 and 24:00, because it takes any "23:" for a mistake.
 
 Before trainask.de changes:
 - On a real iPhone and Android phone: sound, vibration, "Wake me", notifications, GPS on a real ride, screen staying on, install, a screen reader.

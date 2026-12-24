@@ -32,7 +32,7 @@ Before trainask.de changes:
 - One deploy on Render with the new build command (`render.yaml`).
 - Talk to Transitous about the number of requests.
 
-After it: delete `server.js`, `src/`, `public/`, `tests/*.test.js`, `tests/server/compare.test.ts`, `tests/server/riders.test.ts`.
+Done on 24 Dec 2026: trainask.de runs the new app, and the old code is gone from `main`. It lives on in the branch `old-approach`; paths such as `src/handlers.js` or `public/js/...` in these documents mean the files there.
 
 Known and left: "get ready" can ring twice if the planned time comes in late; a new time doesn't light up when the board changes at the same moment.
 - The D-Ticket and the other wishes were folded away on phones until the search box was tapped (as in the old app); the user did not find them. Now always in sight, D-Ticket first.

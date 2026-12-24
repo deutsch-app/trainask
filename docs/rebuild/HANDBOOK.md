@@ -7,7 +7,6 @@
 | `npm run check` | types, lint, tests, build and start size at the same time. Has to be green before you hand in |
 | `npx vitest run web/src/features/trip` | only your tests; `npm run test:watch` while working |
 | `npm run build`, `npm start` | the built page, served by our server |
-| `npm run old`, `npm run test:old` | the old app and its tests, untouched (`public/ src/ tests/*.test.js server.js`) |
 
 ## Where things go
 - `shared/contracts.ts` what page and server send each other, `shared/vehpos.ts`, `shared/fixtures/` made-up answers for tests. **Frozen**: tell the foundation department if something is wrong.
@@ -54,7 +53,7 @@ Build trips with `trip([ride(…), walk(…)])` from `shared/fixtures/build.ts`.
 1. **Start size**: at most 125 KB script and 25 KB styles (gzip) before the first screen works; `npm run check` fails above. React and all texts are already about 88 KB, so home, search, results and station share about 30 KB. Trip, live, ride and map come as their own files: load `ride` and `live` from the start with `import()` only.
 2. **Map libraries** (Leaflet, MapLibre 5.24.2; below 5.24.1 there is a critical security hole) come from npm and are loaded with `import()` inside `features/map`, only when a map can be seen. `maplibregl.supported()` is gone: test WebGL yourself. If loading fails, everything else still works.
 3. **One clock** (`app/ticker.ts`), components get finished texts. Map, flip (`ui/flip.ts`) and rails move outside React.
-4. **Offline**: our own `web/sw.ts`; the build writes `__FILES__` and `__VERSION__` (`scripts/vite-sw.ts`). It is not finished and not registered: saved copy first, never a new version during a ride, old `trainask-v*` caches deleted. Server/PWA department.
+4. **Offline**: our own `web/sw.ts`; the build writes `__FILES__` and `__VERSION__` (`scripts/vite-sw.ts`). Saved copy first, never a new version during a ride, old `trainask-v*` caches deleted. Server/PWA department.
 
 ## Who gives what (interfaces between departments)
 Functions marked "stub" do nothing yet. Keep the signatures; need another one? Add it to your `index.ts` and say so in your status file.
@@ -77,4 +76,3 @@ Functions marked "stub" do nothing yet. Keep the signatures; need another one? A
 - Sound, motion and location questions are called directly in the click handler (`device.unlockSound()`), never in an effect.
 - The practice mode (`?demo`) belongs to the ride department: `app/Demo.tsx`, loaded from `main.tsx` with `import()`; `setClock` exists. The bar has the class `demo`.
 - Results are kept for a reload by themselves (`keepResults`), restored by `startViews`.
-- `Placeholder.tsx` goes away with the last stub.

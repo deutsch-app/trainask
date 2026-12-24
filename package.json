@@ -17,9 +17,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "size": "node scripts/check-size.ts",
-    "check": "node scripts/check.ts",
-    "old": "node server.js",
-    "test:old": "node --test \"tests/*.test.js\""
+    "check": "node scripts/check.ts"
   },
   "dependencies": {
     "@maplibre/maplibre-gl-leaflet": "0.1.4",

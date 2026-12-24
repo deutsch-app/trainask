@@ -7,6 +7,7 @@ import { search, useSearch } from "../../app/stores/search.ts";
 import { rereadSettings, setSetting } from "../../app/stores/settings.ts";
 import { show, startViews, useView } from "../../app/stores/view.ts";
 import { storage } from "../../core/storage.ts";
+import { setMyPlace } from "../../ui/myPlaces.ts";
 import { closePanel, usePanel } from "../../ui/panels.ts";
 import { hideToast, useToast } from "../../ui/toast.ts";
 import { ask, askBox, dropQuestion, goOnWith, repeat, useAsking } from "./ask.ts";
@@ -16,7 +17,7 @@ const { problems } = answers;
 let stop = () => {};
 const serve = (replies: Replies = {}) => { const s = fakeServer(replies); vi.stubGlobal("fetch", s.fetch); return s; };
 beforeEach(() => { stop = startViews(); show("home"); });
-afterEach(() => { stop(); dropQuestion(); resetBox(); search.clear(); search.setText(""); search.setPrefer(null); me.reset(); closePanel(); hideToast(); localStorage.clear(); rereadSettings(); });
+afterEach(() => { stop(); dropQuestion(); resetBox(); search.clear(); search.setText(""); search.setPrefer(null); me.reset(); closePanel(); hideToast(); setMyPlace("home", ""); localStorage.clear(); rereadSettings(); });
 
 test("a question: everything the server needs, the list, and the trip is remembered", async () => {
   const server = serve();
@@ -59,6 +60,8 @@ test("what goes wrong, and the way on", async () => {
   const state = async (reply: Replies["/api/ask"]) => { serve({ "/api/ask": reply }); await ask("nach Ulm"); const { problem, retry, tooMany, why } = useAsking.getState(); return [problem?.error, retry, tooMany, why]; };
   expect(await state("offline")).toEqual(["Keine Internetverbindung. Versuch es gleich noch einmal.", true, false, "offline"]);
   expect(await state("garbage")).toEqual(["Der Server hat nicht richtig geantwortet.", true, false, null]);
+  vi.stubGlobal("fetch", async () => new Response("<html>Wi-Fi login</html>"));
+  await ask("nach Ulm"); expect(useAsking.getState().retry).toBe(true);
   expect(await state(problems.down)).toEqual([problems.down.body.error, true, false, null]);
   expect(await state(problems.notFound)).toEqual([problems.notFound.body.error, false, false, null]);
   expect(useSearch.getState().understood?.to?.unknown).toBe(true);
@@ -77,7 +80,7 @@ test("home isn't saved yet: its address is asked for, then the question goes on"
   await ask("nach Hause");
   const panel = usePanel.getState().panel;
   expect([server.calls.length, useView.getState().view, panel?.is === "place" && panel.place]).toEqual([0, "home", "home"]);
-  storage.set("places", { home: "Weg 1, Ulm" });
+  setMyPlace("home", "Weg 1, Ulm");
   panel?.then?.();
   await vi.waitFor(() => expect(server.asked("/api/ask")[0]?.text).toBe("nach Weg 1, Ulm"));
   expect(useSearch.getState().text).toBe("nach Hause");

@@ -8,6 +8,8 @@
 .next h2,.alarm h2{margin:14px 0 4px;font-size:.9375rem;color:var(--mute);font-weight:600}
 .next p{display:flex;align-items:center;gap:12px;font-size:1.125rem;line-height:1.25;overflow-wrap:anywhere}.next small{display:block;font-size:1rem}
 .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(8.5rem,1fr));gap:8px;margin-top:14px}
+.two>:first-child:nth-last-child(3){grid-column:1/-1}
+.two svg{flex:none}
 .map{margin-top:8px}
 .alarm h2{margin:22px 0 8px}
 .row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:8px}
@@ -43,5 +45,5 @@
 }
 /* wider than 860 px it is no phone for the shell: no bar and no "Map" button, so the map stays, small, above the panel */
 @media (min-width:861px) and (max-height:500px) and (orientation:landscape){
-  :global(div:has(>#board)){grid-template:min(34vh,150px) minmax(0,1fr)/minmax(0,1.1fr) minmax(0,1fr);grid-template-areas:"board map" "board panel"}
+  :global(div:has(>#board:not([inert]))){grid-template:min(34vh,150px) minmax(0,1fr)/minmax(0,1.1fr) minmax(0,1fr);grid-template-areas:"board map" "board panel"}
 }

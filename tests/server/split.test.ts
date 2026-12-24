@@ -4,7 +4,7 @@ import { split } from "../../server/routes/split.ts";
 import { plan } from "../../server/timetable/routing.ts";
 import { toLeg, plainText } from "../../server/timetable/shape.ts";
 import { splitFrom, trainsOf } from "../../server/timetable/split.ts";
-import type { RawDeparture, RawStop } from "../../server/timetable/planner.ts";
+import type { RawDeparture, RawLeg, RawStop } from "../../server/timetable/planner.ts";
 import { fake } from "./help.ts";
 
 const T = (hhmm: string) => `2026-12-28T${hhmm}:00Z`;
@@ -42,10 +42,10 @@ test("a divided train is found, and only for stops after the split", () => {
   assert.equal(ask(munich, "s1air", "08:42", "Neufahrn"), null);
   assert.equal(ask(munich, "s1air", "08:42", "Laim"), null);
   assert.deepEqual(ask(munich, "rb57", "08:02", "Tegernsee"), { at: "Holzkirchen", to: "Tegernsee", others: ["Bayrischzell", "Lenggries"] });
-  assert.deepEqual(ask(munich, "rb57", "08:02", "Schaftlach").others, ["Bayrischzell"]); // the Lenggries part goes there too
+  assert.deepEqual(ask(munich, "rb57", "08:02", "Schaftlach")!.others, ["Bayrischzell"]); // the Lenggries part goes there too
   assert.equal(ask(munich, "rb65", "08:00", "Tutzing"), null);
-  assert.equal(ask(munich, "rb65", "08:00", "Weilheim").at, "Tutzing");
-  assert.equal(ask(berlin(), "ice950", "09:31", "Köln Hbf").at, "Hamm (Westf)");
+  assert.equal(ask(munich, "rb65", "08:00", "Weilheim")!.at, "Tutzing");
+  assert.equal(ask(berlin(), "ice950", "09:31", "Köln Hbf")!.at, "Hamm (Westf)");
 });
 
 test("no warning when it isn't sure", () => {
@@ -57,7 +57,7 @@ test("no warning when it isn't sure", () => {
   const two = (a: string | undefined, b: string | undefined, stops: string[]) => trainsOf({ stopTimes: [train("a", "RE1 (1)", "REGIONAL_RAIL", "08:00", "C", ["B 08:10", "C 08:20"], { track: a }), train("b", "RE2 (2)", "REGIONAL_RAIL", "08:00", "D", stops, { track: b })] });
   assert.equal(ask(two("1", "2", ["B 08:10", "D 08:20"]), "a", "08:00", "C"), null);  // two platforms
   assert.equal(ask(two(undefined, undefined, ["B 08:10", "D 08:20"]), "a", "08:00", "C"), null); // one stop in common, platforms unknown
-  assert.equal(ask(two("1", "1", ["B 08:10", "D 08:20"]), "a", "08:00", "C").at, "B");
+  assert.equal(ask(two("1", "1", ["B 08:10", "D 08:20"]), "a", "08:00", "C")!.at, "B");
   assert.equal(ask(two("1", "1", ["B 08:10"]), "a", "08:00", "C"), null);             // the other one only ends earlier
 });
 
@@ -82,7 +82,7 @@ test("notices: HTML becomes plain text", () => {
   assert.equal(plainText("a<script>alert('x')</script>b <b onclick=x>c</b> 3 < 4 &unknown; &#0;"), "ab c 3 < 4 &unknown;");
   assert.equal(plainText("<script>never closed"), "");
   assert.equal(plainText(null), "");
-  const [alert] = toLeg({ mode: "BUS", alerts: [{ headerText: "Umleitung<br>heute", descriptionText: `<div>${"<i></i>".repeat(200)}${"x".repeat(600)}</div>` }] }).alerts;
+  const [alert] = toLeg({ mode: "BUS", alerts: [{ headerText: "Umleitung<br>heute", descriptionText: `<div>${"<i></i>".repeat(200)}${"x".repeat(600)}</div>` }] } as RawLeg).alerts;
   assert.equal(alert.title, "Umleitung heute");
   assert.equal(alert.text.length, 500); // cut after the tags are gone, not before
 });

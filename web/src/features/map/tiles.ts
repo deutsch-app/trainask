@@ -38,9 +38,12 @@ function dropLayer(map: Leaflet.Map, layer: Leaflet.Layer): void {
   try { map.removeLayer(layer); } catch { /* half built */ }
 }
 
+/** CARTO is an extra: no answer after 4 s counts as "no key". */
+const config = () => Promise.race([api.config(), new Promise<{ cartoKey?: string }>((done) => setTimeout(done, 4000, {}))]);
+
 /** Put the background on a map. alive(): false once the map has been closed. */
 export async function addTiles(L: L, map: Leaflet.Map, alive: () => boolean = () => true): Promise<void> {
-  const { cartoKey } = await api.config();
+  const { cartoKey } = await config();
   if (!alive()) return;
   if (cartoKey) {
     L.tileLayer(`https://{s}.basemaps.cartocdn.com/rastertiles/dark_all/{z}/{x}/{y}{r}.png?key=${encodeURIComponent(cartoKey)}`, { maxZoom: 20, subdomains: "abcd", attribution: `${OSM} &copy; <a href="https://carto.com/attributions">CARTO</a>` }).addTo(map);

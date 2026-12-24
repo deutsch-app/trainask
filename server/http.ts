@@ -5,7 +5,7 @@ import type { Api, Lang, Problem, Route, Understood } from "../shared/contracts.
 import { readJson } from "./body.ts";
 import type { Sent } from "./check.ts";
 import { config } from "./config.ts";
-import { serveFile } from "./files.ts";
+import { DIST, serveFile } from "./files.ts";
 import { allowed, visitorIp } from "./limits.ts";
 import { logError } from "./log.ts";
 import { msg, pickLang, toldBy, Trouble, UserError } from "./messages.ts";
@@ -60,18 +60,19 @@ function readPath(req: IncomingMessage): string | null {
   try { return decodeURIComponent(new URL(req.url ?? "/", "http://x").pathname); } catch { return null; }
 }
 
-function handle(req: IncomingMessage, res: ServerResponse): Promise<void> | void {
+function handle(req: IncomingMessage, res: ServerResponse, dir: string): Promise<void> | void {
   const path = readPath(req), look = req.method === "GET" || req.method === "HEAD";
   if (path == null) return sendText(req, res, 400, "Bad request");
   if (req.method === "POST" && isRoute(path)) return answer(req, res, path);
   if (!look) return sendText(req, res, 405, "Method not allowed");
   if (path === "/config") return sendJson(req, res, 200, { cartoKey: config.map.cartoKey });
   if (path.startsWith("/api/")) return sendText(req, res, 404, "Not found");
-  return serveFile(req, res, path);
+  return serveFile(req, res, path, dir);
 }
 
-export const createServer = (): http.Server => http.createServer((req, res) => {
-  Promise.resolve(handle(req, res)).catch((e: unknown) => {
+/** dir: the built page. */
+export const createServer = (dir = DIST): http.Server => http.createServer((req, res) => {
+  Promise.resolve(handle(req, res, dir)).catch((e: unknown) => {
     logError("request", e);
     if (res.headersSent) res.destroy(); else sendText(req, res, 500, "Error");
   });

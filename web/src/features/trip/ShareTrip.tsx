@@ -5,6 +5,6 @@ import { useShown } from "./shown.ts";
 
 /** The round share button; on phones the shell puts it over the map. */
 export function ShareTrip() {
-  const t = useT(), { trip } = useShown();
-  return trip ? <IconButton icon="share" label={t("share")} onClick={() => void shareArrival(trip)} /> : null;
+  const t = useT(), { trip, query } = useShown();
+  return trip ? <IconButton icon="share" label={t("share")} onClick={() => void shareArrival(trip, query?.to.name)} /> : null;
 }

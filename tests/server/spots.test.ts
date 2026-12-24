@@ -9,7 +9,7 @@ import { understand } from "../../server/understand/understand.ts";
 import type { Entry } from "../../server/understand/spots.ts";
 import { fake } from "./help.ts";
 
-const stop = (name: string, called: string) => [name, called].filter((x) => x !== undefined).map((n) => { const words = n.toLowerCase().replace(/ß/g, "ss").split(/[^a-z]+/).filter(Boolean); return { name, kind: "stop", words, key: words.join(""), place: "49.87,8.64" }; });
+const stop = (name: string, called?: string): Entry[] => [name, called].filter((x) => x !== undefined).map((n): Entry => { const words = n.toLowerCase().replace(/ß/g, "ss").split(/[^a-z]+/).filter(Boolean); return { name, kind: "stop", words, key: words.join(""), place: "49.87,8.64" }; });
 const STOPS = [...stop("Darmstadt Luisenplatz", "Luisenplatz"), ...stop("Darmstadt Rhein-/Neckarstraße", "Rhein-/Neckarstraße"), ...stop("Darmstadt Pallaswiesenstraße", "Pallaswiesenstraße")];
 const read = (text: string) => { const q = readPlaces(text, STOPS); return q && [q.from, q.to, !!q.two]; };
 
@@ -46,8 +46,8 @@ async function withMap(known: string[], job: () => Promise<void>) {
   try { return await job(); } finally { globalThis.fetch = real; }
 }
 test("a real place keeps its name, however close it is to a bigger one", () => withMap(["Alsbach"], async () => {
-  assert.equal((await readAround("alsbach", null)).to, "alsbach");
-  assert.equal((await readAround("darmstat", null)).to, "Darmstadt");
+  assert.equal((await readAround("alsbach", null))?.to, "alsbach");
+  assert.equal((await readAround("darmstat", null))?.to, "Darmstadt");
   assert.deepEqual(await spots({ text: "alsbach" }), { marks: [[0, 7]], read: null });
   assert.deepEqual(await spots({ text: "macfi darmstadt" }), { marks: [[0, 15]], read: "McFit, Darmstadt" });
   assert.equal((await spots({ text: "engale darmsatd hbf" })).read, "Darmstadt Hbf");
@@ -76,5 +76,5 @@ test("the AI keeps the unknown word and drops the town: the whole question is lo
 
 test("two places without 'to': four trips to choose from, the two from your location last", () => withMap([], async () => {
   const q = await understand("darmstadt frankfurt");
-  assert.deepEqual(q.trips.map((x) => [x.from, x.to]), [["Darmstadt", "Frankfurt"], ["Frankfurt", "Darmstadt"], [null, "Darmstadt"], [null, "Frankfurt"]]);
+  assert.deepEqual(q.trips!.map((x) => [x.from, x.to]), [["Darmstadt", "Frankfurt"], ["Frankfurt", "Darmstadt"], [null, "Darmstadt"], [null, "Frankfurt"]]);
 }));

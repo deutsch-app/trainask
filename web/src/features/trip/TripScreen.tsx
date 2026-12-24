@@ -18,7 +18,7 @@ import { rideEngine } from "../ride/index.ts";
 import { isTight, leaveLine } from "./leave.ts";
 import { lookAhead } from "./lookAhead.ts";
 import { ShareTrip } from "./ShareTrip.tsx";
-import { takeRunningPlan, useShown } from "./shown.ts";
+import { shown, takeRunningPlan, useShown } from "./shown.ts";
 import { Timeline } from "./Timeline.tsx";
 import css from "./TripScreen.module.css";
 
@@ -51,7 +51,7 @@ export function TripScreen() {
   useLayoutEffect(() => { if (useView.getState().before === "live" && isLive()) takeRunningPlan(); }, []);
   useEffect(() => {
     if (key === undefined) return;
-    if (!mine) void rideEngine.check({ shown: true }); // the newest delays for exactly these trains; for your own trip the engine looks by itself
+    if (!shown().mine) void rideEngine.check({ shown: true }); // the newest delays for exactly these trains; for your own trip the engine looks by itself
     return lookAhead();
   }, [key, mine]);
   if (!trip) return null;

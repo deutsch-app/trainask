@@ -1,6 +1,6 @@
 // The pieces every board is made of: top line, big number, platform sign, a line of text, big buttons.
 
-import { useLayoutEffect, useRef, type ReactNode } from "react";
+import { Fragment, useLayoutEffect, useRef, type ReactNode } from "react";
 import type { Iso, Ride } from "../../../../../shared/contracts.ts";
 import { short, towards } from "../../../core/format.ts";
 import { hm, lateLook, mins } from "../../../core/time.ts";
@@ -15,9 +15,12 @@ import css from "./board.module.css";
 
 type Vehicle = Pick<Ride, "line" | "mode" | "headsign" | "tripId"> & Partial<Pick<Ride, "last" | "to">>;
 
+/** "Frankfurt(Main)Hbf" has no place to break: it gets one at each bracket, else the narrow line would cut it off. */
+export const Breakable = ({ name }: { name: string }) => <>{name.split(/(?=\()|(?<=\))/).map((part, i) => <Fragment key={i}>{i > 0 && <wbr />}{part}</Fragment>)}</>;
+
 /** Line sign, direction, and on the right a time. */
 export const Top = ({ ride, children }: { ride: Vehicle; children?: ReactNode }) => (
-  <div className={css.top}><LineBadge line={ride.line} mode={ride.mode} /><span className={css.to}>{short(towards(ride))}</span>{children && <span className={css.time}>{children}</span>}</div>
+  <div className={css.top}><LineBadge line={ride.line} mode={ride.mode} /><span className={css.to} lang="de"><Breakable name={short(towards(ride))} /></span>{children && <span className={css.time}>{children}</span>}</div>
 );
 
 /** The real time; when late, the planned one small and crossed out above it. A new time of the same ride lights up once: red later, green earlier. */

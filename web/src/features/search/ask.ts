@@ -9,6 +9,7 @@ import { useSettings } from "../../app/stores/settings.ts";
 import { goBack, show } from "../../app/stores/view.ts";
 import { getLang, t } from "../../core/i18n/index.ts";
 import { storage, type Recent } from "../../core/storage.ts";
+import { useMyPlaces } from "../../ui/myPlaces.ts";
 import { openKey, openPlace } from "../../ui/panels.ts";
 import { hideToast, toast } from "../../ui/toast.ts";
 import { boxText, hideRow, putText, useBox } from "./box.ts";
@@ -44,7 +45,7 @@ export async function ask(question: string, options: AskOptions = {}): Promise<v
   const typed = question.trim(), { picks = {}, replace = false } = options;
   if (!typed) return;
   putText(typed);
-  const { text, missing } = withPlaces(typed, storage.get("places")); // "take me home" -> your address
+  const { text, missing } = withPlaces(typed, useMyPlaces.getState().places); // "take me home" -> your address
   if (missing) return openPlace(missing, () => void ask(question, options));
   const nr = dropQuestion(), mine = running = new AbortController();
   search.clear();
@@ -68,7 +69,7 @@ function take({ ok, status, data }: Reply<AskAnswer>): void {
   if (!ok) {
     if (data.noAI || data.keyRefused) hideToast(); // "key saved" would contradict it
     search.setUnderstood(data.understood ?? null);
-    return set({ ...IDLE, problem: data.error ? data : { ...data, error: t("err.generic") }, retry: status >= 500, tooMany: status === 429 });
+    return set({ ...IDLE, problem: data.error ? data : { ...data, error: t("err.generic") }, retry: status < 400 || status >= 500, /* 200 with nonsense: the login page of a Wi-Fi */ tooMany: status === 429 });
   }
   if ("choose" in data) return set({ ...IDLE, choose: data });
   if (data.keyRefused) toast(t("ai.refusedOk"), "warn", { label: t("key.change"), run: () => openKey() }); // answered without it
@@ -95,9 +96,9 @@ function remember({ from, to }: Understood): void {
 }
 
 // ---- the ways to ask ----
-/** The search button. The same question again keeps its start, unless a station was tapped for it. */
-export function askBox(): void {
-  const text = boxText().trim(), { text: before, picks } = useSearch.getState();
+/** The search button, or an example. The same question again keeps its start, unless a station was tapped for it. */
+export function askBox(text = boxText().trim()): void {
+  const { text: before, picks } = useSearch.getState();
   hideRow();
   const start: Picks = text !== before ? {} : picks.fromPick ? { fromPick: picks.fromPick } : picks.fromText ? { fromText: picks.fromText } : {};
   void ask(text, { picks: { ...start, ...validPicks(useBox.getState().tapped, text) } });

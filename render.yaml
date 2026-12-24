@@ -2,10 +2,10 @@
 services:
   - type: web
     name: trainask
-    runtime: node
+    runtime: node            # the version is in package.json ("engines")
     plan: free
-    buildCommand: npm install
-    startCommand: node server.js
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: node server/index.ts
     healthCheckPath: /
     envVars:
       - key: GROQ_API_KEY
@@ -13,7 +13,7 @@ services:
       - key: MODEL
         value: openai/gpt-oss-120b
       - key: USER_AGENT
-        sync: false          # e.g. TrainAsk/0.1 (contact: you@example.com)
+        sync: false          # e.g. TrainAsk/2.0 (contact: you@example.com)
       - key: ASK_LIMIT
         value: "30"
       - key: REFRESH_LIMIT

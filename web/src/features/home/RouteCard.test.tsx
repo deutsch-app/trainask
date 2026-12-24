@@ -178,3 +178,53 @@ test("another route instead of this one is loaded at once", async () => {
   expect(asked()[1]).toMatchObject({ to: C, prefer: null, dticket: false });
   expect(useMyRoute.getState().route?.b).toEqual(C);
 });
+
+/** The second answer (the unwanted one) comes when `late` is called. */
+async function openWithLate(reply: RefreshAnswer | "offline") {
+  let late = () => {};
+  const page = await open({ "/api/refresh": (_, nth) => (nth === 2 ? new Promise((done) => { late = () => done(reply); }) : answer()) });
+  return { ...page, rows: () => page.rows().map((x) => x.slice(0, 9)), late: () => act(async () => { late(); await vi.advanceTimersByTimeAsync(20); }) };
+}
+test("turned round and back before the answer is there: the rows stay, no third request (P130)", async () => {
+  const { asked, rows, container, late } = await openWithLate("offline"), before = rows();
+  fireEvent.click(button(/Richtung tauschen/));
+  await pass(20);
+  fireEvent.click(button(/Richtung tauschen/));
+  await pass(20);
+  expect(rows()).toEqual(before);
+  await late();
+  expect([asked().length, rows()]).toEqual([2, before]);
+  expect(container.textContent).not.toMatch(/nicht geklappt|Stand|geladen/);
+});
+
+test("'more time' on and off before the answer is there: the rows stay, no third request (P130)", async () => {
+  const { asked, rows, late } = await openWithLate(answer([near(15, "S6")])), before = rows();
+  act(() => void setSetting("moreTime", true));
+  await pass(20);
+  act(() => void setSetting("moreTime", false));
+  await pass(20);
+  await late();
+  expect([asked().length, rows()]).toEqual([2, before]);
+});
+
+const saveTrip = (end: number) => storage.set("liveTrip", { trip: { ...near(5), end: at(end) }, query: { from: A, to: B, time: null, arriveBy: false, prefer: null, dticket: false } });
+test("reloaded during a trip: the card waits for it and asks nothing (P125, P132)", async () => {
+  saveTrip(25);
+  const { container, asked } = await open();
+  await pass(2000);
+  expect([container.innerHTML, asked().length]).toEqual(["", 0]);
+  act(() => rideStore.begin({ trips: [near(5)], sel: 0, query: { from: A, to: B, time: null, arriveBy: false, prefer: null, dticket: false } }));
+  await pass(20_000);
+  expect([container.innerHTML, asked().length]).toEqual(["", 0]);
+});
+
+test("a saved trip that isn't resumed doesn't hide the card for good; one that is long over not at all", async () => {
+  saveTrip(-10);
+  const { rows, unmount } = await open();
+  expect(rows()).toHaveLength(0);
+  await pass(6000);
+  expect(rows()).toHaveLength(3);
+  unmount();
+  saveTrip(-300);
+  expect((await open()).rows()).toHaveLength(3);
+});

@@ -30,7 +30,7 @@ async function withServer({ provider = "groq", ours = 429 }: { provider?: "groq"
     const status = { [ODD]: asked.filter((a) => a[0] === ODD).length > 1 ? 200 : 400, [GOOD]: 200, [BAD]: 401, [FULL]: 429, ours }[key]!;
     return reply(status, status === 200 ? trip : { error: "org_secret" });
   });
-  const post = async (path: string, body: object) => { const r = await real(`http://127.0.0.1:${(server.address() as AddressInfo).port}${path}`, { method: "POST", body: JSON.stringify(body) }); return { status: r.status, ...(await r.json()) }; };
+  const post = async (path: string, body: object) => { const r = await real(`http://127.0.0.1:${(server.address() as AddressInfo).port}${path}`, { method: "POST", body: JSON.stringify(body) }); return { status: r.status, ...(await r.json() as object) }; };
   try { return await run(post, { asked, printed }); } finally {
     globalThis.fetch = real; Object.assign(config.ai, was); for (const [k, fn] of logs) console[k] = fn;
     server.close(); server.closeAllConnections();
@@ -40,12 +40,12 @@ async function withServer({ provider = "groq", ours = 429 }: { provider?: "groq"
 test("a visitor's own key is asked first and answers when the app's AI is out of tokens", () => withServer({}, async (post: Post, { asked, printed }) => {
   const without = await post("/api/ask", { text: "be in Ulm tomorrow at 9 number one", lang: "en" });
   assert.deepEqual([without.status, without.noAI, without.keyRefused], [400, true, undefined]);
-  assert.match(without.error, /AI is not answering/);
+  assert.match(without.error!, /AI is not answering/);
   asked.length = 0;
   const mine = await post("/api/ask", { text: "be in Ulm tomorrow at 9 number one", lang: "en", aiKey: GOOD });
   assert.deepEqual(asked.map((a: string[]) => a[0]), [GOOD]);
   assert.equal(mine.noAI, undefined);
-  assert.match(mine.error, /Mainz Hbf/); // it was read; only our pretend map has no such place
+  assert.match(mine.error!, /Mainz Hbf/); // it was read; only our pretend map has no such place
   assert.ok(![...printed, JSON.stringify(mine)].some((x) => x.includes(GOOD)), "the key is never printed or sent back");
 }));
 

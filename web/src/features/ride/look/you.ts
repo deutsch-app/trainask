@@ -60,3 +60,5 @@ export function arrivedAt(trip: Trip): string {
   const { reached } = useRide.getState();
   return reached && Date.parse(reached) > Date.parse(trip.end) ? reached : trip.end;
 }
+/** ?demo in the address: a practice ride. Never kept, no money back. */
+export const practice = (): boolean => new URLSearchParams(location.search).has("demo");

@@ -49,6 +49,14 @@ test("opening the app takes them away; after the trip the same news may come aga
   expect(await device.notify("off", "a", "Get off")).toBe(true);
 });
 
+test("news from before a reload goes when the page opens", async () => {
+  shown.push({ text: "old" });
+  hidden = false;
+  vi.resetModules();
+  await import("./index.ts");
+  await vi.waitFor(() => expect(close).toHaveBeenCalled());
+});
+
 test("refused, taken away later or not possible: blocked, whatever is stored", async () => {
   requestPermission.mockImplementation(async () => (Note.permission = "denied"));
   expect(await device.switchNotes()).toBe("blocked");

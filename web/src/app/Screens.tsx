@@ -1,24 +1,24 @@
 // Draws the screen of stores/view.ts. Remembers where you were in the list, and gives a new screen the focus.
 
-import { lazy, Suspense, useLayoutEffect, useRef, type ComponentType, type RefObject } from "react";
+import { Suspense, useLayoutEffect, useRef, type ComponentType, type RefObject } from "react";
 import type { TextKey } from "../core/i18n/index.ts";
 import { HomeScreen } from "../features/home/index.ts";
-import { ResultsScreen } from "../features/results/index.ts";
+import { ErrorBoundary } from "../ui/ErrorBoundary.tsx";
 import { Loading } from "../ui/Loading.tsx";
 import { useT } from "../ui/T.tsx";
+import { later } from "./later.tsx";
 import { useView, type View } from "./stores/view.ts";
 import css from "./App.module.css";
 
-// Not in the start: the trip, the running trip and the map come as their own files.
-const loadTrip = () => import("../features/trip/index.ts"), loadLive = () => import("../features/live/index.ts");
-const TripScreen = lazy(() => loadTrip().then((m) => ({ default: m.TripScreen })));
-const LiveScreen = lazy(() => loadLive().then((m) => ({ default: m.LiveScreen })));
+// Not in the start: results, trip, running trip and map come as their own files, each asked for one screen earlier.
+const results = later(() => import("../features/results/index.ts").then((m) => m.ResultsScreen));
+const trip = later(() => import("../features/trip/index.ts").then((m) => m.TripScreen)), live = later(() => import("../features/live/index.ts").then((m) => m.LiveScreen));
 
 const SCREENS: Record<View, { Screen: ComponentType; name: TextKey; next?: () => Promise<unknown> }> = {
-  home: { Screen: HomeScreen, name: "view.home" },
-  results: { Screen: ResultsScreen, name: "results.title", next: loadTrip },
-  trip: { Screen: TripScreen, name: "view.trip", next: loadLive }, // looking at a trip: the live screen has to be there before the tunnel
-  live: { Screen: LiveScreen, name: "view.live" },
+  home: { Screen: HomeScreen, name: "view.home", next: results.preload },
+  results: { Screen: results.Screen, name: "results.title", next: trip.preload },
+  trip: { Screen: trip.Screen, name: "view.trip", next: live.preload }, // looking at a trip: the live screen has to be there before the tunnel
+  live: { Screen: live.Screen, name: "view.live" },
 };
 /** The second tap of a double tap would hit whatever the new screen has in that place. */
 const GUARD = 350;
@@ -51,7 +51,7 @@ export function Screens({ panel }: { panel: RefObject<HTMLElement | null> }) {
 
   return (
     <section key={view} ref={section} className={css.view} tabIndex={-1} aria-label={t(name)}>
-      <Suspense fallback={<Loading />}><Screen /></Suspense>
+      <ErrorBoundary><Suspense fallback={<Loading />}><Screen /></Suspense></ErrorBoundary>
     </section>
   );
 }

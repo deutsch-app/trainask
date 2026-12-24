@@ -14,7 +14,7 @@ const dep = (tripId: string, displayName: string, min: number, { track, headsign
   tripId, displayName, mode: "REGIONAL_RAIL", headsign, realTime: true, ...o,
   place: { name: "Test Hbf", stopId: "de-DELFI_de:1:1", lat: 50, lon: 8, departure: at(min + late), scheduledDeparture: at(min), ...(arr == null ? {} : { arrival: at(arr + late), scheduledArrival: at(arr) }), track, ...place },
 });
-async function withPlanner(reply: (url: URL) => unknown, run) {
+async function withPlanner(reply: (url: URL) => unknown, run: (calls: string[]) => Promise<void>) {
   const real = globalThis.fetch, calls: string[] = [];
   globalThis.fetch = fake(async (url) => { calls.push(String(url)); return { ok: true, json: async () => reply(new URL(url)) }; });
   try { return await run(calls); } finally { globalThis.fetch = real; }
@@ -63,7 +63,7 @@ test("cancelled trains stay and are marked; a train without an arrival starts he
 test("asking again: one request for everybody, platforms are remembered", async () => {
   let stopTimes = [dep("a", "ICE 1", 5, { track: "8" })];
   await withPlanner(() => ({ stopTimes }), async (calls: string[]) => {
-    const ask = (kind: StationKind) => station({ stopId: "de-DELFI_de:7:7:1:1", kind });
+    const ask = (kind?: StationKind) => station({ stopId: "de-DELFI_de:7:7:1:1", kind });
     const [a, b] = await Promise.all([ask(), ask()]);
     assert.equal(a, b);
     assert.equal(calls.length, 2); // departures, and arrivals for trains that end here
@@ -117,7 +117,7 @@ test("a typed name never leads to another town", async () => {
   const at = { "Koeln": [{ type: "PLACE", name: "Aeroporto di Colonia Koeln", lat: 50.87, lon: 7.14 }], "Köln": [{ type: "STOP", name: "Köln Hbf", lat: 50.94, lon: 6.96 }],
     Soest: [{ type: "STOP", name: "Soest", lat: 51.58, lon: 8.1 }], "Söst": [{ type: "STOP", name: "Šoštanj", lat: 46.38, lon: 15.05 }] };
   const reply = (url: URL) => (url.pathname.endsWith("/reverse-geocode") ? [{ id: "de-DELFI_de:9:2:1", score: 1, modes: ["REGIONAL_RAIL"] }]
-    : url.pathname.endsWith("/geocode") ? at[url.searchParams.get("text")] || [] : { stopTimes: [dep("a", "RE1", 5)] });
+    : url.pathname.endsWith("/geocode") ? at[url.searchParams.get("text") as keyof typeof at] || [] : { stopTimes: [dep("a", "RE1", 5)] });
   await withPlanner(reply, async (calls: string[]) => {
     await station({ name: "Koeln" });
     assert.ok(calls.some((c: string) => c.includes("place=50.94,6.96")));

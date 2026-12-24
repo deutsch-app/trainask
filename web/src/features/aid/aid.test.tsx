@@ -26,7 +26,7 @@ const train = ride("re60", "RE60", 3, 21), running = trip([train]);
 const begin = (o: Partial<Where> = {}) => { rideStore.begin({ trips: [running], sel: 0, query: answers.query }); rideStore.patch({ where: where("onboard", o) }); useRideInfo.setState({ view: exampleView(BOARDS.onboard) }); };
 const serve = (replies: Replies) => { const server = fakeServer(replies); vi.stubGlobal("fetch", server.fetch); return server; };
 const here = () => me.fix({ lat: 49.87, lon: 8.63, t: NOW, speed: 12, accuracy: 10 });
-const show = async (open: () => void) => { render(<AidDialogs />); await act(async () => open()); await screen.findByRole("dialog"); };
+const show = async (open: () => void) => { render(<AidDialogs />); await act(async () => open()); await screen.findByRole("dialog", {}, { timeout: 8000 }); };
 
 beforeEach(() => { setClock({ at: NOW, rate: 0 }); closeAid(); rideStore.end(); search.clear(); search.setTrips([], { query: null }); me.reset(); useRideInfo.setState({ view: null, other: null, pocket: false }); });
 

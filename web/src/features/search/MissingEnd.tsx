@@ -9,6 +9,7 @@ import { short } from "../../core/format.ts";
 import { storage } from "../../core/storage.ts";
 import { Button, Chip, IconButton } from "../../ui/Button.tsx";
 import { Icon, type IconName } from "../../ui/Icon.tsx";
+import { useMyPlaces } from "../../ui/myPlaces.ts";
 import { useT } from "../../ui/T.tsx";
 import { isPhone } from "../../ui/useMedia.ts";
 import { device } from "../device/index.ts";
@@ -29,7 +30,7 @@ const firstPart = (name = "") => name.split(",")[0]!.trim().toLowerCase();
 
 /** One tap instead of typing: your places and where you were lately, without the other end of this trip. */
 export function quickChoices(end: "from" | "to"): Quick[] {
-  const saved = storage.get("places"), { understood, text } = useSearch.getState();
+  const saved = useMyPlaces.getState().places, { understood, text } = useSearch.getState();
   const mine = (place: "home" | "work"): Quick[] => (saved[place] ? [{ place, name: saved[place], icon: place, picks: { [`${end}Text`]: saved[place] } }] : []);
   const lately = (other: string, skip = "") => recentPlaces(end).filter((p) => short(p.name) !== other && firstPart(p.name) !== skip).map((p): Quick => ({ name: short(p.name), picks: { [`${end}Pick`]: p } }));
   if (end === "to") return [...mine("home"), ...mine("work"), ...lately(short(understood?.from?.name) || "?")];

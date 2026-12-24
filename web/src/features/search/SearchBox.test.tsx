@@ -9,8 +9,9 @@ import { rereadSettings } from "../../app/stores/settings.ts";
 import { show, startViews, useView } from "../../app/stores/view.ts";
 import { setLang } from "../../core/i18n/index.ts";
 import { storage } from "../../core/storage.ts";
+import { setMyPlace } from "../../ui/myPlaces.ts";
 import { hideToast, useToast } from "../../ui/toast.ts";
-import { ask, dropQuestion } from "./ask.ts";
+import { ask, dropQuestion, goOnWith } from "./ask.ts";
 import { resetBox } from "./box.ts";
 import { forgetStops } from "./near.ts";
 import { SearchBox } from "./SearchBox.tsx";
@@ -21,7 +22,7 @@ const serve = (replies: Replies = {}) => { const s = fakeServer(replies); vi.stu
 const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 beforeEach(() => { vi.useFakeTimers(); rereadSettings(); forgetStops(); stop = startViews(); show("home"); });
 afterEach(async () => {
-  await act(async () => { dropQuestion(); resetBox(); search.clear(); search.setText(""); search.setPrefer(null); me.reset(); hideToast(); });
+  await act(async () => { dropQuestion(); resetBox(); search.clear(); search.setText(""); search.setPrefer(null); me.reset(); hideToast(); setMyPlace("home", ""); setMyPlace("work", ""); });
   stop(); vi.useRealTimers();
 });
 const draw = () => render(<StrictMode><SearchBox /></StrictMode>);
@@ -173,7 +174,7 @@ test("searching: says so, and after 4 s that it takes longer", async () => {
   act(() => setLang("en")); expect([screen.getByRole("alert").textContent, !!screen.getByText("Try again")]).toEqual(["This is taking too long. Try again in a moment.", true]);
 });
 test("where do you start: quick choices, typed text survives the language, an exact station counts", async () => {
-  storage.set("places", { home: "Weg 1, Ulm" }); storage.set("recent", [{ to: { name: "Köln Hbf", place: "1,1", kind: "station" }, from: { name: "Mainz Hauptbahnhof", place: "2,2", kind: "station" } }]);
+  setMyPlace("home", "Weg 1, Ulm"); storage.set("recent", [{ to: { name: "Köln Hbf", place: "1,1", kind: "station" }, from: { name: "Mainz Hauptbahnhof", place: "2,2", kind: "station" } }]);
   const server = serve({ "/api/ask": answers.problems.needStart, "/api/suggest": { stops: [{ name: "Darmstadt Schloss", lat: 1, lon: 2, rail: false }] } });
   drawState(); await act(() => ask("nach Köln"));
   const input = screen.getByRole<HTMLInputElement>("combobox");
@@ -185,7 +186,7 @@ test("where do you start: quick choices, typed text survives the language, an ex
   expect(screen.getByRole<HTMLInputElement>("combobox").value).toBe(""); // asked again: a fresh question
 });
 test("where to: home, work and where you went; the focus goes to the screen when it closes", async () => {
-  storage.set("places", { home: "Weg 1, Ulm", work: "Merck" });
+  setMyPlace("home", "Weg 1, Ulm"); setMyPlace("work", "Merck");
   let first = true;
   const server = serve({ "/api/ask": () => { const reply = first ? answers.problems.needTo : answers.ask; first = false; return reply; } });
   drawState(); await act(() => ask("morgen um 8"));
@@ -209,4 +210,29 @@ test("trouble: the right way on for each", async () => {
   expect(await buttons(answers.problems.tooMany)).toEqual([]);
   expect(await buttons(answers.problems.justWalk)).toEqual([]);
   expect(await buttons(answers.problems.noAI)).toEqual(["Eigenen Schlüssel nutzen"]);
+});
+
+// ---- found by the checker ----
+test("a route opened from its card doesn't fill the empty box, a reload does", async () => {
+  serve(); search.setText("nach Ulm"); const { unmount } = draw();
+  expect(box().value).toBe("nach Ulm");
+  unmount(); await act(async () => resetBox()); search.setText(""); draw();
+  act(() => search.setText("von A nach B"));
+  expect(box().value).toBe("");
+});
+test("asked before the places are known: they light up later, but nothing is asked back", async () => {
+  serve({ "/api/spots": { marks: [[5, 10]], read: "Mainz Hbf" } }); const { container } = draw();
+  type("nach Mainz "); fireEvent.keyDown(box(), { key: "Enter" }); await wait(400);
+  expect([lit(container), screen.queryByText(/Meinst du/)]).toEqual([["Mainz"], null]);
+});
+test("a refused location is still said after leaving the screen", () => {
+  serve(); vi.stubGlobal("navigator", Object.assign(Object.create(navigator) as object, { geolocation: {} }));
+  me.setLocation("denied"); const { unmount } = draw(); unmount(); draw();
+  expect(screen.getByText(/im Browser gesperrt/)).toBeTruthy();
+});
+test("the same example again keeps the start you gave", async () => {
+  const server = serve({ "/api/ask": answers.problems.needStart }), { unmount } = draw(), example = () => fireEvent.click(screen.getByRole("button", { name: "nach München morgen um 9" }));
+  example(); await wait(1); await act(() => goOnWith({ fromText: "Kiel" }));
+  search.setText("nach München morgen um 9"); unmount(); draw(); example(); await wait(1);
+  expect(server.asked("/api/ask").at(-1)?.fromText).toBe("Kiel");
 });

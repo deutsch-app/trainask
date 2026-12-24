@@ -5,7 +5,7 @@ import { IconButton } from "../../ui/Button.tsx";
 import { cx } from "../../ui/cx.ts";
 import { useT } from "../../ui/T.tsx";
 import { askBox } from "./ask.ts";
-import { boxText, clearBox, lightsIn, piecesOf, putText, typeText, useBox } from "./box.ts";
+import { boxText, clearBox, lightsIn, piecesOf, putText, startBox, typeText, useBox } from "./box.ts";
 import { typedStop } from "./phrase.ts";
 import { isComposing, type Suggestions } from "./useSuggestions.ts";
 import { useVoice } from "./voice.ts";
@@ -30,6 +30,7 @@ export function QuestionBox({ box, stops, onOpen }: { box: RefObject<HTMLTextAre
     follow();
   }
   const follow = () => { if (layer.current && box.current) layer.current.scrollTop = box.current.scrollTop; };
+  useLayoutEffect(startBox, []);
   useLayoutEffect(fit); // after every change of the text; cheap, and never a frame too late
   const refit = useEffectEvent(fit);
   useEffect(() => {

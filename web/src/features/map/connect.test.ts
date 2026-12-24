@@ -24,7 +24,7 @@ const fake = (): TripMap => ({
   el: document.createElement("div"), draw: (_, keep) => { log.push(keep ? "redraw" : "draw"); }, light: say("light"), fitRoute: say("route"), fitLeg: say("leg"), fitStop: say("stop"),
   you: (y) => { log.push(y ? `you ${y.pos[0]} ${y.icon}${y.guess ? " guess" : ""}` : "nobody"); }, follow: (goal) => { log.push(`follow ${goal[0]}`); return followed; }, hold: say("hold"), free: say("free"), reword: say("reword"),
 });
-const start = () => { stopIt = connectMap(fake()); const out = log; log = []; return out; };
+const start = () => { stopIt = connectMap(fake()); expect(log.shift()).toBe("reword"); const out = log; log = []; return out; };
 const news = () => { const out = log; log = []; return out; };
 
 beforeEach(() => {

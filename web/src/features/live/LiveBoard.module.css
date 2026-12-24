@@ -9,7 +9,7 @@
 .bar{position:absolute;z-index:1;left:6px;top:calc(6px + env(safe-area-inset-top))}
 .in{isolation:isolate}
 /* a strip or a card at the very end closes the display */
-.board:not([data-ringing]):not(:has(>.rail))>.in>[data-strip]:last-child{margin-bottom:-16px}
+.board:not([data-ringing]) :is(.in,.in>*)>[data-strip]:last-child{margin-bottom:-16px}
 
 .dash{--light:var(--yellow);--g1:rgb(var(--amber)/0);--g2:rgb(var(--amber)/.26);--b1:var(--lb-run-1);--b2:var(--lb-run-2)}
 .made{--light:var(--ok);--g2:rgb(var(--mint)/.24);--b2:var(--lb-run-ok)}
@@ -27,16 +27,17 @@
 .awake{position:sticky;bottom:-16px;z-index:1;margin:0 calc(-1*var(--pad)) -16px;padding:0 var(--pad) 16px;background:linear-gradient(transparent,rgb(var(--night)/.55) 30%)}
 .yellow .awake{background:linear-gradient(transparent,var(--lb-lit-2) 30%)}
 
-@media (max-height:700px) and (max-width:860px){.ready,.red,.board:has([data-do=aid]){max-height:80dvh}}
+@media (max-width:860px){.done{max-height:84dvh}}
+/* short phones: the map and the panel give way first, so that every button of the board is in view */
+@media (max-height:700px) and (max-width:860px){.board:not(.done){max-height:80dvh}}
 @media (max-height:620px){
   .rail{display:none}
-  .done{max-height:84dvh}
   /* "Done" in view on a small phone */
   .done [data-do=end]{width:100%}
   .done .in>:last-child{position:sticky;bottom:-18px;z-index:1;margin:10px calc(-1*var(--pad)) -18px;padding:10px var(--pad) 14px;background:var(--lb-done)}
 }
 /* while it rings on a small phone: the stop and the button */
-@media (max-height:620px) and (max-width:860px){.board[data-ringing] [data-strip]:not([data-strip~=stop],[data-strip~=split]){display:none}}
+@media (max-height:620px) and (max-width:860px){.board[data-ringing] :is([data-strip]:not([data-strip~=stop],[data-strip~=split]),[data-tip]){display:none}}
 @container (max-width:17rem){.rail{display:none}}
 @media (max-height:28em) and (max-width:860px) and (orientation:portrait){.board{max-height:56dvh}}
-@media (max-height:500px) and (orientation:landscape){.board,.done{height:100%;max-height:none;border-bottom:0;border-right:2px solid var(--light);padding-left:calc(var(--pad) + env(safe-area-inset-left))}}
+@media (max-height:500px) and (orientation:landscape){.board[data-board]{height:100%;max-height:none;border-bottom:0;border-right:2px solid var(--light);padding-left:calc(var(--pad) + env(safe-area-inset-left))}}

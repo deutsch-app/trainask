@@ -166,6 +166,7 @@ test("back from the running trip: its plan as it is now, another train and all",
   act(() => { show("live"); show("trip"); });
   render(<TripScreen />);
   expect(currentTrip()?.legs[0]?.line).toBe("H");
+  expect(rideEngine.check).not.toHaveBeenCalled(); // the engine looks after it by itself
   expect(screen.getByRole("button", { name: "Zurück zur Fahrt" })).toBeTruthy();
   expect(screen.getByText(/Erwischst du in Luisenplatz noch 8 um 12:09/)).toBeTruthy();
 });

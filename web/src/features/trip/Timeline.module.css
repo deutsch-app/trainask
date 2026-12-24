@@ -1,5 +1,5 @@
 .tl{margin-top:8px}
-.leg{position:relative;padding:0 0 14px 24px}
+.leg{position:relative;padding:0 0 14px 24px;overflow-wrap:anywhere;hyphens:auto}
 .rail{position:absolute;left:4px;top:14px;bottom:-14px;width:6px;border-radius:3px;background:var(--c)}
 .walk .rail{background:repeating-linear-gradient(var(--mute) 0 4px,transparent 4px 10px);width:3px;left:5.5px;opacity:.7}
 .goal .rail{top:12px;bottom:auto;height:16px;width:16px;left:-1px;border-radius:50%;background:var(--ink)}
@@ -19,12 +19,12 @@
 
 .stop{display:flex;align-items:center;gap:10px;min-height:44px}
 .stop time{font-size:1.25rem;font-weight:700;min-width:3.25rem;white-space:nowrap}.stop time :global(.was){display:block;line-height:1.1}
-.stop>b{flex:1;font-size:1.125rem;line-height:1.2;overflow-wrap:anywhere;hyphens:auto}
+.stop>b{flex:1;font-size:1.125rem;line-height:1.2}
 .line{display:flex;gap:8px;align-items:center;margin:8px 0;font-weight:600;line-height:1.2}.line svg{display:inline!important;vertical-align:-3px;color:var(--mute)}
 .side{display:block;margin-bottom:4px}
 .more{display:flex;flex-wrap:wrap;gap:0 18px;align-items:flex-start;font-size:1rem}
 .splits{display:block}
-.notice p{white-space:pre-line;overflow-wrap:anywhere}
+.notice p{white-space:pre-line}
 .off .stop>b,.off .stop time,.off .line{text-decoration:line-through;opacity:.7}
 
 .tl summary{cursor:pointer;min-height:48px;display:flex;align-items:center;color:var(--mute);font-weight:600;font-size:1rem;list-style:none;gap:6px}
@@ -35,4 +35,5 @@
 .stops li,.steps li{padding:5px 0;font-size:1rem}.stops time{display:inline-block;width:3.4rem;font-weight:600}
 
 @media (max-width:380px){.ride .body{padding-inline:10px}.stop{gap:8px}}
-@container (max-width:17rem){.stop,.line{flex-wrap:wrap}}
+/* large text: a long name gets a line of its own instead of a column of letters */
+@container (max-width:17rem){.stop,.line{flex-wrap:wrap}.stop>b{flex-basis:8rem}}

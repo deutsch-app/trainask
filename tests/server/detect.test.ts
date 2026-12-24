@@ -59,20 +59,20 @@ test("planes are ignored and one train listed twice counts once", () => {
 const stopAt = (i: number) => ({ lat: 50 + 0.0045 * i, lon: 8, name: `stop ${i}`, stopId: `b${i}` });
 const bus = Array.from({ length: 8 }, (_, i) => ({ trips: [{ tripId: "bus", displayName: "30" }], mode: "BUS", from: stopAt(i), to: stopAt(i + 1),
   departure: iso(i * 1.25), arrival: iso(i * 1.25 + 1) }));
-const street = (where: object, late = 0) => Array.from({ length: 19 }, (_, i) => { const s = 60 + i * 10; return { lat: 50 + 0.0045 * where(s), lon: 8, t: T0 + (s + late) * 1000, accuracy: 10, speed: Math.abs(where(s + 1) - where(s - 1)) * 250 }; });
-const busAt = (s: string) => Math.floor(s / 75) + Math.min(1, (s % 75) / 60); // drives 60 s, stands 15 s
+const street = (where: (s: number) => number, late = 0) => Array.from({ length: 19 }, (_, i) => { const s = 60 + i * 10; return { lat: 50 + 0.0045 * where(s), lon: 8, t: T0 + (s + late) * 1000, accuracy: 10, speed: Math.abs(where(s + 1) - where(s - 1)) * 250 }; });
+const busAt = (s: number) => Math.floor(s / 75) + Math.min(1, (s % 75) / 60); // drives 60 s, stands 15 s
 
 test("bus: sure when you stop where and when it stops, also when it is late", () => {
   for (const late of [0, 60]) assert.equal(rank(vehiclesFrom(bus), street(busAt, late)).sure, true, `late ${late}`);
 });
 
 test("a car on the bus's street is never sure", () => {
-  assert.equal(rank(vehiclesFrom(bus), street((s: string) => s / 75)).sure, false);                  // drives past every stop
-  assert.equal(rank(vehiclesFrom(bus), street((s: string) => busAt(s + 37.5) - 0.5)).sure, false);   // red lights between the stops
+  assert.equal(rank(vehiclesFrom(bus), street((s: number) => s / 75)).sure, false);                  // drives past every stop
+  assert.equal(rank(vehiclesFrom(bus), street((s: number) => busAt(s + 37.5) - 0.5)).sure, false);   // red lights between the stops
 });
 
 test("detect: a point far back doesn't widen the search, and the same area is asked once", async () => {
-  const real = globalThis.fetch, urls = [];
+  const real = globalThis.fetch, urls: URL[] = [];
   globalThis.fetch = fake(async (u) => { urls.push(new URL(u)); return { ok: true, json: async () => [] }; });
   try {
     const t = Date.now();
@@ -80,7 +80,7 @@ test("detect: a point far back doesn't widen the search, and the same area is as
     await detect(body);
     await detect(body);
     assert.equal(urls.length, 1);
-    const [a, b] = ["min", "max"].map((k) => urls[0].searchParams.get(k).split(",").map(Number));
+    const [a, b] = ["min", "max"].map((k) => urls[0].searchParams.get(k)!.split(",").map(Number));
     assert.ok(b[0] - a[0] < 0.06 && b[1] - a[1] < 0.06);
   } finally { globalThis.fetch = real; }
 });

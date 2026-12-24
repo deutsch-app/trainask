@@ -14,7 +14,7 @@ type Run = RawDeparture & { tripId: string; nextStops: RawStop[] };
 /** A stop at `min`, `late` minutes late. */
 const at = (stop: string, min: number, { late = 0, live = true, platform = 1, lat = 49.87, ...o }: { late?: number; live?: boolean; platform?: number } & Partial<RawStop> = {}): RawStop => ({ name: stop, stopId: id(stop, platform), lat, lon: 8.65, arrival: iso(min + late), departure: iso(min + late), scheduledArrival: iso(min), scheduledDeparture: iso(min),
   departureTimestampReason: live ? "PREDICTED" : "NO_RT_DATA", track: String(platform), ...o });
-const run = (tripId: string, mode: string, live: boolean, [place, ...nextStops]: RawStop[], o: Partial<RawDeparture> = {}): Run => ({ tripId, mode, displayName: tripId.split("-")[0], headsign: `to ${nextStops.at(-1).name}`, realTime: live, place, nextStops, ...o });
+const run = (tripId: string, mode: string, live: boolean, [place, ...nextStops]: RawStop[], o: Partial<RawDeparture> = {}): Run => ({ tripId, mode, displayName: tripId.split("-")[0], headsign: `to ${nextStops.at(-1)!.name}`, realTime: live, place, nextStops, ...o });
 /** The 8 left your stop 1 minute ago, on time; from the square on it is `late` minutes late. */
 const eight = (late: number, live = true) => run("8-a", "TRAM", live, [at("start", -1, { live }), at("square", 2, { late, live, platform: 4 }), at("goal", 5, { late, live })]);
 const bus = (dep = 2, arr = 4, o: Partial<RawDeparture> = {}) => run("H-a", "BUS", false, [at("start", dep, { live: false, platform: 2 }), at("square", arr, { live: false }), at("far", arr + 5, { live: false })], o);
@@ -64,13 +64,13 @@ test("'may still be there': due or just gone at your stop, not in the list yet, 
 /** A planner that answers from these runs; onward: trips from the square, as [line, departure, arrival at the destination]. */
 async function withPlanner(list: Run[], onward: [string, number, number][], job: (asked: string[]) => Promise<void>, { foot = null }: { foot?: number | null } = {}) {
   const real = globalThis.fetch, asked: string[] = [];
-  const leg = (s: Run) => ({ mode: s.mode, tripId: s.tripId, displayName: s.displayName, headsign: s.headsign, realTime: s.realTime, from: s.place, to: s.nextStops.at(-1), intermediateStops: s.nextStops.slice(0, -1), startTime: s.place.departure, endTime: s.nextStops.at(-1).arrival });
+  const leg = (s: Run) => ({ mode: s.mode, tripId: s.tripId, displayName: s.displayName, headsign: s.headsign, realTime: s.realTime, from: s.place, to: s.nextStops.at(-1), intermediateStops: s.nextStops.slice(0, -1), startTime: s.place.departure, endTime: s.nextStops.at(-1)!.arrival });
   const trip = ([line, dep, arr]: [string, number, number]) => { const s = run(line, "TRAM", true, [at("square", dep, { platform: 4 }), at("goal", dep + 3)]), l = leg(s); return { startTime: iso(dep), endTime: iso(arr), duration: (arr - dep) * 60, legs: [l, { mode: "WALK", from: s.nextStops[0], to: { name: "END", lat: 49.88, lon: 8.64 }, startTime: iso(dep + 3), endTime: iso(arr), duration: (arr - dep - 3) * 60 }] }; };
   globalThis.fetch = fake(async (url) => {
     const u = new URL(url), g = (k: string) => u.searchParams.get(k);
     asked.push(u.pathname);
     const o = u.pathname.endsWith("stoptimes") ? { stopTimes: list } : u.pathname.endsWith("trip") ? { legs: list.filter((s: Run) => s.tripId === g("tripId")).map(leg) }
-      : { itineraries: onward.map(trip), direct: foot ? [{ startTime: g("time"), endTime: new Date(Date.parse(g("time")) + foot * MIN).toISOString(), duration: foot * 60, legs: [{ mode: "WALK", from: { name: "START" }, to: { name: "END" }, duration: foot * 60 }] }] : [] };
+      : { itineraries: onward.map(trip), direct: foot ? [{ startTime: g("time"), endTime: new Date(Date.parse(g("time")!) + foot * MIN).toISOString(), duration: foot * 60, legs: [{ mode: "WALK", from: { name: "START" }, to: { name: "END" }, duration: foot * 60 }] }] : [] };
     return { ok: true, json: async () => structuredClone(o) };
   });
   try { return await job(asked); } finally { globalThis.fetch = real; }
@@ -80,6 +80,7 @@ const body = (o = {}) => ({ stopId: `${id("start")}:x${stops++}`, missed: "8-a",
 
 test("/api/ahead hands out the safe trip with the 8 as a chance on top", () => withPlanner([eight(3), bus(), four], [["8-a", 5, 18], ["4-a", 12, 25]], async (asked: string[]) => {
   const { way } = await ahead(body());
+  assert.ok(way?.chance);
   assert.deepEqual(way.legs.map((l) => l.line), ["H", "4", "WALK"], "the 8 itself is never planned");
   assert.equal(way.end, iso(25), "the arrival shown is the safe one");
   assert.deepEqual([way.chance.line, way.chance.stop, way.chance.live, way.chance.with, way.chance.end, way.chance.goalId], ["8", "square", true, "H-a", iso(18), id("goal")]);
@@ -87,10 +88,10 @@ test("/api/ahead hands out the safe trip with the 8 as a chance on top", () => w
 }));
 
 test("the safe way is safe: 2 minutes to change platforms, 5 with 'more time'", async () => {
-  const rides = (dep: number) => [["3-a", dep, 17], ["4-a", 12, 25]];
-  await withPlanner([eight(3), bus(), four], rides(4), async () => assert.equal((await ahead(body())).way.legs[1].line, "4", "leaves the minute you arrive"));
-  await withPlanner([eight(3), bus(), four], rides(6), async () => assert.equal((await ahead(body())).way.legs[1].line, "3"));
-  await withPlanner([eight(7), bus(), four], rides(8), async () => assert.equal((await ahead(body({ moreTime: true }))).way.legs[1].line, "4"));
+  const rides = (dep: number): [string, number, number][] => [["3-a", dep, 17], ["4-a", 12, 25]];
+  await withPlanner([eight(3), bus(), four], rides(4), async () => assert.equal((await ahead(body())).way?.legs[1].line, "4", "leaves the minute you arrive"));
+  await withPlanner([eight(3), bus(), four], rides(6), async () => assert.equal((await ahead(body())).way?.legs[1].line, "3"));
+  await withPlanner([eight(7), bus(), four], rides(8), async () => assert.equal((await ahead(body({ moreTime: true }))).way?.legs[1].line, "4"));
 });
 
 test("/api/ahead says nothing if the way on costs more than waiting, if there is none, or if the question is broken", async () => {

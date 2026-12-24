@@ -5,9 +5,11 @@ import { create } from "zustand";
 import type { RefreshAnswer } from "../../../../shared/contracts.ts";
 import { api } from "../../app/api.ts";
 import { useMe } from "../../app/stores/me.ts";
+import { isLive } from "../../app/stores/ride.ts";
 import { useSettings } from "../../app/stores/settings.ts";
 import { onTick } from "../../app/ticker.ts";
 import { now } from "../../core/clock.ts";
+import { storage } from "../../core/storage.ts";
 import { setMyRoute, useMyRoute } from "../../ui/myRoute.ts";
 import { device } from "../device/index.ts";
 import { direction, endsOf, ROWS, upcoming, type Dir } from "./route.ts";
@@ -32,8 +34,21 @@ export function keyNow(): string {
   return route ? `${wayNow()}|${route.a.place}|${route.b.place}|${route.prefer}|${route.dticket}|${useSettings.getState().moreTime}` : "";
 }
 
+/** How long a saved trip may take to come back after a reload, and how long after its end it still can (features/ride decides that). */
+const RESUME = 5000, OVERDUE = 120 * 60_000;
+let resumeBy: number | null = null;
+/** Reloaded during a trip: it will be running in a moment, so the card stays away and asks nothing. Never for good: an old trip may stay saved. */
+export function rideComing(): boolean {
+  if (isLive()) return false;
+  const saved = storage.get("liveTrip");
+  if (!saved) { resumeBy = null; return false; }
+  if (!(Date.parse(saved.trip.end) >= now() - OVERDUE)) return false;
+  resumeBy ??= Date.now() + RESUME;
+  return Date.now() < resumeBy;
+}
+
 let watching = 0, asking = 0, placed: Promise<void> | null = null;
-const visible = () => watching > 0 && !document.hidden && useMyRoute.getState().route !== null;
+const visible = () => watching > 0 && !document.hidden && !isLive() && !rideComing() && useMyRoute.getState().route !== null;
 
 /** If the location is allowed: wait a moment for it, but not longer. Then one request does, not one for each direction. */
 async function firstFix(): Promise<void> {
@@ -57,8 +72,9 @@ export async function loadRoute({ force = false } = {}): Promise<void> {
   const next = await api.refresh({ from, to, time: null, prefer: route.prefer ?? null, dticket: !!route.dticket, show: ROWS })
     .then((data): Kept => ({ key, at, data, failed: false }), (): Kept => ({ key, at, data: old, failed: true }));
   if (mine !== asking) return; // something else was asked for meanwhile
-  set({ kept: next, loading: "" });
-  if (key !== keyNow()) void loadRoute(); // your position came in meanwhile
+  const wanted = key === keyNow();
+  set(wanted ? { kept: next, loading: "" } : { loading: "" }); // turned back meanwhile: the rows that are there stay
+  if (!wanted) void loadRoute();
 }
 
 /** Turn the direction round by hand. */

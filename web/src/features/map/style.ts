@@ -20,7 +20,7 @@ export function atNight(style: StyleSpecification): StyleSpecification {
 let night: Promise<StyleSpecification | null> | null = null;
 /** null: it can't be loaded now. Loaded once. */
 export function nightStyle(): Promise<StyleSpecification | null> {
-  return (night ??= fetch(STYLE).then(async (r) => {
+  return (night ??= fetch(STYLE, { signal: AbortSignal.timeout(10_000) }).then(async (r) => {
     if (!r.ok) throw new Error(`style: ${r.status}`);
     const style = (await r.json()) as StyleSpecification;
     try { return atNight(style); } catch { return style; } // they changed it: the original is better than nothing

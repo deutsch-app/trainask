@@ -47,7 +47,7 @@ export function App() {
         </div>
       )}
       <main className={css.panel} ref={panel} inert={big}>
-        <ErrorBoundary key={view}><Screens panel={panel} /></ErrorBoundary>
+        <Screens panel={panel} />
       </main>
       {phone && !big && view === "live" && <Suspense fallback={null}><LiveThumb /></Suspense>}
       {!phone && !withMap && <aside className={css.stage}><StationBoard /></aside>}

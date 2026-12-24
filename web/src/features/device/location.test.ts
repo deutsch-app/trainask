@@ -1,6 +1,4 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { me, useMe } from "../../app/stores/me.ts";
-import { device } from "./index.ts";
 
 type Ok = PositionCallback;
 type No = (e: { code: number }) => void;
@@ -13,10 +11,16 @@ const geo = {
 const at = (lat: number, accuracy = 10, timestamp = Date.now()) => ({ timestamp, coords: { latitude: lat, longitude: 8, accuracy, speed: null } }) as unknown as GeolocationPosition;
 const watcher = () => [...geo.watching.values()].at(-1)!;
 const state = () => useMe.getState().location;
-let stop = () => {};
+let stop = () => {}, device: typeof import("./index.ts").device, useMe: typeof import("../../app/stores/me.ts").useMe, me: typeof import("../../app/stores/me.ts").me;
 
-beforeEach(() => { geo.watching.clear(); geo.asked = []; vi.stubGlobal("navigator", { geolocation: geo }); });
-afterEach(() => { stop(); stop = () => {}; device.fake.gps(false); me.reset(); });
+beforeEach(async () => {
+  geo.watching.clear(); geo.asked = [];
+  vi.stubGlobal("navigator", { geolocation: geo });
+  vi.resetModules();
+  ({ device } = await import("./index.ts"));
+  ({ me, useMe } = await import("../../app/stores/me.ts"));
+});
+afterEach(() => { stop(); stop = () => {}; });
 
 test("page start: searching, then on; the stop function ends it", () => {
   stop = device.watchLocation();
@@ -58,6 +62,17 @@ test("a tap through watchLocation says 'searching' at once, also after a refusal
   geo.asked[0]!.no({ code: 3 });
   expect(state()).toBe("failed");
   second();
+});
+
+test("after a tap you are followed even if nobody else watches, also when the trip ends", async () => {
+  const tap = device.locate();
+  geo.asked[0]!.ok(at(51));
+  await tap;
+  watcher().ok(at(52));
+  expect(useMe.getState().pos?.lat).toBe(52);
+  device.watchLocation()();                      // a trip began and ended
+  watcher().ok(at(53));
+  expect(useMe.getState().pos?.lat).toBe(53);
 });
 
 test("a timeout keeps watching, and never takes away a known position", () => {

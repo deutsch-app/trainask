@@ -150,7 +150,7 @@ const EXAMPLES = new Set(["darmstadt", "ulm", "munchen", "koln", "frankfurt", "h
  * from its examples: "McFit, Pallaswiesenstraße, Darmstadt" only if "pallas" and "darmstadt" were typed.
  */
 export function onlySaid(name: string, text: string): string {
-  if (/[^\u0000-\u024f\u1e00-\u1eff\u2000-\u2fff]/.test(text)) return name; // another alphabet can't be compared
+  if (/[\u0250-\u1dff\u1f00-\u1fff\u3000-\uffff]/.test(text)) return name; // another alphabet can't be compared
   const typed = words(text), [what, ...where] = name.split(/\s*,\s*/).filter(Boolean);
   const said = (w: string) => typed.some((x) => x === w || close(x, w) || (x.length >= 3 && (w.startsWith(x) || x.startsWith(w))) || ABROAD.some((c) => c.includes(w) && c.includes(x)));
   return [what, ...where.filter((part) => words(part).some(said) || !(/\d|str|platz|weg|allee/.test(core(part)) || words(part).some((w) => EXAMPLES.has(w))))].join(", ");

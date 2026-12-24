@@ -48,7 +48,10 @@ export function Doubts() {
           {ends.map(({ key, place, options }) => (
             <div key={key}>
               <p>{t("und.insteadOf", { name: place.name })}</p>
-              <div className={css.chips}>{options.map((o, i) => <Chip key={i} onClick={() => { void repeat({ ...picks, [key]: o }); }}>{o.name}</Chip>)}</div>
+              <div className={css.chips}>{options.map((o, i) => <Chip key={i} onClick={(e) => {
+                e.currentTarget.closest("section")?.focus({ preventScroll: true }); // this button is about to go
+                void repeat({ ...picks, [key]: o });
+              }}>{o.name}</Chip>)}</div>
             </div>
           ))}
         </details>

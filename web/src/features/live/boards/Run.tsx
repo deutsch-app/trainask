@@ -48,7 +48,7 @@ export function Run({ b }: { b: BoardOf<"run"> }) {
         <div className={css.race} aria-hidden="true"><i className={css.due} style={at(run.due)}><b /></i><i style={at(run.done)}><b /></i><span className={css.end}>{run.sign}</span></div>
         <dl className={css.facts}>
           <div><dd>{fmtSec(run.secs).replace(" min", "")}</dd><dt>{t("run.left")}</dt></div>
-          <div><dd>~{run.meters} m</dd><dt>{t("run.to", { place: run.place })}</dt></div>
+          <div><dd>~{run.meters} m</dd><dt lang="de">{t("run.to", { place: run.place })}</dt></div>
           <div><dd>{run.you == null ? "–" : `${run.you} km/h`}</dd><dt>{t("run.you")}</dt></div>
         </dl>
         <div className={css.foot}><small>{t("run.care")}</small>{!run.norun && <button type="button" data-do="run-no" onClick={() => rideEngine.send("run-no")}>{t("run.cant")}</button>}</div>

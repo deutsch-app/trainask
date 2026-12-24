@@ -9,8 +9,8 @@ import { tripKey } from "../../core/trip.ts";
 import { toast } from "../../ui/toast.ts";
 import { inOrder } from "./list.ts";
 
-/** none: the search that has nothing later any more */
-export const useLater = create<{ busy: boolean; none: Query | null }>()(() => ({ busy: false, none: null }));
+/** busy: the search it is loading for (the button keeps the focus, so it isn't switched off) | none: the search that has nothing later any more */
+export const useLater = create<{ busy: Query | null; none: Query | null }>()(() => ({ busy: null, none: null }));
 const keyOf = (x: Trip) => tripKey(x) || x.start + x.end;
 const goneKey = (d: CancelledDeparture) => d.tripId || d.line + d.planned;
 /** What is there, and what is new. */
@@ -21,8 +21,8 @@ function joined<T>(shown: T[], found: T[], key: (x: T) => string): T[] {
 
 export async function loadLater(): Promise<void> {
   const { trips, query } = useSearch.getState(), starts = trips.filter((x) => x.vsTarget == null).map((x) => Date.parse(x.start));
-  if (!query || !starts.length || useLater.getState().busy) return;
-  useLater.setState({ busy: true });
+  if (!query || !starts.length || useLater.getState().busy === query) return;
+  useLater.setState({ busy: query });
   const current = () => useSearch.getState().query === query; // false: you searched for something else meanwhile
   try {
     const { from, to, prefer, dticket } = query, time = new Date(Math.max(...starts) + 60_000).toISOString();
@@ -33,5 +33,5 @@ export async function loadLater(): Promise<void> {
     else useLater.setState({ none: query });
   } catch (e) {
     if (current()) toast(e instanceof ApiError && e.offline ? e.message : t("rs.laterFail"), "warn");
-  } finally { useLater.setState({ busy: false }); }
+  } finally { if (useLater.getState().busy === query) useLater.setState({ busy: null }); }
 }

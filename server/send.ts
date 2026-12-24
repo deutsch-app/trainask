@@ -29,9 +29,9 @@ export function encodingFor(req: IncomingMessage): Encoding {
   return wants.includes("br") ? "br" : wants.includes("gzip") ? "gzip" : null;
 }
 const br = promisify(brotliCompress), gz = promisify(gzip);
-/** thorough: for files, which are kept; answers have to be quick. */
+/** thorough: for files, which are kept. Not more: the best brotli takes seconds on a small host and saves 7 %. */
 export const compress = (data: Buffer, how: "br" | "gzip", thorough: boolean): Promise<Buffer> => (how === "br"
-  ? br(data, { params: { [constants.BROTLI_PARAM_QUALITY]: thorough ? 11 : 4, [constants.BROTLI_PARAM_SIZE_HINT]: data.length } })
+  ? br(data, { params: { [constants.BROTLI_PARAM_QUALITY]: thorough ? 9 : 4, [constants.BROTLI_PARAM_SIZE_HINT]: data.length } })
   : gz(data, { level: thorough ? 9 : 6 }));
 
 /** One answer. A HEAD request gets the same headers and no content. */

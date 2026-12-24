@@ -10,6 +10,8 @@ export interface MapFocus { leg: number | null; how: Look; n: number }
 /** leg null: the whole route. n counts up, so the same leg can be asked for twice. */
 export const useMapFocus = create<MapFocus>()(() => ({ leg: null, how: "tap", n: 0 }));
 
+/** Nothing is tapped any more; the map stays as it is. */
+export const forgetTap = (): void => useMapFocus.setState({ leg: null });
 export const showWholeRoute = (): void => useMapFocus.setState((s) => ({ leg: null, how: "tap", n: s.n + 1 }));
 
 /** Show leg `li` of the trip on screen. On phones call setBigMap(true) (app/stores/view.ts) as well; on computers a second tap leads back to the whole route. The engine says "path" or "board". */

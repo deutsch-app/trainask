@@ -18,12 +18,12 @@ import { useTick } from "../../ui/Ticking.tsx";
 import { KeepFocus } from "./KeepFocus.tsx";
 import { openRoute } from "./openRoute.ts";
 import { endsOf, upcoming, type Row } from "./route.ts";
-import { keyNow, loadRoute, swapRoute, useRouteLoader, watchRoute, wayNow } from "./routeLoader.ts";
+import { keyNow, loadRoute, rideComing, swapRoute, useRouteLoader, watchRoute, wayNow } from "./routeLoader.ts";
 import css from "./RouteCard.module.css";
 
 export function RouteCard() {
-  const { route } = useMyRoute(), live = useRide(isLive);
-  return route && !live ? <Card route={route} /> : null;
+  const { route } = useMyRoute(), live = useRide(isLive), coming = useTick(rideComing);
+  return route && !live && !coming ? <Card route={route} /> : null;
 }
 
 const rowKey = ({ at, trip, gone }: Row) => (trip ? `${tripKey(trip)}|${trip.start}` : `${gone.line}|${at}`);

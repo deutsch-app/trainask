@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { ask, cancelledTrip, directTrip, normalTrip, query } from "../../../../shared/fixtures/answers.ts";
-import { at, NOW } from "../../../../shared/fixtures/build.ts";
+import { at, NOW, ride, trip } from "../../../../shared/fixtures/build.ts";
 import { setClock } from "../../core/clock.ts";
 import { onTick } from "../ticker.ts";
 import { me, useMe } from "./me.ts";
@@ -11,6 +11,16 @@ import { goBack, layer, setBigMap, show, startViews, useView } from "./view.ts";
 
 beforeEach(() => { search.clear(); rideStore.end(); me.reset(); rereadSettings(); });
 afterEach(() => { vi.useRealTimers(); });
+
+test("newer trips: the shown one stays shown, also when the same vehicle is listed from two stops", () => {
+  const near = trip([ride("t1", "8", 5, 20, { from: "Near" })]), far = trip([ride("t1", "8", 9, 20, { from: "Far" })]);
+  search.setTrips([near, far]);
+  search.select(1);
+  search.setTrips([{ ...near }, { ...far }]);
+  expect(useSearch.getState().sel).toBe(1);
+  search.setTrips([near, far], {}, 0);
+  expect(useSearch.getState().sel).toBe(0);
+});
 
 test("settings: saved at once, in the old shape", () => {
   expect(useSettings.getState()).toMatchObject({ dticket: false, sound: true, aiKey: null });

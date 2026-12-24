@@ -23,7 +23,7 @@ test("days and times, German and English", () => {
 });
 
 test("'by' and 'bis' mean the arrival", () => {
-  for (const [text, time] of [["nach Köln bis 18 Uhr", "12-24 18:00"], ["to Köln by 6 pm", "12-24 18:00"], ["before 9 am to Köln", "12-25 09:00"], ["nach Köln, Ankunft um 19:30", "12-24 19:30"]]) assert.deepEqual(read(text).slice(0, 2), [time, true], text);
+  for (const [text, time] of [["nach Köln bis 18 Uhr", "12-24 18:00"], ["to Köln by 6 pm", "12-24 18:00"], ["before 9 am to Köln", "12-25 09:00"], ["nach Köln, Ankunft um 19:30", "12-24 19:30"]]) assert.deepEqual(read(text)!.slice(0, 2), [time, true], text);
 });
 
 test("no time, or one that isn't clear: left alone", () => {
@@ -38,11 +38,11 @@ test("no destination: the start and the time are kept for the page to ask where 
     for (const [text, from, time] of [
       ["my location tomorrowe 9 am?", null, "12-25 09:00"], ["morgen um 8", null, "12-25 08:00"], ["i want to go tomorrow at 9", null, "12-25 09:00"], ["samstag", null, "12-26 08:00"], ["my location", null, null],
       ["von darmstadt morgen um 8", "Darmstadt", "12-25 08:00"], ["from darmsatdt hbf at 6 pm", "Darmstadt Hbf", "12-24 18:00"],
-    ]) { const q = await understand(text); assert.deepEqual([q.from, q.to, local(q.time)], [from, null, time], text); }
+    ]) { const q = await understand(text!); assert.deepEqual([q.from, q.to, local(q.time)], [from, null, time], text!); }
     for (const [text, from, to, time] of [
       ["my location to mainz tomorow 9 am", null, "Mainz", "12-25 09:00"], ["to mainz from my location at 7 pm", null, "Mainz", "12-24 19:00"], ["mrogen um 8 nach mainz", null, "Mainz", "12-25 08:00"], ["firday 10 am to heidelberg", null, "Heidelberg", "12-25 10:00"],
       ["ich bin in darmstadt und will nach mainz", "Darmstadt", "Mainz", null], ["nach freital", null, "Freital", null],
-    ]) { const q = await understand(text); assert.deepEqual([q.from?.toLowerCase(), q.to.toLowerCase(), local(q.time)], [from?.toLowerCase(), to.toLowerCase(), time], text); }
+    ]) { const q = await understand(text!); assert.deepEqual([q.from?.toLowerCase(), q.to?.toLowerCase(), local(q.time)], [from?.toLowerCase(), to?.toLowerCase(), time], text!); }
   } finally { globalThis.fetch = real; Object.assign(config.ai, was); }
 });
 
@@ -60,14 +60,14 @@ test("such questions cost no AI; the unclear ones still go there", async () => {
   Object.assign(config.ai, { provider: "groq", groqUrl: "http://ai.test" });
   console.log = () => {};
   globalThis.fetch = fake(async (url) => (String(url).includes("ai.test") ? (asked++, { ok: true, status: 200, json: async () => ({ choices: [{ message: { content: '{"from":null,"to":"Mainz Hbf"}' } }] }) }) : { ok: true, json: async () => [] }));
-  const ask = async (text: string) => { const q = await understand(text); return [q.from, q.to, local(q.time), q.arriveBy, q.prefer, q.dticket]; };
+  const ask = async (text: string) => { const q = await understand(text!); return [q.from, q.to, local(q.time), q.arriveBy, q.prefer, q.dticket]; };
   try {
     assert.deepEqual(await ask("i want to go to darmsatdt hbf at 8 am tomorrow"), [null, "Darmstadt Hbf", "12-25 08:00", false, null, false]);
     assert.deepEqual(await ask("von Darmstadt nach Köln morgen bis 18 Uhr mit wenig umsteigen"), ["Darmstadt", "Köln", "12-25 18:00", true, "fewest_changes", false]);
     assert.deepEqual(await ask("nach München mit dem Deutschlandticket am schnellsten"), [null, "München", null, false, "fastest", true]);
     for (const text of ["ich muss morgen um 9 in Mainz sein", "i must be in mainz tomorrow at 9 please", "must reach mainz tomorrow by 9 am"]) assert.deepEqual((await ask(text)).slice(2, 4), ["12-25 09:00", true], text);
     const two = await understand("darmstadt frankfurt morgen um 8");
-    assert.deepEqual([two.two, ...two.trips.map((x) => local(x.time))], [true, "12-25 08:00", "12-25 08:00", "12-25 08:00", "12-25 08:00"]);
+    assert.deepEqual([two.two, ...two.trips!.map((x) => local(x.time))], [true, "12-25 08:00", "12-25 08:00", "12-25 08:00", "12-25 08:00"]);
     assert.equal(asked, 0);
     await ask("zwischen 8 und 9 nach Mainz");
     await ask("i must be in Ulm tomorrow at 9 for a meeting");

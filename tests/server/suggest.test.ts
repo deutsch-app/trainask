@@ -2,6 +2,7 @@ import { test } from "vitest";
 import assert from "node:assert/strict";
 import { suggest } from "../../server/routes/suggest.ts";
 import { findPlace } from "../../server/understand/places.ts";
+import { toldBy } from "../../server/messages.ts";
 import { oneEach } from "../../server/understand/suggest.ts";
 import type { StopAt } from "../../server/understand/suggest.ts";
 import { fake } from "./help.ts";
@@ -36,7 +37,7 @@ test("the first letters find the big stations without asking anyone", async () =
 test("a business, its street and its town: the right one, not just something in the town", async () => {
   const mcfit = place("PLACE", "McFit", 49.8819, 8.6427, "Darmstadt", { category: "fitness" });
   const reply = (u: URL) => {
-    const text = u.searchParams.get("text").toLowerCase();
+    const text = u.searchParams.get("text")!.toLowerCase();
     if (text.includes("mcfit") && text.includes("pallas")) return [place("PLACE", "Nails in Darmstadt", 49.8717, 8.6543, "Darmstadt")];
     if (text.includes("mcfit")) return [place("PLACE", "McFit", 50.09, 8.76, "Offenbach", { category: "fitness" }), mcfit];
     return [place("STOP", "Darmstadt Pallaswiesenstraße", 49.8807, 8.6508, "Darmstadt")];
@@ -49,7 +50,7 @@ test("a business, its street and its town: the right one, not just something in 
 
 test("nothing fits: an error with what is close, never a random place", async () => {
   await withMap(() => [place("PLACE", "Nails in Darmstadt", 49.8717, 8.6543, "Darmstadt")], async () => {
-    await assert.rejects(findPlace("Xyzzy, Darmstadt", { near: "49.873,8.63" }), (e) => e.options[0].name === "Nails in Darmstadt");
+    await assert.rejects(findPlace("Xyzzy, Darmstadt", { near: "49.873,8.63" }), (e) => toldBy(e).options?.[0].name === "Nails in Darmstadt");
   });
 });
 

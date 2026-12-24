@@ -2,7 +2,7 @@
 
 import type * as Leaflet from "leaflet";
 import type { Pos, Trip } from "../../../../shared/contracts.ts";
-import { t } from "../../core/i18n/index.ts";
+import { getLang, t } from "../../core/i18n/index.ts";
 import { isPhone } from "../../ui/useMedia.ts";
 import type { Travel } from "./focus.ts";
 import { createLook } from "./look.ts";
@@ -28,7 +28,7 @@ export interface TripMap {
   follow: (goal: Pos, key: string, maxZoom: number) => "moved" | "stays" | null;
   hold: () => void;
   free: () => void;
-  /** The language has changed. */
+  /** The language may have changed. */
   reword: () => void;
 }
 export interface TripMapOptions { onLeg: (li: number) => void; strip: () => boolean }
@@ -38,7 +38,7 @@ export function createTripMap(L: L, { onLeg, strip }: TripMapOptions): TripMap &
   el.className = css.map!;
   const map = L.map(el, { zoomControl: false, zoomSnap: 0.25 }).setView([51.1, 10.4], 6), look = createLook(L, map, strip);
   let route: Route | null = null, trip: Trip | null = null, lit: number | null = null;
-  let me: Leaflet.Marker | null = null, meAs: Travel | null = null, zoom: Leaflet.Control.Zoom | null = null;
+  let me: Leaflet.Marker | null = null, meAs: Travel | null = null, zoom: Leaflet.Control.Zoom | null = null, lang = getLang();
 
   /** Phones zoom with two fingers. */
   function buttons(): void {
@@ -58,7 +58,7 @@ export function createTripMap(L: L, { onLeg, strip }: TripMapOptions): TripMap &
   map.on("dragstart", look.hold);
   el.addEventListener("wheel", look.hold, { passive: true });
   el.addEventListener("touchstart", (e) => { if (e.touches.length > 1) look.hold(); }, { passive: true });
-  el.addEventListener("click", (e) => { if ((e.target as Element).closest(".leaflet-control-zoom")) look.hold(); });
+  el.addEventListener("click", (e) => { if ((e.target as Element).closest(".leaflet-control-zoom")) look.hold(); }, { capture: true }); // Leaflet keeps the click for itself
 
   const draw = (next: Trip, keep: boolean) => {
     route?.group.remove();
@@ -85,6 +85,8 @@ export function createTripMap(L: L, { onLeg, strip }: TripMapOptions): TripMap &
     },
     follow: (goal, key, maxZoom) => me && (look.follow(me.getLatLng(), goal, key, maxZoom) ? "moved" : "stays"),
     reword() {
+      if (lang === getLang()) return;
+      lang = getLang();
       me?.setTooltipContent(label(t("map.you")));
       zoom?.remove();
       zoom = null;

@@ -12,36 +12,36 @@ test("German winter and summer time are both right", () => {
 
 test("a weekday means the next such day, at that time", () => {
   for (const day of ["monday", "wednesday", "saturday"]) {
-    const t = whenFrom(day, "08:00");
+    const t = whenFrom(day, "08:00")!;
     assert.equal(weekday(t), day);
-    assert.ok(new Date(t) > Date.now() - 864e5 * 0.5, "not in the past");
-    assert.ok(new Date(t) - Date.now() <= 7 * 864e5, "within a week");
+    assert.ok(Date.parse(t) > Date.now() - 864e5 * 0.5, "not in the past");
+    assert.ok(Date.parse(t) - Date.now() <= 7 * 864e5, "within a week");
     assert.equal(berlin(t).slice(11), "08:00");
   }
 });
 
 test("tomorrow and exact dates", () => {
   const today = berlinNow().slice(0, 10);
-  const tomorrow = whenFrom("tomorrow", "09:30");
+  const tomorrow = whenFrom("tomorrow", "09:30")!;
   assert.notEqual(berlin(tomorrow).slice(0, 10), today);
   assert.equal(berlin(tomorrow).slice(11), "09:30");
-  assert.equal(berlin(whenFrom("2027-03-02", "14:15")), "2027-03-02 14:15");
+  assert.equal(berlin(whenFrom("2027-03-02", "14:15")!), "2027-03-02 14:15");
 });
 
 test("no day and no time means now", () => {
-  assert.equal(whenFrom(null, null), null);
+  assert.equal(whenFrom(null, null)!, null);
 });
 
 test("German day words work too", () => {
-  assert.equal(weekday(whenFrom("montag", "08:00")), "monday");
-  assert.equal(weekday(whenFrom("Donnerstag", "08:00")), "thursday");
-  assert.equal(berlin(whenFrom("morgen", "09:30")), berlin(whenFrom("tomorrow", "09:30")));
-  assert.equal(whenFrom("heute", null), null);
+  assert.equal(weekday(whenFrom("montag", "08:00")!), "monday");
+  assert.equal(weekday(whenFrom("Donnerstag", "08:00")!), "thursday");
+  assert.equal(berlin(whenFrom("morgen", "09:30")!), berlin(whenFrom("tomorrow", "09:30")!));
+  assert.equal(whenFrom("heute", null)!, null);
 });
 
 test("a date with a past year (the AI guessed it): the next time that day comes", () => {
   const today = berlinNow().slice(0, 10), year = Number(today.slice(0, 4));
-  const day = (d: Date) => berlin(whenFrom(d, "09:30")).slice(0, 10);
+  const day = (d: string) => berlin(whenFrom(d, "09:30")!).slice(0, 10);
   assert.equal(day(`2024-${today.slice(5)}`), today);
   assert.equal(day("2024-12-31"), `${year}-12-31`);
   assert.equal(day("2020-01-01"), today.endsWith("01-01") ? today : `${year + 1}-01-01`);

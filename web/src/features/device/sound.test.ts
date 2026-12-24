@@ -66,6 +66,19 @@ test("the trip is over: silent, and taps don't wake it", () => {
   expect(device.chime("off")).toBe(true);
 });
 
+test("trip ended and taken back at once: the phone is still falling asleep, and wakes again", async () => {
+  device.unlockSound();
+  const ctx = FakeAudio.all[0]!;
+  ctx.suspend = () => Promise.resolve().then(() => { if (!woken) ctx.state = "suspended"; });
+  let woken = false;
+  const resume = ctx.resume.bind(ctx);
+  ctx.resume = () => { woken = true; return resume(); };
+  device.sleepSound();
+  device.unlockSound();
+  await Promise.resolve();
+  expect(device.chime("off")).toBe(true);
+});
+
 test("iPhone: plays also with the silent switch on", () => {
   const audioSession = { type: "auto" };
   Object.defineProperty(navigator, "audioSession", { configurable: true, value: audioSession });

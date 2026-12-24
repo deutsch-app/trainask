@@ -62,6 +62,17 @@ test("the head: what was understood, notes, 'Wrong place?' asks again", () => {
   act(() => search.setPicks({ fromPick: understood.from!.options![0]! })); // you picked it yourself
   expect(screen.queryByText("Falscher Ort?")).toBeNull();
 });
+test("the times fly from the row you tapped, also the second time (P47)", () => {
+  const from: (string | null)[] = [];
+  vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) { from.push(this.textContent); return new DOMRect(0, 0, 10, 10); });
+  draw({ cancelledDepartures: [] });
+  act(() => useView.setState({ view: "results" }));
+  fireEvent.click(screen.getByRole("button", { name: /RB68/ }));
+  expect(from.slice(-2)).toEqual(["12:28", "12:49"]);
+  act(() => useView.setState({ view: "results" }));
+  fireEvent.click(screen.getByRole("button", { name: /S3/ }));
+  expect(from.slice(-2)).toEqual(["12:20", "12:55"]);
+});
 test("nothing understood yet: the question as it was typed", () => {
   search.clear(); search.setText("nach <b>Mainz");
   render(<ResultsScreen />);
@@ -118,6 +129,7 @@ test("new rows slide in once, newer times keep row and focus", () => {
 test("later connections: the button goes when there are none, not for 'arrive by'", async () => {
   draw();
   fireEvent.click(screen.getByRole("button", { name: "Spätere Verbindungen" }));
+  expect(screen.getByRole("button", { name: "Spätere Verbindungen" })).toMatchObject({ disabled: false, ariaDisabled: "true" }); // a switched off button would lose the focus
   await vi.waitFor(() => expect(screen.queryByRole("button", { name: "Spätere Verbindungen" })).toBeNull());
   act(() => search.setAnswer({ ...ask, query: { ...query, arriveBy: true } }));
   expect(screen.queryByRole("button", { name: "Spätere Verbindungen" })).toBeNull();

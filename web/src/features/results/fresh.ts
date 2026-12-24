@@ -11,6 +11,7 @@ import { retime } from "../../core/moving.ts";
 import { mins } from "../../core/time.ts";
 import { isRide } from "../../core/transport.ts";
 import { firstRide, isCancelled } from "../../core/trip.ts";
+import { inOrder } from "./list.ts";
 
 const MIN = 60_000, EVERY = 45_000, MOST = 6;
 const mayAsk = () => isRealTime() && navigator.onLine !== false;
@@ -43,7 +44,7 @@ export async function freshen(): Promise<void> {
   const s = useSearch.getState();
   if (!answer || s.query !== query) return; // you asked something else meanwhile
   const next = s.trips.map((x) => (trips.includes(x) ? withTimes(x, soon, answer.rides) : x)); // changed meanwhile: that is newer
-  if (next.some((x, i) => x !== s.trips[i])) search.setTrips(next);
+  if (next.some((x, i) => x !== s.trips[i])) search.setTrips(next, {}, s.sel);
 }
 let watched: Query | null = null, last = 0, busy = false;
 /** While the list is on screen. The time also counts while you look at something else: coming back late looks at once. */
@@ -68,6 +69,6 @@ export async function lookAhead(): Promise<void> {
   if (s.query !== query) return;
   if (here[0]) search.setHere(here[0]);
   if (!way || s.trips.some((x) => x.chance)) return;
-  const i = s.trips.findIndex((x) => isCancelled(x) || Date.parse(firstRide(x).dep) > Date.parse(firstRide(way).dep));
-  search.setTrips(i < 0 ? [...s.trips, way] : s.trips.toSpliced(i, 0, way));
+  const list = inOrder(s.trips), i = list.findIndex((x) => isCancelled(x) || Date.parse(firstRide(x).dep) > Date.parse(firstRide(way).dep));
+  search.setTrips(i < 0 ? [...list, way] : list.toSpliced(i, 0, way));
 }

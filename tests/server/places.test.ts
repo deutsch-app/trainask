@@ -8,7 +8,7 @@ import { fake } from "./help.ts";
 
 const FRANKFURT: Pos = [50.107, 8.663], DRESDEN: Pos = [51.05, 13.74], HANNOVER: Pos = [52.37, 9.73];
 const stop = (name: string, lat: number, lon: number) => ({ type: "STOP" as const, name, lat, lon });
-const first = (name: string, list: RawPlace[], center: Pos) => rank(name, list, center)[0];
+const first = (name: string, list: RawPlace[], center: Pos | null) => rank(name, list, center)[0];
 
 test("a closer station with another name never wins", () => {
   const list = [stop("Köln Hbf", 50.943, 6.959), stop("Bonn Hauptbahnhof", 50.732, 7.097), stop("Aachen Hauptbahnhof", 50.768, 6.091)];
@@ -27,7 +27,7 @@ test("a name that exists many times: the one near you", () => {
 });
 
 const P = (type: string, name: string, lat: number, lon: number, city: string, more = {}) => ({ type, name, lat, lon, country: "DE", areas: [{ name: city, adminLevel: 6, default: true }], ...more });
-const HERE = [49.873, 8.651];
+const HERE: Pos = [49.873, 8.651];
 test("whole words beat words that only begin the same", () => {
   assert.equal(first("Rewe, Darmstadt", [P("PLACE", "Reweda", 49.861, 8.638, "Darmstadt"), P("PLACE", "REWE", 49.882, 8.644, "Darmstadt")], HERE).name, "REWE");
 });
@@ -48,7 +48,7 @@ test("two towns with the same name: the one that has the place", async () => {
   globalThis.fetch = fake(async (url) => {
     const text = new URL(url).searchParams.get("text");
     const park = P("STOP", "Rust, Europa-Park", 48.269, 7.722, "Rust"), rusts = [P("PLACE", "Rust", 47.8, 16.67, "Rust", { category: "town", country: "AT" }), P("PLACE", "Rust", 48.266, 7.725, "Rust", { category: "village" })];
-    return { ok: true, json: async () => (/europa/i.test(text) ? [park] : rusts) };
+    return { ok: true, json: async () => (/europa/i.test(text ?? "") ? [park] : rusts) };
   });
   try { assert.equal((await findPlace("Europa-Park, Rust", { near: "49.873,8.651" })).name, "Rust, Europa-Park"); } finally { globalThis.fetch = real; }
 });
@@ -73,5 +73,5 @@ test("one word means the one right here, not the famous one elsewhere", () => {
 test("a station by name is the station, not a nearer thing on the map with the same name", () => {
   const station = P("STOP", "Frankfurt Hauptbahnhof", 50.1063, 8.6620, "Frankfurt am Main", { importance: 0.074 });
   const list = [station, P("PLACE", "Frankfurt(M)Hbf", 50.0966, 8.6385, "Frankfurt am Main")];
-  for (const from of [null, [49.8728, 8.6303], [50.0013, 8.2589], [50.0707, 8.2434], [50.1206, 8.929]]) assert.equal(first("Frankfurt Hbf", list, from), station, String(from));
+  for (const from of [null, [49.8728, 8.6303], [50.0013, 8.2589], [50.0707, 8.2434], [50.1206, 8.929]] as (Pos | null)[]) assert.equal(first("Frankfurt Hbf", list, from), station, String(from));
 });

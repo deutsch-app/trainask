@@ -18,19 +18,19 @@ type Phone = Navigator & { audioSession?: { type: string } };
 const Audio = (): typeof AudioContext | undefined => (globalThis as Old).AudioContext ?? (globalThis as Old).webkitAudioContext;
 const voice = (): SpeechSynthesis | undefined => (globalThis as { speechSynthesis?: SpeechSynthesis }).speechSynthesis;
 
-let ctx: AudioContext | null = null, waiting = false;
+let ctx: AudioContext | null = null, waiting = false, asleep = false;
 const TAPS = ["pointerdown", "pointerup", "keydown"] as const; // a finger counts as a tap only when it leaves the screen
 
 /** iPhones stop the sound for a call or another app ("interrupted"): always try to get it back. */
-const wake = (): void => { if (ctx && ctx.state !== "running") ctx.resume().catch(() => {}); };
+const wake = (): void => { if (ctx && (asleep || ctx.state !== "running")) ctx.resume().catch(() => {}); };
 
 function unlockNow(): void {
-  if (navigator.userActivation?.isActive === false || ctx?.state === "running") return;
+  if (navigator.userActivation?.isActive === false || (ctx?.state === "running" && !asleep)) return;
   const AC = Audio();
   try {
     const session = (navigator as Phone).audioSession;
     if (session) session.type = "playback";      // iPhone: also with the silent switch on, like an alarm clock
-    if (AC) { ctx ??= new AC(); wake(); }
+    if (AC) { ctx ??= new AC(); wake(); asleep = false; }
     if (useSettings.getState().voice) voice()?.speak(new SpeechSynthesisUtterance("")); // the voice needs a first word inside the tap
   } catch { /* no sound on this device */ }
 }
@@ -46,12 +46,13 @@ export function sleepSound(): void {
   hush();
   for (const type of TAPS) removeEventListener(type, unlockNow, { capture: true });
   waiting = false;
+  asleep = true;                                 // the phone needs a moment for it: an "undo" right now must still wake it
   ctx?.suspend().catch(() => {});
 }
 
 export function chime(kind: Tune, volume = 0.22): boolean {
   if (!Audio()) return true;
-  if (ctx?.state !== "running") { wake(); return false; }
+  if (ctx?.state !== "running") { if (!asleep) wake(); return false; }
   const t0 = ctx.currentTime + 0.03;
   for (const [hz, at, len] of TUNES[kind]) for (const [factor, part] of BELL) {
     const osc = ctx.createOscillator(), gain = ctx.createGain();

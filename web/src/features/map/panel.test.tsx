@@ -39,6 +39,19 @@ test("the map appears, once, also in StrictMode; five times open and close leave
   await vi.waitFor(() => expect(lib.layers).toEqual(["vector"]));
 });
 
+test("a step tapped before the map was there is gone with its screen, or with the big map", async () => {
+  const first = render(<fresh.MapPanel />);
+  act(() => fresh.showLeg(3));
+  first.unmount();
+  expect(fresh.useMapFocus.getState().leg).toBeNull();
+  render(<fresh.MapPanel />);
+  const view = await import("../../app/stores/view.ts");
+  act(() => { view.useView.setState({ bigMap: true }); fresh.showLeg(3); });
+  act(() => view.useView.setState({ bigMap: false }));
+  expect(fresh.useMapFocus.getState().leg).toBeNull();
+  await vi.waitFor(() => expect(lib.layers).toEqual(["vector"])); // all loaded before the next test
+});
+
 test.each([["no WebGL", { gl: false }], ["the vector map breaks", { glBroken: true }], ["its style doesn't load", { broken: true }]])("%s: grey OpenStreetMap instead", async (_, wrong) => {
   Object.assign(lib, wrong);
   render(<fresh.MapPanel />);

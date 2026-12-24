@@ -4,28 +4,18 @@
 import type { Fix } from "../../../../shared/contracts.ts";
 import { me, useMe } from "../../app/stores/me.ts";
 import { now } from "../../core/clock.ts";
-import { trackSpeed } from "../../core/pace.ts";
 
 export type Located = "ok" | "blocked" | "slow";
 
-const APART = 10_000, KEEP = 30;                 // the trail: a point every 10 s for 5 minutes, enough to tell a bus from a car
 const HOW: PositionOptions = { timeout: 10_000, enableHighAccuracy: true, maximumAge: 5000 };
 const REFUSED = 1;
 let faked = false;
 
-/** The newest point always counts; it stays once it is 10 s after the one before. */
-export function longerTrail(trail: Fix[], fix: Fix): Fix[] {
-  const last = trail.at(-1), before = trail.at(-2), stays = !last || !before || last.t - before.t >= APART;
-  return [...(stays ? trail : trail.slice(0, -1)), fix].slice(-KEEP);
-}
-
 /** One reading, real or simulated. */
-export function takeFix({ lat, lon, t, speed, accuracy }: Fix): void {
-  useMe.setState((s) => {
-    if (accuracy > 300 && s.accuracy !== null && s.accuracy < 150 && s.fixAt !== null && t - s.fixAt < 90_000) return s; // a phone mast in between: the good point from just now says more
-    const fix: Fix = { lat, lon, t, speed, accuracy };
-    return { pos: { lat, lon }, accuracy, location: "on", fixAt: t, speeds: trackSpeed(s.speeds, fix, speed), trail: longerTrail(s.trail, fix) };
-  });
+export function takeFix(fix: Fix): void {
+  const s = useMe.getState();
+  if (fix.accuracy > 300 && s.accuracy !== null && s.accuracy < 150 && s.fixAt !== null && fix.t - s.fixAt < 90_000) return; // a phone mast in between: the good point from just now says more
+  me.fix(fix);
 }
 
 let delays: number[] = [];                       // how old the last readings were by the phone's clock
@@ -45,7 +35,7 @@ const gps = (): Geolocation | undefined => navigator.geolocation as Geolocation 
 /** Said only while there is no position: an old one is better than none. */
 const say = (state: "searching" | "denied" | "failed") => { if (!useMe.getState().pos && !faked) me.setLocation(state); };
 
-const users = new Set<object>();
+const users = new Set<object>(), TAPPED = {};
 let watchId: number | null = null;
 function watch(): void {
   const geo = gps();
@@ -72,6 +62,7 @@ export function watchLocation({ ask = false } = {}): () => void {
 export function locate(): Promise<Located> {
   const geo = gps();
   if (!geo) return Promise.resolve("blocked");
+  users.add(TAPPED);                             // you want it: from now on it is followed as long as the page is open
   if (useMe.getState().pos) { watch(); return Promise.resolve("ok"); }
   say("searching");
   return new Promise((done) => geo.getCurrentPosition(

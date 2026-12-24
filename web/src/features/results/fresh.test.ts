@@ -91,6 +91,23 @@ test("catch it ahead: not for later or 'arrive by', and not into another list", 
   list([directTrip]); await lookAhead();
   expect([trips().length, useSearch.getState().here]).toEqual([1, null]);
 });
+test("the same vehicle from two stops: the one you opened stays open, whatever comes in", async () => {
+  const far = { ...directTrip, start: at(20) }, sel = () => useSearch.getState().sel;
+  serve({ "/api/status": { rides: [found(directTrip, 4)], checked: at(0) }, "/api/ahead": ahead, "/api/refresh": { ...refresh, trips: [trip([ride("rb70", "RB70", 58, 80)])] } });
+  list([directTrip, far]); search.select(1);
+  await freshen();
+  expect([sel(), firstRide(trips()[1]!).dep]).toEqual([1, at(32)]);
+  await lookAhead();
+  expect([sel(), trips().length]).toEqual([2, 3]);
+  await loadLater();
+  expect([sel(), trips().length]).toEqual([2, 4]);
+});
+test("catch it ahead: in the right place although a check has cancelled one in the middle", async () => {
+  serve({ "/api/ahead": ahead });
+  list([cancelledTrip, directTrip, normalTrip]);
+  await lookAhead();
+  expect(trips().map((x) => x.legs.find((l) => l.tripId)?.tripId)).toEqual(["bush", "rb68", "re60", "s3"]);
+});
 
 test("later connections: from a minute after the last one, only new ones, cancelled ones last", async () => {
   const fresh = trip([ride("rb70", "RB70", 58, 80)]), s = serve({ "/api/refresh": { ...refresh, trips: [{ ...directTrip, end: at(51) }, fresh], cancelledDepartures: [] } });
@@ -98,7 +115,7 @@ test("later connections: from a minute after the last one, only new ones, cancel
   await loadLater();
   expect(s.asked("/api/refresh")[0]).toMatchObject({ time: at(29), arriveBy: false });
   expect(trips().map((x) => x.legs.find((l) => l.tripId)?.tripId)).toEqual(["re60", "rb68", "rb70", "s3"]);
-  expect(useLater.getState()).toEqual({ busy: false, none: null });
+  expect(useLater.getState()).toEqual({ busy: null, none: null });
 });
 test("later connections: nothing new, or it fails", async () => {
   serve();
@@ -112,4 +129,16 @@ test("later connections: nothing new, or it fails", async () => {
   serve({ "/api/refresh": () => { act(() => list([directTrip])); return refresh; } });
   await loadLater(); // you searched for something else meanwhile
   expect(trips()).toHaveLength(1);
+});
+test("later connections: a slow answer for the old search doesn't block the button of the new one", async () => {
+  let answer = () => {};
+  const s = serve({ "/api/refresh": (_, nth) => (nth === 1 ? new Promise((done) => { answer = () => done(refresh); }) : refresh) });
+  list();
+  const old = loadLater();
+  await vi.advanceTimersByTimeAsync(1);
+  list();
+  const fresh = loadLater();
+  expect(useLater.getState().busy).toBe(useSearch.getState().query);
+  await fresh; answer(); await old;
+  expect([s.asked("/api/refresh").length, useLater.getState().busy]).toEqual([2, null]);
 });

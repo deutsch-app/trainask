@@ -2,8 +2,8 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
 import { config } from "../../server/config.ts";
-import { peel } from "../../server/understand/peel.ts";
-import { readSimple, needsAI, isLabel } from "../../server/understand/quick.ts";
+import { peel, type Peeled } from "../../server/understand/peel.ts";
+import { type Quick, readSimple, needsAI, isLabel } from "../../server/understand/quick.ts";
 import { repairAIAnswer } from "../../server/understand/repair.ts";
 import { understand } from "../../server/understand/understand.ts";
 import { fake } from "./help.ts";
@@ -100,7 +100,7 @@ test("long story: 'from my childhood' is not the start, 'my current location in 
 });
 
 test("the AI is busy: the second model answers, and without any AI a time is never silently lost", async () => {
-  const real = globalThis.fetch, was = { ...config.ai }, models = [], log = console.error;
+  const real = globalThis.fetch, was = { ...config.ai }, models: string[] = [], log = console.error;
   Object.assign(config.ai, { provider: "groq", model: "openai/gpt-oss-120b", groqUrl: "http://ai.test" });
   console.error = () => {};
   let both = false;
@@ -132,17 +132,17 @@ test("a time from now is read without the AI", () => {
   const cases = { "nach Mainz in 20 min": 20, "in 2 hours to Mainz": 120, "in half an hour to Mainz": 30, "to Mainz in an hour": 60, "in 20 Minuten nach Mainz": 20, "nach Mainz in 2 Stunden": 120,
     "in einer Stunde nach Mainz": 60, "in einer halben Stunde nach Mainz": 30, "nach Mainz in anderthalb Stunden": 90, "nach Mainz in 1,5 h": 90, "nach Mainz in 2 h 15 min": 135 };
   for (const [text, minutes] of Object.entries(cases)) {
-    const p = peel(text), q = p.put(readSimple(p.text));
+    const p = peel(text), q = p.put<Quick & Peeled>(readSimple(p.text));
     assert.equal(q.to, "Mainz", text);
-    assert.ok(Math.abs((Date.parse(q.time) - Date.now()) / 60000 - minutes) < 0.1, text);
+    assert.ok(Math.abs((Date.parse(q.time!) - Date.now()) / 60000 - minutes) < 0.1, text);
     assert.equal(q.arriveBy, false);
     assert.equal(needsAI(p.text), false, text);
   }
-  for (const text of ["nach Rust in Darmstadt", "Museum in 2 Städten", "in 30 hours to Mainz"]) assert.equal(peel(text).put({}).time, undefined, text);
+  for (const text of ["nach Rust in Darmstadt", "Museum in 2 Städten", "in 30 hours to Mainz"]) assert.equal(peel(text).put<Peeled>({}).time, undefined, text);
 });
 
 test("wishes in plain code: no ICE; what can't be planned is said instead of searched", () => {
-  const read = (text: string) => { const p = peel(text), q = p.put(readSimple(p.text)); return [q.from, q.to, q.prefer, (q.ignored || []).join()]; };
+  const read = (text: string) => { const p = peel(text), q = p.put<Quick & Peeled>(readSimple(p.text)); return [q.from, q.to, q.prefer, (q.ignored || []).join()]; };
   for (const text of ["nach Köln ohne ICE", "to Köln without ICE", "nach Köln, kein ICE", "nur Regionalverkehr nach Köln", "nach Köln nur Regional", "nach Köln nicht mit dem ICE", "to Köln not by ICE"]) assert.deepEqual(read(text), [null, "Köln", "no_highspeed", ""], text);
   assert.deepEqual(read("von Mainz über Bingen nach Koblenz"), ["Mainz", "Koblenz", null, "via"]);
   assert.deepEqual(read("to Köln via Koblenz"), [null, "Köln", null, "via"]);

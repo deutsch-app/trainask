@@ -38,7 +38,7 @@ export async function smallMap(el: HTMLElement): Promise<SmallMap | null> {
       if (!open) return;
       open = false;
       map.stop();
-      requestAnimationFrame(() => requestAnimationFrame(() => map.remove())); // the vector layer still has a frame waiting
+      setTimeout(() => map.remove(), 400); // a zoom (250 ms) and the vector layer still have something waiting, which would find no map
     } };
   } catch { return null; }
 }

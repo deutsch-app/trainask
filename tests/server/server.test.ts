@@ -16,14 +16,16 @@ import { walkFirst } from "../../server/timetable/search.ts";
 import { lineName, toLeg, toTrip, cancelledLast } from "../../server/timetable/shape.ts";
 import { sliceRide, verifyTrips } from "../../server/timetable/status.ts";
 import { summarize } from "../../server/timetable/summary.ts";
-import type { AddressInfo } from "node:net";
-import type { Lang, Ride } from "../../shared/contracts.ts";
-import { toldBy } from "../../server/messages.ts";
+import type { AddressInfo, Socket } from "node:net";
+import type { AskTrips, Lang, Problem, Ride, StatusFound } from "../../shared/contracts.ts";
+import { toldBy, UserError } from "../../server/messages.ts";
 import type { RawLeg, RawStop, RawTrip } from "../../server/timetable/planner.ts";
 import { fake } from "./help.ts";
 
+/** What visitorIp looks at. */
+const from = (headers: Record<string, string>) => ({ headers, socket: { remoteAddress: "10.0.0.1" } as Socket });
 /** Answer planner requests with `reply(url)` while `run` is going. */
-async function withPlanner(reply: (url: URL) => unknown, run: (calls: string[]) => Promise<void>) {
+async function withPlanner<T>(reply: (url: URL) => unknown, run: (calls: string[]) => Promise<T>): Promise<T> {
   const real = globalThis.fetch, calls: string[] = [];
   globalThis.fetch = fake(async (url) => { calls.push(String(url)); return { ok: true, json: async () => reply(new URL(url)) }; });
   try { return await run(calls); } finally { globalThis.fetch = real; }
@@ -50,11 +52,11 @@ test("a broken address gets an error and the server keeps running", async () => 
 });
 
 test("visitor address: headers only count when we know who sets them", () => {
-  const req = { headers: { "x-forwarded-for": "1.1.1.1, 9.9.9.9", "cf-connecting-ip": "5.5.5.5" }, socket: { remoteAddress: "10.0.0.1" } };
+  const req = from({ "x-forwarded-for": "1.1.1.1, 9.9.9.9", "cf-connecting-ip": "5.5.5.5" });
   assert.equal(visitorIp(req, null), "10.0.0.1");
   assert.equal(visitorIp(req, "own"), "9.9.9.9");      // the proxy adds its entry at the end
   assert.equal(visitorIp(req, "render"), "5.5.5.5");   // the last x-forwarded-for entry may be Render's own proxy
-  for (const proxy of ["own", "render"]) assert.equal(visitorIp({ headers: {}, socket: { remoteAddress: "10.0.0.1" } }, proxy), "10.0.0.1");
+  for (const proxy of ["own", "render"] as const) assert.equal(visitorIp(from({}), proxy), "10.0.0.1");
 });
 
 test("cancelled: the whole train, or only your stop", () => {
@@ -71,9 +73,9 @@ test("cancelled trips go last and are never recommended", () => {
   const bad = toTrip(itinerary(ride("RE1", { cancelled: true }))), good = toTrip(itinerary(ride("RE2")));
   assert.equal(bad.cancelled, true);
   assert.deepEqual(cancelledLast([bad, good]), [good, bad]);
-  assert.match(summarize([bad, good], { lang: "en" }), /^Take the RE2/);
-  assert.match(summarize([bad], { lang: "en" }), /cancelled/);
-  assert.match(summarize([bad]), /fallen aus/);
+  assert.match(summarize([bad, good], { lang: "en" })!, /^Take the RE2/);
+  assert.match(summarize([bad], { lang: "en" })!, /cancelled/);
+  assert.match(summarize([bad])!, /fallen aus/);
   assert.equal(summarize([]), null);
 });
 
@@ -88,18 +90,18 @@ test("fewest changes: falls back when one change isn't enough", async () => {
 
 test("status: only the part of the run between your stops", () => {
   const raw = ride("x", { from: place("Z", 0), to: place("E", 45), intermediateStops: [place("A", 5), place("B", 15, { cancelled: true }), place("C", 25), place("D", 35, { track: "7" })] });
-  const s = sliceRide(raw, { tripId: "x", fromStopId: "de-DELFI_de:06411:A", toStopId: "de-DELFI_de:06411:D:9:9" }); // other platform, same station
-  assert.deepEqual(s.stops.map((x: unknown) => [x.name, x.cancelled]), [["B", true], ["C", false]]);
+  const s = sliceRide(raw, { tripId: "x", fromStopId: "de-DELFI_de:06411:A", toStopId: "de-DELFI_de:06411:D:9:9" }) as StatusFound; // other platform, same station
+  assert.deepEqual(s.stops.map((x) => [x.name, x.cancelled]), [["B", true], ["C", false]]);
   assert.deepEqual([s.found, s.cancelled, s.toTrack], [true, false, "7"]);
   assert.equal(sliceRide(raw, { tripId: "x", fromStopId: "D", toStopId: "A" }).found, false); // wrong direction
-  assert.equal(sliceRide(null, { tripId: "x" }).found, false);
+  assert.equal(sliceRide(null, { tripId: "x", fromStopId: "", toStopId: "" }).found, false);
 });
 
 test("status request: asks once per trip, survives a failed look-up", async () => {
   await withPlanner((url: URL) => { if (url.searchParams.get("tripId") === "s-bad") throw new Error("down"); return { legs: [ride("s-ok", { cancelled: true })] }; }, async (calls: string[]) => {
-    const stops = { fromStopId: place("A", 0).stopId, toStopId: place("D", 0).stopId };
+    const stops = { fromStopId: place("A", 0).stopId!, toStopId: place("D", 0).stopId! };
     const { rides } = await status({ rides: [{ tripId: "s-ok", ...stops }, { tripId: "s-ok", ...stops }, { tripId: "s-bad", ...stops }] });
-    assert.deepEqual(rides.map((r) => [r.found, r.cancelReason]), [[true, "trip"], [true, "trip"], [false, undefined]]);
+    assert.deepEqual(rides.map((r) => [r.found, (r as Partial<StatusFound>).cancelReason]), [[true, "trip"], [true, "trip"], [false, undefined]]);
     assert.equal(calls.length, 2);
   });
 });
@@ -149,10 +151,10 @@ test("cancelled departures: same line and direction only, sorted, once each", as
     assert.deepEqual(list.map((d) => d.tripId), ["early", "short", "late"]);
     assert.deepEqual([list[0].line, list[0].number, list[0].track, list[0].cancelled], ["S3", "31", "2", true]);
     assert.equal(calls.length, 1); // one board for both trips
-    const s = summarize([s3Trip("K1")], { lang: "en", cancelledDepartures: list });
+    const s = summarize([s3Trip("K1")], { lang: "en", cancelledDepartures: list })!;
     assert.match(s, /^Take the S3 .* Note: the \d\d:\d\d S3 is cancelled\.$/);
-    assert.match(summarize([s3Trip("K1")], { cancelledDepartures: list }), /S3 um \d\d:\d\d fällt aus/);
-    assert.doesNotMatch(summarize([s3Trip("K1", 5)], { lang: "en", cancelledDepartures: list }), /cancelled/); // yours leaves first
+    assert.match(summarize([s3Trip("K1")], { cancelledDepartures: list })!, /S3 um \d\d:\d\d fällt aus/);
+    assert.doesNotMatch(summarize([s3Trip("K1", 5)], { lang: "en", cancelledDepartures: list })!, /cancelled/); // yours leaves first
   });
   await withPlanner(() => assert.fail("no look-up"), async () => assert.deepEqual(await cancelledFor([s3Trip("K2", 300)]), [])); // hours ahead
 });
@@ -195,10 +197,10 @@ test("the first ride of every trip is checked before later rides", async () => {
 // ---- loop lines ----
 const loop = (tripId: string) => ride(tripId, { from: place("X", 0), to: place("Y", 40), intermediateStops: [place("A", 5), place("B", 10), place("C", 15), place("A", 20), place("D", 25)] });
 test("a line that passes a stop twice: the time tells which pass", async () => {
-  const ids = { tripId: "loop", fromStopId: place("A", 0).stopId, toStopId: place("D", 0).stopId };
-  assert.deepEqual(sliceRide(loop("loop"), { ...ids, depPlanned: soon(20) }).stops.map((s: string) => s.name), []);
-  assert.deepEqual(sliceRide(loop("loop"), { ...ids, depPlanned: soon(5) }).stops.map((s: string) => s.name), ["B", "C", "A"]);
-  assert.equal(sliceRide(loop("loop"), ids).stops.length, 3); // no time given: the first pass
+  const ids = { tripId: "loop", fromStopId: place("A", 0).stopId!, toStopId: place("D", 0).stopId! };
+  assert.deepEqual((sliceRide(loop("loop"), { ...ids, depPlanned: soon(20) }) as StatusFound).stops.map((s) => s.name), []);
+  assert.deepEqual((sliceRide(loop("loop"), { ...ids, depPlanned: soon(5) }) as StatusFound).stops.map((s) => s.name), ["B", "C", "A"]);
+  assert.equal((sliceRide(loop("loop"), ids) as StatusFound).stops.length, 3); // no time given: the first pass
   const reply = (url: URL) => (url.pathname.endsWith("/trip") ? { legs: [loop("loop2")] } : { itineraries: [itinerary(ride("on", { from: place("D", 60) }))].map((x) => ({ ...x, startTime: soon(60), endTime: soon(90) })) });
   await withPlanner(reply, async () => {
     const { trips } = await switchTo({ tripId: "loop2", stopId: ids.fromStopId, dep: soon(20), to: { name: "Z", place: "50,8" } });
@@ -212,7 +214,7 @@ test("status look-ups per visitor are capped; reused data is free", async () => 
   config.statusLookups = 3;
   try {
     await withPlanner(() => ({ legs: [ride("c")] }), async (calls: string[]) => {
-      const ask = (ids: string[], who: string) => status({ rides: ids.map((tripId: string) => ({ tripId, fromStopId: place("A", 0).stopId, toStopId: place("D", 0).stopId })) }, who).then((r) => r.rides.map((x) => x.found));
+      const ask = (ids: string[], who: string) => status({ rides: ids.map((tripId: string) => ({ tripId, fromStopId: place("A", 0).stopId!, toStopId: place("D", 0).stopId! })) }, who).then((r) => r.rides.map((x) => x.found));
       assert.deepEqual(await ask(["c1", "c2", "c3", "c4"], "me"), [true, true, true, false]);
       assert.deepEqual(await ask(["c1"], "me"), [true]);
       assert.deepEqual(await ask(["c5"], "someone else"), [true]);
@@ -224,13 +226,13 @@ test("status look-ups per visitor are capped; reused data is free", async () => 
 test("odd input gets a plain answer, program errors stay on the server", async () => {
   const server = createServer(), real = globalThis.fetch, log = console.error;
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
-  const url = `http://127.0.0.1:${server.address().port}`;
-  const post = async (path: string, body: object) => { const r = await real(url + path, { method: "POST", body: typeof body === "string" ? body : JSON.stringify(body) }); return [r.status, (await r.json()).error || ""]; };
+  const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const post = async (path: string, body: unknown) => { const r = await real(url + path, { method: "POST", body: typeof body === "string" ? body : JSON.stringify(body) }); return [r.status, (await r.json() as Problem).error || ""] as const; };
   console.error = () => {};
   globalThis.fetch = fake(async () => { throw new TypeError("fetch failed"); });
   try {
     for (const [path, body] of [["/api/ask", { text: 5 }], ["/api/ask", { text: {} }], ["/api/ask", null], ["/api/ask", "{"], ["/api/ask", "x".repeat(60_000)], ["/api/refresh", { from: { place: 5 }, to: { place: {} } }],
-      ["/api/switch", { tripId: "x", to: { place: 5 } }], ["/api/switch", { tripId: {}, to: { place: "1,1" } }], ["/api/departures", { stopId: { a: 1 } }], ["/api/departures", { lat: "x", lon: null }], ["/api/vehicle", { tripId: 7 }]]) {
+      ["/api/switch", { tripId: "x", to: { place: 5 } }], ["/api/switch", { tripId: {}, to: { place: "1,1" } }], ["/api/departures", { stopId: { a: 1 } }], ["/api/departures", { lat: "x", lon: null }], ["/api/vehicle", { tripId: 7 }]] as [string, unknown][]) {
       const [status, error] = await post(path, body);
       assert.equal(status, 400, `${path} ${JSON.stringify(body).slice(0, 60)}`);
       assert.ok(error && !/not a function|undefined|TypeError|Invalid/.test(error), error);
@@ -247,7 +249,7 @@ test("too many requests: one message, in the page's language", async () => {
   const server = createServer(), before = config.limits["/api/status"];
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
   config.limits["/api/status"] = 0;
-  const post = async (lang: Lang) => { const r = await fetch(`http://127.0.0.1:${server.address().port}/api/status`, { method: "POST", body: JSON.stringify({ lang }) }); return [r.status, (await r.json()).error]; };
+  const post = async (lang?: Lang) => { const r = await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}/api/status`, { method: "POST", body: JSON.stringify({ lang }) }); return [r.status, (await r.json() as Problem).error]; };
   try {
     assert.deepEqual(await post("en"), [429, "Too many requests. Please wait a few minutes."]);
     assert.deepEqual(await post(), [429, "Zu viele Anfragen. Bitte warte ein paar Minuten."]);
@@ -255,7 +257,7 @@ test("too many requests: one message, in the page's language", async () => {
 });
 
 test("cf-connecting-ip is only believed on Render", () => {
-  const faked = { headers: { "cf-connecting-ip": "6.6.6.6" }, socket: { remoteAddress: "10.0.0.1" } };
+  const faked = from({ "cf-connecting-ip": "6.6.6.6" });
   assert.equal(visitorIp(faked, proxyFrom({})), "10.0.0.1");
   assert.equal(visitorIp(faked, proxyFrom({ TRUST_PROXY: "1" })), "10.0.0.1");
   assert.equal(visitorIp(faked, proxyFrom({ RENDER: "true" })), "6.6.6.6");
@@ -271,7 +273,7 @@ test("usual line cancelled and not in the results: shown when it goes to the des
   const run = { "rb10-a": [Z("G", 0), Z("H1", 10), Z("KO", 95)], rb99: [Z("KO", 0), Z("H1", 5), Z("Q", 20)] }; // RB99 comes from there, it doesn't go there
   const reply = (url: URL) => {
     if (url.pathname.endsWith("/stoptimes")) return { stopTimes };
-    const [from, mid, to] = run[url.searchParams.get("tripId")];
+    const [from, mid, to] = run[url.searchParams.get("tripId") as keyof typeof run];
     return { legs: [ride("x", { cancelled: true, from, to, intermediateStops: [mid] })] };
   };
   await withPlanner(reply, async (calls: string[]) => {
@@ -297,7 +299,7 @@ test("other lines: at most 4 look-ups, soonest first, and a slow one hides only 
 });
 
 test("more time: 10 extra minutes per change reach the planner from plan, refresh and switch", async () => {
-  const extra = (calls: string[]) => calls.filter((u: URL) => u.includes("/plan")).map((u: URL) => new URL(u).searchParams.get("additionalTransferTime"));
+  const extra = (calls: string[]) => calls.filter((u) => u.includes("/plan")).map((u) => new URL(u).searchParams.get("additionalTransferTime"));
   const reply = (url: URL) => (url.pathname.includes("/trip") ? { legs: [ride("T1")] } : { itineraries: [itinerary(ride("R1"))] });
   const to = { name: "Z", place: "50.1,8.1" }, from = { name: "A", place: "50,8" };
   await withPlanner(reply, async (calls: string[]) => { await plan(from.place, to.place, { moreTime: true }); await plan(from.place, to.place, {}); assert.deepEqual(extra(calls), ["10", null]); });
@@ -308,10 +310,10 @@ test("more time: 10 extra minutes per change reach the planner from plan, refres
 test("no start and no location: asked for it at once, nobody else is asked, and the destination is kept", async () => {
   await withPlanner(() => [], async (calls: string[]) => {
     const body = { text: "nach Mainz in 20 min ohne ICE", lang: "de" };
-    await assert.rejects(ask(body), (e) => toldBy(e).needStart === true && toldBy(e).understood.to.name === "Mainz" && e.understood.to.place === null && !!e.understood.time && e.understood.prefer === "no_highspeed" && !e.noAI);
-    await assert.rejects(ask({ ...body, toPick: { name: "Mainz Hbf", place: "50,8.2", kind: "station" } }), (e) => e.understood.to.name === "Mainz Hbf");
-    await assert.rejects(ask({ text: "von zu Hause nach Mainz" }), (e) => e.needStart === true);
-    await assert.rejects(ask({ text: "nach Hause", lat: 50, lon: 8 }), (e) => !e.needStart);
+    await assert.rejects(ask(body), (e) => { const { needStart, noAI, understood: u } = toldBy(e); return needStart === true && u?.to?.name === "Mainz" && u.to.place === null && !!u.time && u.prefer === "no_highspeed" && !noAI; });
+    await assert.rejects(ask({ ...body, toPick: { name: "Mainz Hbf", place: "50,8.2", kind: "station" } }), (e) => toldBy(e).understood?.to?.name === "Mainz Hbf");
+    await assert.rejects(ask({ text: "von zu Hause nach Mainz" }), (e) => toldBy(e).needStart === true);
+    await assert.rejects(ask({ text: "nach Hause", lat: 50, lon: 8 }), (e) => e instanceof UserError && !toldBy(e).needStart);
     assert.equal(calls.length, 0);
   });
 });
@@ -320,17 +322,17 @@ test("no destination: the page is told to ask for it, with what was understood; 
   const map = (url: URL) => (url.pathname.includes("geocode") ? [{ type: "STOP", name: url.searchParams.get("text"), lat: 50, lon: 8.3, country: "DE", areas: [] }] : url.pathname.includes("plan") ? { itineraries: [itinerary(ride("RE1"))], direct: [] } : null);
   await withPlanner(map, async () => {
     const body = { text: "my location tomorrowe 9 am?", lang: "en", lat: 50, lon: 8 };
-    await assert.rejects(ask(body), (e) => e.needTo === true && e.understood.from.kind === "gps" && e.understood.to === null && !!e.understood.time);
-    const a = await ask({ ...body, toText: "Worms" }), b = await ask({ ...body, toPick: { name: "Worms Hbf", place: "50,8.3", kind: "station" } });
-    assert.deepEqual([a.understood.to.name, b.understood.to.name, !!a.understood.time], ["Worms", "Worms Hbf", true]);
+    await assert.rejects(ask(body), (e) => { const { needTo, understood: u } = toldBy(e); return needTo === true && u?.from?.kind === "gps" && u.to === null && !!u.time; });
+    const a = await ask({ ...body, toText: "Worms" }) as AskTrips, b = await ask({ ...body, toPick: { name: "Worms Hbf", place: "50,8.3", kind: "station" } }) as AskTrips;
+    assert.deepEqual([a.understood.to?.name, b.understood.to?.name, !!a.understood.time], ["Worms", "Worms Hbf", true]);
   });
 });
 
 test("a start typed after the question: the same question with it", async () => {
   const map = (url: URL) => (url.pathname.includes("geocode") ? [{ type: "STOP", name: url.searchParams.get("text"), lat: 50, lon: 8, country: "DE", areas: [] }] : url.pathname.includes("plan") ? { itineraries: [itinerary(ride("RE1"))], direct: [] } : null);
   await withPlanner(map, async () => {
-    const a = await ask({ text: "nach Mainz", fromText: "Worms" });
-    assert.deepEqual([a.understood.from.name, a.understood.to.name, a.trips.length], ["Worms", "Mainz", 1]);
+    const a = await ask({ text: "nach Mainz", fromText: "Worms" }) as AskTrips;
+    assert.deepEqual([a.understood.from?.name, a.understood.to?.name, a.trips.length], ["Worms", "Mainz", 1]);
   });
 });
 
@@ -347,7 +349,7 @@ test("refresh, lighter: fewer trips and no search for cancelled ones, only when 
 });
 
 test("walking is only suggested when you are there before the first train", () => {
-  const now = Date.parse("2026-12-24T10:00:00Z"), trip = (end: string, cancelled = false) => ({ end, cancelled, legs: [{ mode: "BUS", cancelled }] });
+  const now = Date.parse("2026-12-24T10:00:00Z"), trip = (end: string, cancelled = false) => ({ end, cancelled, legs: [{ mode: "BUS", cancelled } as Ride] });
   const at = (min: number) => new Date(now + min * 60000).toISOString();
   assert.equal(walkFirst(12, [trip(at(30))], {}, now), 12);
   assert.equal(walkFirst(12, [trip(at(10))], {}, now), null);
@@ -355,5 +357,5 @@ test("walking is only suggested when you are there before the first train", () =
   assert.equal(walkFirst(12, [trip(at(70))], { time: at(60) }, now), null);
   assert.equal(walkFirst(12, [trip(at(30))], { arriveBy: true }, now), null);
   assert.equal(walkFirst(46, [trip(at(90))], {}, now), null);
-  assert.equal(walkFirst(undefined, [trip(at(30))], {}, now), null);
+  assert.equal(walkFirst(null, [trip(at(30))], {}, now), null);
 });

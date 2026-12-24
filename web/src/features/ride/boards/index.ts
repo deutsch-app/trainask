@@ -2,7 +2,7 @@
 
 import type { Ride, Trip } from "../../../../../shared/contracts.ts";
 import { useRide } from "../../../app/stores/ride.ts";
-import { isRealTime, now } from "../../../core/clock.ts";
+import { now } from "../../../core/clock.ts";
 import { DETOUR } from "../../../core/geo.ts";
 import { pastStop } from "../../../core/moving.ts";
 import { changePace } from "../../../core/pace.ts";
@@ -10,7 +10,7 @@ import { mins } from "../../../core/time.ts";
 import { isRide, kindOf, lateBy, rideAfter } from "../../../core/transport.ts";
 import { goalName, plannedEnd } from "../../../core/trip.ts";
 import type { Promised, Where } from "../../../core/where.ts";
-import { arrivedAt, atSpot, inVehicle, lastMetres, moreTime } from "../look/you.ts";
+import { arrivedAt, atSpot, inVehicle, lastMetres, moreTime, practice } from "../look/you.ts";
 import { wayAhead } from "../look/overtake.ts";
 import { firstWay, newRide } from "../look/ways.ts";
 import type { Board, ChangeView } from "../view.ts";
@@ -21,7 +21,7 @@ const HOUR = 3_600_000, WALK = 75;               // metres a minute on the last 
 
 /** Is a claim worth a thought? Only an hour or more after the plan you started with, only if that had a train or S-Bahn, never in the demo. */
 export const mayClaim = (promise: Promised | null, end: string): boolean =>
-  isRealTime() && !!promise?.rides.some((r) => ["train", "S-Bahn"].includes(kindOf(r.mode))) && Date.parse(end) - Date.parse(promise.planned) >= HOUR;
+  !practice() && !!promise?.rides.some((r) => ["train", "S-Bahn"].includes(kindOf(r.mode))) && Date.parse(end) - Date.parse(promise.planned) >= HOUR;
 
 function atTheEnd(trip: Trip): Board {
   const { arrived, promise } = useRide.getState(), last = trip.legs.at(-1)!, far = arrived ? 0 : lastMetres(trip);

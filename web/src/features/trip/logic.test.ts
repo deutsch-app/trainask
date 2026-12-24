@@ -107,4 +107,5 @@ test("sharing: where to and when, how late, nothing else", () => {
   expect(arrivalText(late)).toBe("Ich komme voraussichtlich um 09:25 an: Gießen. (aktuell 5 min später)");
   expect(arrivalText(trip(ride("1", "RE1", "08:00", "08:18", { arrPlanned: T("08:20"), to: "Gießen" })))).toBe("Ich komme voraussichtlich um 09:18 an: Gießen.");
   expect(arrivalText(trip(walk(5, { arr: T("08:05"), to: "END" })))).toContain(t("map.dest"));
+  expect(arrivalText(trip(walk(5, { arr: T("08:05"), to: "END" })), "Gießen")).toContain("an: Gießen.");
 });

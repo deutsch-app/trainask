@@ -10,7 +10,7 @@ import { isRide } from "../../core/transport.ts";
 import { sameTrip } from "../../core/trip.ts";
 import type { Where } from "../../core/where.ts";
 import { isPhone } from "../../ui/useMedia.ts";
-import { showWholeRoute, useMapFocus, useMapYou } from "./focus.ts";
+import { forgetTap, showWholeRoute, useMapFocus, useMapYou } from "./focus.ts";
 import type { TripMap } from "./tripMap.ts";
 
 /** During a trip the map answers "where next?": the place to get on, then the next stop. null: nothing to follow. */
@@ -26,7 +26,6 @@ const isLiveView = () => useView.getState().view === "live";
 const tripOnScreen = (): Trip | null => (isLiveView() ? liveTrip() : currentTrip()) ?? null;
 /** A step you tapped and that is still shown. */
 const tapped = () => { const { leg, how } = useMapFocus.getState(); return leg !== null && how === "tap"; };
-const forgetTap = () => useMapFocus.setState({ leg: null });
 
 /** Starts drawing. Returns a function that stops it. */
 export function connectMap(map: TripMap): () => void {
@@ -99,6 +98,7 @@ export function connectMap(map: TripMap): () => void {
     useMapFocus.subscribe((s, was) => { if (s.n !== was.n) focused(); }),
     onLangChange(map.reword),
   ];
+  map.reword(); // the language may have changed on another screen
   you();
   draw();
   if (tapped()) focused(); else start(); // tapped while the map was still loading

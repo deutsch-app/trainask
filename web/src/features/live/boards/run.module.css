@@ -24,7 +24,7 @@
 
 .aim{flex:1}.word{font:700 min(1.875rem,9vw)/1 var(--num)}
 .speed{display:flex;align-items:baseline;gap:8px;margin-top:4px;line-height:.9;font-family:var(--num);font-variant-numeric:tabular-nums;color:var(--yellow)}
-.speed b{font-size:min(5.75rem,25vw);font-weight:700;letter-spacing:-.02em}.speed>span{font-size:1.75rem;font-weight:600}
+.speed b{font-size:min(5.75rem,25vw);font-weight:700;letter-spacing:-.02em}.speed>span{font-size:min(1.75rem,8vw);font-weight:600}
 [data-verdict=ok] .speed{color:var(--ok)}
 .verdict{display:flex;align-items:center;gap:10px;min-height:46px;margin:8px 0 0;padding:6px 14px;border-radius:14px;background:var(--ink);color:var(--lb-dark);font-size:1.1875rem;font-weight:700;line-height:1.2}
 [data-verdict=ok] .verdict{background:var(--ok)}
@@ -37,6 +37,7 @@
 .end:empty{width:32px;background:none;border:3px solid var(--ink);border-radius:50%}
 .facts{display:grid;grid-template-columns:repeat(3,auto);justify-content:space-between;gap:4px 14px;margin:10px 0 0}
 .facts>div{display:flex;flex-direction:column}.facts dd{margin:0;font:700 1.625rem/1.1 var(--num);font-variant-numeric:tabular-nums}.facts dt{font-size:.9375rem;line-height:1.2;color:var(--mute)}
+.facts dt{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;hyphens:auto;overflow-wrap:anywhere}
 .foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 12px;margin-top:4px}
 .foot button{min-height:48px;font-size:1rem;font-weight:600;text-decoration:underline;text-underline-offset:3px}
 /* no speed to aim for while GPS can't measure one */

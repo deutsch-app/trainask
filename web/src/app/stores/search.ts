@@ -3,7 +3,7 @@
 import { create } from "zustand";
 import type { AskTrips, CancelledDeparture, HereDeparture, Picks, Prefer, Query, Trip, Understood } from "../../../../shared/contracts.ts";
 import { session } from "../../core/storage.ts";
-import { sameTrip, tidyTrip } from "../../core/trip.ts";
+import { firstRide, sameTrip, tidyTrip } from "../../core/trip.ts";
 import { now } from "../../core/clock.ts";
 
 export interface SearchState {
@@ -40,10 +40,12 @@ export const search = {
   setUnderstood: (understood: Understood | null) => set({ understood }),
   /** A new answer: the old list is gone. */
   setAnswer: (a: AskTrips) => set({ understood: a.understood, query: a.query, trips: tidy(a.trips, a.query), cancelled: a.cancelledDepartures, walk: a.walk, answers: a.answers, here: null, sel: 0 }),
-  /** The same question with newer or more trips; keeps the shown one selected if it is still there. */
-  setTrips(trips: Trip[], part: Partial<Pick<SearchState, "cancelled" | "query" | "answers" | "walk">> = {}) {
-    const shown = currentTrip(), query = part.query ?? get().query, next = tidy(trips, query);
-    set({ ...part, trips: next, sel: Math.max(0, next.findIndex((x) => sameTrip(x, shown))) });
+  /** The same question with newer or more trips; keeps the shown one selected if it is still there. sel: where it is now, if you know. */
+  setTrips(trips: Trip[], part: Partial<Pick<SearchState, "cancelled" | "query" | "answers" | "walk">> = {}, sel?: number) {
+    const shown = currentTrip(), query = part.query ?? get().query;
+    // the same vehicles can be there twice, from two stops: first the very same trip, then one from the same stop
+    const at = [sel ?? -1, shown ? trips.indexOf(shown) : -1, trips.findIndex((x) => sameTrip(x, shown) && firstRide(x).from === firstRide(shown!).from), trips.findIndex((x) => sameTrip(x, shown))].find((i) => i >= 0) ?? 0;
+    set({ ...part, trips: tidy(trips, query), sel: at });
   },
   select: (sel: number) => set({ sel }),
   /** Newer times for this trip, wherever it is in the list. */

@@ -21,7 +21,7 @@ Everything in `web/src/features/trip/`. T = `TripScreen.test.tsx`, L = `logic.te
 | P223 | done `Timeline.tsx` ChanceRow; T |
 | P224 | done by React, same keys while it is the same trip; T |
 | P225 | changed because the shared clock beats every second, not every 15 s; `leave.ts`, `TripScreen.tsx` Leave; T |
-| P226 R1 | done `TripScreen.tsx`; T |
+| P226 R1 (start, back, reload also with the real engine) | done `TripScreen.tsx`; T |
 | P233 P234 R53 | done `share.ts`; L T. The share menu itself: device department |
 | P243 to P248 | done for the trip: `Timeline.module.css`, `TripScreen.module.css` |
 | P258 P261 P265 P269 | done by core and frame (`core/walk.ts`, `core/trip.ts`, `Screens.tsx`) |
@@ -31,13 +31,17 @@ Tests: `trip.test.js` parts about missed changes ported with the same cases; its
 ## Old bugs fixed
 - "Missed it?" in the running trip looked up the destination of the last *search*: after searching for something else it disappeared or could be wrong. Now it is the destination of that trip (`shown.ts` `useQueryOf`); T.
 - A split found during a live check could be written into a trip that was being replaced. The answers are now kept beside the trip (`splits.ts`); L.
+- A very long word in a walk, a direction or "wait on the side …" made the panel scroll sideways (320 px 142 px too wide, more with large text). Now it breaks (`Timeline.module.css`).
+- Large text: a long stop name became a column of single letters; it now gets its own line (`Timeline.module.css`, last rule).
 
 ## For others
 - live: `shareArrival(trip)` and `arrivalText(trip)` are exported; hand in the trip with the measured delay (R53).
 - ride: the engine asks for splits itself at "Start trip" (R29) and writes `leg.split`; the timeline prefers that.
 
 ## Needed from others
-- ride: after a reload on the live screen, `resume()` should put the running trips into `stores/search` as the old page did: the frame shows home instead of the plan when "back" finds no results there.
+- frame (`app/Screens.tsx`): the first opening of a trip shows the empty loading panel for about 0.35 s although its file is already there (`lazy()` suspends once, React keeps the fallback up for 0.3 s), so the times fly late. Render the loaded component directly once `next()` has finished; the same will happen with the live screen.
 
 ## Not checked
-- Large system text, a real phone, a real screen reader.
+- A real phone, a real screen reader, iPhone share sheet. Live-check messages (cancelled, late, new platform) after opening a trip: not seen in the page, that is ride's part.
+- Known and left as in the old page: a "does it split?" question that fails is not asked again until the page is reloaded (`api.split` can't tell "no" from "failed").
+- Checked by an independent checker: four small findings, two fixed (share text without a place name, one needless status request), the failed split above, and: a running trip on foot only is recognised by being the same object, as in the old page.

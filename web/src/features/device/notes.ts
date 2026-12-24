@@ -22,8 +22,10 @@ export async function switchNotes(): Promise<NoteState> {
   return "on";
 }
 
-/** You opened the app: it says it itself now. */
+/** You opened the app, or loaded it anew: it says it itself now. */
 const opened = () => { if (!document.hidden) void clearNotes(); };
+document.addEventListener("visibilitychange", opened);
+opened();
 
 export async function notify(kind: NoteKind, ride: string, text: string): Promise<boolean> {
   const key = `${kind}|${ride}|${text}`;
@@ -33,7 +35,6 @@ export async function notify(kind: NoteKind, ride: string, text: string): Promis
     const reg = await worker();
     if (!reg) throw new Error("no service worker");
     await reg.showNotification(text, { tag: `trainask-${kind}`, icon: "/icons/icon-192.png", badge: "/icons/favicon-32.png", data: { url: location.pathname + location.search } });
-    document.addEventListener("visibilitychange", opened);
     opened();                                    // you came back in this very moment
     return true;
   } catch { said.delete(key); return false; }    // not shown: it may be tried again
@@ -41,7 +42,6 @@ export async function notify(kind: NoteKind, ride: string, text: string): Promis
 
 export async function clearNotes(over = false): Promise<void> {
   if (over) said.clear();
-  document.removeEventListener("visibilitychange", opened);
   if (!supported()) return;
   const reg = await worker();
   try { (await reg?.getNotifications())?.forEach((n) => n.close()); } catch { /* old browser */ }

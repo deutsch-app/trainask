@@ -89,7 +89,7 @@ function ChangeCard({ change }: { change: ChangeView | null }) {
         <Cell big={`~${meters}`} unit="m">{t("al.way")}</Cell>
         {pace.floors > 0 && <Cell big={pace.floors}>{t(pace.floors === 1 ? "al.floor" : "al.floors")}</Cell>}
       </dl>
-      <p className={cx(css.pace, pace.i > 1 && css.hurry)} data-strip=""><Icon name={risk ? "alert" : pace.icon} size={22} /><span>{risk ? t("ms.atRisk", { line: ride.line }) : <><b>{t(`pace.${pace.key}`)}</b>{!track && `. ${t("al.checkSign")}`}</>}</span></p>
+      <p className={cx(css.pace, pace.i > 1 && css.hurry)} data-tip><Icon name={risk ? "alert" : pace.icon} size={22} /><span>{risk ? t("ms.atRisk", { line: ride.line }) : <><b>{t(`pace.${pace.key}`)}</b>{!track && `. ${t("al.checkSign")}`}</>}</span></p>
     </div>
   );
 }

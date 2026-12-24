@@ -5,7 +5,7 @@ import { setLang } from "../../core/i18n/index.ts";
 import { atNight } from "./style.ts";
 import { createTripMap } from "./tripMap.ts";
 
-let L: typeof import("leaflet"), size = { x: 800, y: 600 }, phone = false, strip = false, resized = () => {};
+let L: typeof import("leaflet"), size = { x: 800, y: 600 }, calm = true, phone = false, strip = false, resized = () => {};
 const DA: [number, number] = [49.87, 8.63], LA: [number, number] = [49.99, 8.66], FF: [number, number] = [50.1, 8.66];
 const re = (o = {}) => ride("re60", "RE60", 5, 25, { track: "3", fromPos: DA, toPos: FF, path: [DA, LA, FF], stops: [stop("Langen <b>", 15, LA)], ...o });
 const toStop = walk(5, 0, { fromPos: [49.86, 8.64], toPos: DA });
@@ -17,8 +17,8 @@ beforeAll(async () => {
   L = (await import("leaflet")).default;
 });
 beforeEach(() => {
-  size = { x: 800, y: 600 }; phone = strip = false;
-  vi.stubGlobal("matchMedia", (q: string) => ({ matches: q.includes("860") ? phone : true, addEventListener() {}, removeEventListener() {} })); // less motion: the map jumps
+  size = { x: 800, y: 600 }; calm = true; phone = strip = false;
+  vi.stubGlobal("matchMedia", (q: string) => ({ matches: q.includes("860") ? phone : calm, addEventListener() {}, removeEventListener() {} })); // less motion: the map jumps
   vi.stubGlobal("ResizeObserver", class { constructor(fn: () => void) { resized = fn; } observe() {} disconnect() {} });
 });
 const make = (onLeg = vi.fn()) => { const m = createTripMap(L, { onLeg, strip: () => strip }); document.body.append(m.el); return m; };
@@ -132,8 +132,20 @@ test("you and the goal: moves for a new goal or when you leave the picture, not 
   m.el.dispatchEvent(new Event("wheel"));
   expect(m.follow(DA, "a", 17)).toBe("stays");
   m.free();
+  expect(m.follow(FF, "b", 13)).toBe("moved");
+  m.el.querySelector<HTMLElement>(".leaflet-control-zoom-out")!.click();
+  expect(m.follow(DA, "a", 17)).toBe("stays");   // the zoom buttons count as well
+  m.free();
   expect(m.follow(DA, "a", 17)).toBe("moved");
   vi.useRealTimers();
+});
+
+test.each([[true, false], [false, true]])("less motion %s: the map flies %s", (less, flies) => {
+  calm = less;
+  const m = make(), fit = vi.spyOn(m.map, "fitBounds");
+  m.draw(trip([re()]), false);
+  m.fitRoute();
+  expect(fit.mock.calls[0]![1]).toMatchObject({ animate: flies });
 });
 
 test("asked for something in the middle of a zoom: done when it ends", () => {

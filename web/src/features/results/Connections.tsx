@@ -30,7 +30,7 @@ const REDRAW = 5 * 60_000; // the axis starts at "now": left open for long, it m
 let seen: { query: Query | null; keys: Set<string> } = { query: null, keys: new Set() };
 
 export function Connections() {
-  const t = useT(), lang = useLang(), { trips: stored, cancelled, here, walk, answers, query, sel } = useSearch(), moreTime = useSettings((s) => s.moreTime), later = useLater();
+  const t = useT(), lang = useLang(), { trips: stored, cancelled, here, walk, answers, query } = useSearch(), moreTime = useSettings((s) => s.moreTime), later = useLater();
   const graph = useRef<HTMLDivElement>(null), scale = useRef<HTMLDivElement>(null);
   useTick(() => `${Math.floor(now() / REDRAW)} ${axisOf(stored).live}`);
   const trips = inOrder(stored), axis = axisOf(trips), ticks = ticksOf(axis), rows = rowsOf(trips, cancelled);
@@ -42,7 +42,7 @@ export function Connections() {
   const enter = rows.map((x) => (known?.has(x.key) ? -1 : Math.min(n++, 8)));
   useEffect(() => { seen = { query, keys: new Set(rows.map((x) => x.key)) }; });
   useNow(graph, axis);
-  useCarry("results", "trip", () => [...(graph.current?.querySelectorAll(`[data-i="${sel}"] [data-time]`) ?? [])], () => [scale.current]);
+  useCarry("results", "trip", () => [...(graph.current?.querySelectorAll(`[data-i="${useSearch.getState().sel}"] [data-time]`) ?? [])], () => [scale.current]);
   useEffect(() => () => tellStation(null), []);
 
   const answer = answers?.[lang], tricky = query?.arriveBy || isCancelled(trips[0]!);
@@ -69,7 +69,7 @@ export function Connections() {
                 onOpen={() => { search.select(stored.indexOf(x.trip)); show("trip"); }} />))}
         </ol>
       </div>
-      {!none && <Button wide className={css.more} disabled={later.busy} onClick={() => { void loadLater(); }}>{t("results.later")}</Button>}
+      {!none && <Button wide className={css.more} aria-disabled={later.busy === query} onClick={() => { void loadLater(); }}>{t("results.later")}</Button>}
     </>
   );
 }

@@ -13,7 +13,7 @@ import { putStop, type Tapped } from "./phrase.ts";
 /** read: "Did you mean NAME?"  go: the destination is there, search now or type on */
 export type Row = { is: "read"; name: string } | { is: "go" };
 export interface Box {
-  /** null: nothing typed yet on this page. Then it shows the question a reload brought back. */
+  /** null: the box was not on screen yet. Then it starts with the question a reload brought back. */
   text: string | null;
   tapped: Tapped;
   /** the server's last answer, and the text it was for */
@@ -31,7 +31,7 @@ export const boxText = (s: Box = get()): string => s.text ?? useSearch.getState(
 
 // ---- the places light up, misspelled ones too ----
 const WAIT = 300;
-let timer: ReturnType<typeof setTimeout> | undefined;
+let timer: ReturnType<typeof setTimeout> | undefined, typing = true; // typing: "Did you mean …" is still of use, nothing was asked yet
 
 /** What still stands at the same place keeps its light while you type on. */
 export function lightsIn(text: string, spots: Box["spots"]): [number, number][] {
@@ -53,10 +53,11 @@ function findPlaces(): void {
     return;
   }
   if (text.trim().length < 3 || text.length > 200) return;
+  typing = true;
   timer = setTimeout(async () => {
     const { pos } = useMe.getState(), found = await api.spots({ text, ...pos });
-    if (!found || boxText() !== text) return;
-    set({ spots: { ...found, text }, ...(found.read ? { row: { is: "read", name: found.read } } : {}) });
+    if (!found || boxText().trimEnd() !== text.trimEnd()) return;
+    set({ spots: { ...found, text }, ...(found.read && typing ? { row: { is: "read", name: found.read } } : {}) });
   }, WAIT);
 }
 
@@ -68,14 +69,17 @@ export function typeText(text: string): void {
 }
 /** Put there by something else: an example, a recent trip, your voice. */
 export function putText(text: string): void {
-  clearTimeout(timer);
+  if (text.trimEnd() !== boxText().trimEnd()) clearTimeout(timer); // the same question: its places may still light up
   if (text !== get().text) set({ text, row: null });
 }
 export function clearBox(): void {
   clearTimeout(timer);
   set({ text: "", tapped: {}, row: null });
 }
-export const hideRow = (): void => { clearTimeout(timer); set({ row: null }); };
+/** The question is asked: no more row under it. */
+export const hideRow = (): void => { typing = false; set({ row: null }); };
+/** The box is on screen: from now on it has a text of its own. */
+export const startBox = (): void => { if (get().text === null) set({ text: boxText() }); };
 
 /** The question goes on: a space after the name, for "tomorrow at 8". */
 function typeOn(text: string, ready: boolean): void {

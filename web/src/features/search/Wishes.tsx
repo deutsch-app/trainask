@@ -7,7 +7,7 @@ import { storage } from "../../core/storage.ts";
 import { Chip } from "../../ui/Button.tsx";
 import { useMyRoute } from "../../ui/myRoute.ts";
 import { useT } from "../../ui/T.tsx";
-import { ask } from "./ask.ts";
+import { askBox } from "./ask.ts";
 import css from "./Wishes.module.css";
 
 const TICKET = "D-Ticket"; // the same in both languages
@@ -37,5 +37,5 @@ export function WishesOn({ onOpen }: { onOpen: () => void }) {
 export function Examples() {
   const t = useT(), route = useMyRoute((s) => s.route);
   if (route || storage.get("recent").length) return null;
-  return <div className={css.examples}>{(["ex.1", "ex.2", "ex.3"] as const).map((key) => <Chip key={key} onClick={() => void ask(t(key))}>{t(key)}</Chip>)}</div>;
+  return <div className={css.examples}>{(["ex.1", "ex.2", "ex.3"] as const).map((key) => <Chip key={key} onClick={() => askBox(t(key))}>{t(key)}</Chip>)}</div>;
 }

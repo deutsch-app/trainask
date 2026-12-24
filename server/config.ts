@@ -11,7 +11,7 @@ type Env = Record<string, string | undefined>;
 /** KEY=value lines; spaces around the value and quotes don't belong to it. */
 export function parseEnv(text: string): Record<string, string> {
   const out: Record<string, string> = {};
-  for (const line of text.split("\n")) {
+  for (const line of text.split(/\r?\n/)) {
     const m = line.match(/^\s*([A-Z_]+)\s*=(.*)$/);
     if (m) out[m[1]] = m[2].trim().replace(/^["']|["']$/g, "");
   }

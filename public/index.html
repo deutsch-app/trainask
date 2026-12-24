@@ -22,6 +22,7 @@
 <link rel="stylesheet" href="/css/app.css">
 <link rel="stylesheet" href="/css/station.css">
 <link rel="stylesheet" href="/css/live.css">
+<link rel="stylesheet" href="/css/home.css">
 </head>
 <body data-view="home">
 <!-- Four screens (js/views.js): home, results, trip, live. On phones they are stacked with the map as a strip;
@@ -40,6 +41,7 @@
 <div class="mapcol" id="mapcol">
   <div id="map" role="region" data-i18n-aria="map.aria"></div>
   <button type="button" class="mapopen" id="mapopen" data-i18n-aria="map.open"></button>
+  <div class="mapbar"><button type="button" class="round" data-back data-i18n-aria="back"><i data-icon="back"></i></button><button type="button" class="round" id="t-share2" data-i18n-aria="share"><i data-icon="share"></i></button></div><!-- trip screen on phones -->
   <button type="button" class="round mapclose" id="mapclose" data-i18n-aria="map.close"><i data-icon="x"></i></button>
 </div>
 
@@ -61,8 +63,9 @@
         <button type="button" class="round" id="mic" data-i18n-aria="q.mic" hidden><i data-icon="mic"></i></button>
         <button class="round go" id="go" data-i18n-aria="q.go"><i data-icon="go"></i></button>
       </form>
-      <div class="locrow"><div id="loc"><i></i><span data-i18n="sense.searching"></span></div><button type="button" class="link" id="h-wished" hidden></button></div>
+      <div class="locrow"><button type="button" id="loc"><i></i><span data-i18n="sense.searching"></span></button><button type="button" class="link" id="h-wished" hidden></button></div>
       <div class="more">
+        <ul class="hits" id="q-hits" role="listbox" data-i18n-aria="hs.label" hidden></ul><p class="sr" id="q-say" role="status"></p>
         <div class="chips wishes">
           <button type="button" class="chip tg" data-prefer="fastest" aria-pressed="false" data-i18n="tg.fastest"></button>
           <button type="button" class="chip tg" data-prefer="fewest_changes" aria-pressed="false" data-i18n="tg.fewest"></button>
@@ -80,6 +83,8 @@
     </div>
     </div>
 
+    <section class="route" id="h-route" aria-labelledby="h-routet" hidden></section><!-- js/route.js -->
+
     <!-- the station (js/station.js); on computers it moves to #stage on the right -->
     <div id="h-station"><section class="station" id="station" data-i18n-aria="st.title"></section></div>
     <!-- js/about.js -->
@@ -95,12 +100,14 @@
 
   <section class="view" id="v-results" tabindex="-1" data-i18n-aria="results.title" hidden>
     <header class="bar"><button type="button" class="round" data-back data-i18n-aria="back"><i data-icon="back"></i></button><div id="r-head"></div></header>
-    <div id="loading" hidden><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>
+    <div id="loading" hidden><div class="skel ld"><p id="ld-say" role="status"></p><span class="rail" aria-hidden="true"><span class="tr k-train"><b></b><i></i><i></i></span></span></div><div class="skel"></div><div class="skel"></div></div>
     <p id="err" role="alert"></p>
+    <button type="button" class="btn main wide" id="r-retry" hidden></button>
+    <section class="startq" id="r-start" aria-labelledby="r-startt" hidden></section><!-- js/start.js -->
     <div class="aihint" id="r-ai" hidden><p id="r-aitext"></p><button type="button" class="btn wide" id="r-aikey"></button></div>
     <div id="r-body" hidden>
       <p class="answer" id="r-answer"></p>
-      <h2 id="r-day"></h2>
+      <div class="r-dayrow"><h2 id="r-day"></h2><button type="button" class="link" id="r-pin" aria-pressed="false" hidden></button></div>
       <div class="graph"><div class="axis" id="r-axis" aria-hidden="true"></div>
       <ol class="cons" id="r-list" data-i18n-aria="results.title"></ol></div>
       <button type="button" class="btn wide" id="r-later" data-i18n="results.later"></button>
@@ -111,7 +118,7 @@
     <header class="bar"><button type="button" class="round" data-back data-i18n-aria="back"><i data-icon="back"></i></button><div id="t-head"></div>
       <button type="button" class="round" id="t-share" data-i18n-aria="share"><i data-icon="share"></i></button></header>
     <div id="t-list"></div>
-    <div class="cta"><button type="button" class="btn main wide" id="t-start"><i data-icon="play" data-size="20"></i><span></span></button></div>
+    <div class="cta"><p id="t-leave" hidden></p><button type="button" class="btn main wide" id="t-start"><i data-icon="play" data-size="20"></i><span></span></button></div>
   </section>
 
   <section class="view" id="v-live" hidden>
@@ -121,11 +128,15 @@
     <div class="next" id="l-next"></div>
     <div class="row2"><button type="button" class="btn" id="l-other"><i data-icon="swap" data-size="20"></i><span data-i18n="live.other"></span></button>
       <button type="button" class="btn" id="l-share"><i data-icon="share" data-size="20"></i><span data-i18n="share"></span></button></div>
+    <button type="button" class="btn wide" id="l-map" hidden><i data-icon="map" data-size="20"></i><span data-i18n="lt.map"></span></button>
     <section class="alarm" id="l-alarm"></section>
     <details class="whole"><summary data-i18n="live.whole"></summary><div id="l-list"></div></details>
     <button type="button" class="btn quiet wide" id="l-end" data-i18n="live.end"></button>
   </section>
 </main>
+
+<!-- live, phones: the three things you need with one thumb (js/ride.js) -->
+<nav class="thumb" id="l-thumb" data-i18n-aria="lt.bar"><button type="button" id="lt-wake" aria-pressed="false"><i data-icon="bell" data-size="22"></i><span data-i18n="lt.wake"></span></button><button type="button" id="lt-share"><i data-icon="share" data-size="22"></i><span data-i18n="lt.share"></span></button><button type="button" id="lt-help"><i data-icon="help" data-size="22"></i><span data-i18n="lt.help"></span></button></nav>
 
 <div class="stage" id="stage"></div>
 </div>

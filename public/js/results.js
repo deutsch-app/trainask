@@ -1,31 +1,51 @@
 // The list of connections as a train graph: all rows share one time axis, so you see which one leaves first, takes
 // longest and waits most before you read a number. Cancelled ones come last and crossed out.
 
-import { $, esc, hm, dur, mins, dayLabel, changesText, short, lateLook, towards } from "./util.js";
+import { $, esc, hm, dur, mins, dayLabel, changesText, short, lateLook, towards, notChecked } from "./util.js";
 import { now } from "./clock.js";
-import { isWalk, lineBadge, lateBy, sign, tripKey, colorOf } from "./transport.js";
+import { isWalk, lineBadge, lateBy, sign, tripKey, colorOf, previousRide } from "./transport.js";
 import { t, locale } from "./i18n.js";
 import { icon } from "./icons.js";
 import { state } from "./state.js";
 import { refreshServer } from "./api.js";
 import { getView, onView } from "./views.js";
+import { toast } from "./dialog.js";
 
 let onPick = () => {}, onAgain = () => {};
 
 export const firstRide = (trip) => trip.legs.find((l) => !isWalk(l)) || trip.legs[0];
 export const isCancelled = (trip) => !!trip.cancelled || trip.legs.some((l) => l.cancelled && !isWalk(l));
 
-/**
- * When to go: "go in 6 min" / "now" / "tight, 2 min walk" (you should have left already) / "departed" (the train really
- * has left, by its live time) / "" when it's hours away (the clock time says it better).
- */
-export function countdown(trip) {
+/** When to go: { is: "in" (n minutes) | "now" | "tight" (you should have left already, n minutes' walk) | "departed" (by its live time) | "later" (over an hour away) } */
+export function leaving(trip) {
   const left = (iso) => (Date.parse(iso) - now()) / 60000, first = firstRide(trip), dep = left(first.dep);
-  if (dep < 0) return isWalk(first) ? t("cd.now") : t("cd.departed");
+  if (dep < 0) return { is: isWalk(first) ? "now" : "departed" };
   const walk = trip.legs.slice(0, trip.legs.indexOf(first)).reduce((sum, l) => sum + l.minutes, 0);
-  if (dep < walk) return t("cd.tight", { n: walk });
+  if (dep < walk) return { is: "tight", n: walk };
   const m = Math.floor(dep - walk);
-  return m === 0 ? t("cd.now") : m < 60 ? t("cd.in", { n: m }) : "";
+  return m === 0 ? { is: "now" } : m < 60 ? { is: "in", n: m } : { is: "later" };
+}
+/** "go in 6 min" / "now" / "tight, 2 min walk" / "departed" / "" when it's hours away. */
+export function countdown(trip) {
+  const { is, n } = leaving(trip);
+  return is === "later" ? "" : t(`cd.${is}`, { n });
+}
+/** The same, and the clock time when it's hours away. day: a time on the day that is already written above (otherwise today). */
+export function leaveText(trip, day = now()) {
+  const soonText = countdown(trip), label = dayLabel(trip.start);
+  if (soonText) return soonText;
+  return label && label !== dayLabel(day) ? t("cd.atDay", { day: label, time: hm(trip.start) }) : t("cd.at", { time: hm(trip.start) });
+}
+/** The longest wait between two rides, from 45 minutes on: { minutes, at }. */
+export function longWait(trip) {
+  let best = null;
+  trip.legs.forEach((l, li) => {
+    const before = previousRide(trip.legs, li);
+    if (isWalk(l) || before < 0) return;
+    const minutes = mins(trip.legs[before].arr, l.dep) - trip.legs.slice(before + 1, li).reduce((sum, w) => sum + w.minutes, 0);
+    if (minutes >= 45 && minutes > (best?.minutes || 0)) best = { minutes, at: l.from };
+  });
+  return best;
 }
 const soon = (trip) => { const d = (Date.parse(trip.start) - now()) / 60000; return d <= 5 && Date.parse(firstRide(trip).dep) >= now(); };
 /** A clock time (HTML): a minute or two late is a small "+1"; from 3 minutes on the time is red, the planned one struck through. */
@@ -83,7 +103,7 @@ function setAxis() {
   const all = Math.max(5 * MIN, last - from);
   axis = { from: from - all * 0.035, to: last, live };
 }
-/** The clock times above the list, with a fine line down through all rows. */
+/** The clock times above the list. Every ribbon has fine lines at the same times (--ticks). */
 function scale() {
   const minutes = (axis.to - axis.from) / MIN, step = STEPS.find((x) => minutes / x <= 4.5) || 1440;
   const [h, m] = hm(new Date(axis.from).toISOString()).split(":").map(Number); // round times on a German clock, not in UTC
@@ -91,6 +111,7 @@ function scale() {
   for (let t0 = Math.floor(axis.from / MIN) * MIN + (step - ((h * 60 + m) % step)) * MIN; t0 < axis.to; t0 += step * MIN) {
     if (at(t0) > 5 && at(t0) < 93 && !(axis.live && Math.abs(at(t0) - at(now())) < 13)) ticks.push(t0);
   }
+  $("r-list").style.setProperty("--ticks", `linear-gradient(90deg,transparent 0${ticks.map((x) => { const p = `${at(x).toFixed(2)}%`; return `,transparent calc(${p} - .5px),rgb(255 255 255/.22) calc(${p} - .5px) calc(${p} + .5px),transparent calc(${p} + .5px)`; }).join("")},transparent 100%)`);
   $("r-axis").innerHTML = ticks.map((x) => `<i style="transform:translateX(${at(x).toFixed(2)}%)"><span>${hm(new Date(x).toISOString())}</span></i>`).join("")
     + (axis.live ? `<i class="now" style="transform:translateX(${at(now()).toFixed(2)}%)"><span>${esc(t("rs.now"))}</span></i>` : "");
   mark();
@@ -119,20 +140,25 @@ function ribbon(trip) {
   return `<span class="rib" aria-hidden="true"><span>${piece(Date.parse(trip.start), Date.parse(trip.end), "way")}${tight}${rides.map((l) => piece(Date.parse(l.dep), Date.parse(l.arr), l.cancelled ? "ride out" : "ride", colorOf(l.mode))).join("")}</span></span>`;
 }
 
+const cd = (trip) => { const { is } = leaving(trip); return `cd${is === "later" ? " later" : soon(trip) ? " soon" : ""}`; };
+const cdText = (trip) => leaveText(trip, firstRide(state.trips[0]).dep);
+/** The first one you can still take. */
+const firstOpen = () => state.trips.findIndex((x) => !isCancelled(x) && leaving(x).is !== "departed");
+
 function row(trip, i, cls) {
   const first = firstRide(trip), off = isCancelled(trip), late = off ? 0 : lateBy(first), look = lateLook(late);
   const lines = trip.legs.filter((l) => !isWalk(l)).map((l) => `<span class="${l.cancelled ? "gone" : ""}">${lineBadge(l)}</span>`).join("");
   const why = off ? trip.legs.find((l) => l.cancelled && !isWalk(l)) : null;
   const note = off ? "" : look === "late" ? `<em><s class="was">${hm(first.depPlanned)}</s> <span class="late">+${late}</span></em>` : look === "few" ? `<em class="few">+${late}</em>`
     : first.realTime && trip.checked !== false ? `<em class="ontime">${t("ontime")}</em>` : "";
-  const tags = off ? "" : tagsOf(trip, state.trips);
-  return `<li class="${cls}"><button type="button" class="con${off ? " off" : ""}" data-i="${i}">
+  const tags = off ? "" : tagsOf(trip, state.trips), wait = off ? null : longWait(trip);
+  return `<li class="${cls}"><button type="button" class="con${off ? " off" : i === firstOpen() ? " first" : ""}" data-i="${i}">
     <span class="c-top"><span class="c-dep"><span class="sr">${esc(t("rs.dep"))} </span><b${look === "late" ? ' class="late"' : ""}>${hm(off ? first.depPlanned || first.dep : first.dep)}</b>${note}</span><span class="c-arr"><span class="sr">${esc(t("arr"))} </span><b>${hm(trip.end)}</b></span></span>
     ${ribbon(trip)}
     <span class="c-low"><span class="con-lines">${lines || `${icon("walk", 20)} ${t("kind.walk")}`}</span>${off
       ? `<strong class="gonetag">${icon("alert", 18)}${esc(why ? t("live.cancelled", { line: why.line }) : t("cancelled"))}</strong>`
-      : `<span class="c-facts"><span>${dur(trip.minutes)}</span> <span>${changesText(trip.transfers)}</span></span>${sign(first)}${tags}<span class="cd${soon(trip) ? " soon" : ""}" data-cd="${i}">${countdown(trip)}</span>`}</span>
-    ${trip.checked === false ? `<small class="unchecked">${t("unchecked")}</small>` : ""}
+      : `<span class="c-facts"><span>${dur(trip.minutes)}</span> <span>${changesText(trip.transfers)}</span></span>${sign(first)}${tags}<span class="c-foot">${notChecked(trip) ? `<small>${t("unchecked")}</small>` : ""}<span class="${cd(trip)}" data-cd="${i}">${esc(cdText(trip))}</span></span>`}</span>
+    ${wait ? `<small class="c-wait">${icon("clock", 18)}${esc(t("rs.wait", { time: dur(wait.minutes), stop: short(wait.at).replace(/,? (Bahnhof|Bf)$/, "") }))}</small>` : ""}
   </button></li>`;
 }
 
@@ -141,14 +167,15 @@ function renderHead() {
   const u = state.lastUnderstood;
   $("r-head").innerHTML = u ? "" : `<button type="button" class="asked" id="r-edit" aria-label="${esc(`${state.lastText}. ${t("edit")}`)}"><span><b>${esc(state.lastText)}</b></span>${icon("edit", 20)}</button>`; // not understood: the question as you wrote it
   if (!u) return;
-  const name = (p) => (!p ? "…" : p.kind === "gps" ? t("loc.yours") : short(p.name));
+  const name = (p) => (!p ? "?" : p.kind === "gps" ? t("loc.yours") : short(p.name));
   const when = u.time
     ? `${t(u.arriveBy ? "und.arriveBy" : "und.leaveAt")} ${new Date(u.time).toLocaleString(locale(), { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" })}`
     : t("und.now");
-  const wishes = [when, u.prefer === "fastest" && t("tg.fastest"), u.prefer === "fewest_changes" && t("tg.fewest"), u.dticket && "Deutschlandticket"].filter(Boolean).join(" · ");
+  const wishes = [when, u.prefer === "fastest" && t("tg.fastest"), u.prefer === "fewest_changes" && t("tg.fewest"), u.prefer === "no_highspeed" && t("und.regional"), u.dticket && "Deutschlandticket"].filter(Boolean).join(" · ");
   const alts = [["fromPick", u.from], ["toPick", u.to]].filter(([, p]) => p?.options?.length && !state.picks[p === u.from ? "fromPick" : "toPick"]);
   $("r-head").innerHTML = `<button type="button" class="asked" id="r-edit" aria-label="${esc(`${name(u.from)} – ${name(u.to)}, ${wishes}. ${t("edit")}`)}">
       <span><span class="a-way"><b>${esc(name(u.from))}</b>${icon("go", 18)}<b>${esc(name(u.to))}</b></span><small>${esc(wishes)}</small></span>${icon("edit", 20)}</button>
+    ${(u.ignored || []).filter((x) => ["via", "last", "back"].includes(x)).map((x) => `<p class="ignored">${esc(t(`ig.${x}`))}</p>`).join("")}
     ${alts.length ? `<details class="mean"><summary>${t("und.wrong")}</summary>${alts.map(([key, p]) => `<p>${t("und.insteadOf", { name: esc(p.name) })}</p>
       <div class="chips">${p.options.map((o, i) => `<button type="button" class="chip" data-mean="${key}" data-n="${i}">${esc(o.name)}</button>`).join("")}</div>`).join("")}</details>` : ""}`;
 }
@@ -160,30 +187,37 @@ export function renderResults(answer) {
   $("r-answer").textContent = answer || "";
   $("r-answer").hidden = !answer || !tricky;
   $("r-day").textContent = day ? day[0].toUpperCase() + day.slice(1) : "";
+  $("r-walk").hidden = !state.walk;
+  if (state.walk) $("r-walk").innerHTML = `${icon("walk", 20)}<span>${esc(t("rs.walk", { n: state.walk }))}</span>`;
   setAxis();
   scale();
   $("r-list").innerHTML = rows();
-  $("r-later").hidden = !state.trips.length || !!state.lastQuery?.arriveBy;
+  $("r-later").hidden = !state.trips.length || !!state.lastQuery?.arriveBy || state.lastQuery === lastPage;
 }
+let lastPage = null; // the search that has nothing later any more
 
 /** "Later connections": the same trip, planned from after the last one shown. */
 async function later() {
   const b = $("r-later"), last = state.trips.filter((x) => x.vsTarget == null).map((x) => x.start).sort().pop();
-  if (!last || !state.lastQuery) return;
+  const query = state.lastQuery, shown = state.trips;
+  if (!last || !query) return;
   b.disabled = true;
   try {
-    const { trips } = await refreshServer({ ...state.lastQuery, time: new Date(Date.parse(last) + 60000).toISOString(), arriveBy: false });
+    const { trips } = await refreshServer({ ...query, time: new Date(Date.parse(last) + 60000).toISOString(), arriveBy: false });
+    if (state.lastQuery !== query || state.trips !== shown) return; // you searched for something else meanwhile
     const key = (x) => x.start + x.end + x.legs.map((l) => l.line).join();
     const seen = new Set(state.trips.map(key));
-    const all = [...state.trips, ...trips.filter((x) => !seen.has(key(x)))];
+    const more = trips.filter((x) => !seen.has(key(x))), all = [...state.trips, ...more];
+    if (!more.length) { lastPage = query; b.hidden = true; return; }
     state.trips = [...all.filter((x) => !isCancelled(x)), ...all.filter(isCancelled)];
     renderResults($("r-answer").textContent);
-  } catch { /* the list stays as it is */ } finally { b.disabled = false; }
+  } catch (e) { if (state.lastQuery === query) toast(e.offline ? e.message : t("rs.laterFail"), "warn"); } finally { b.disabled = false; }
 }
 
 /** onPickTrip(i): a connection was tapped. askAgain(): search again with the corrected place. */
 export function initResults(onPickTrip, askAgain, edit) {
   onPick = onPickTrip; onAgain = askAgain;
+  $("r-list").parentElement.insertAdjacentHTML("beforebegin", '<p class="walkline" id="r-walk" hidden></p>');
   $("r-list").addEventListener("click", (e) => { const b = e.target.closest(".con"); if (b) onPick(+b.dataset.i); });
   $("r-list").addEventListener("animationend", (e) => { const li = e.target.closest("li"); if (e.animationName === "rib" || !li.querySelector(".rib")) li.classList.remove("in"); });
   // tell the station view which departure you're looking at
@@ -211,8 +245,10 @@ export function initResults(onPickTrip, askAgain, edit) {
     if (getView() !== "results") return;
     document.querySelectorAll("[data-cd]").forEach((el) => {
       const trip = state.trips[+el.dataset.cd];
-      if (trip) { el.textContent = countdown(trip); el.classList.toggle("soon", soon(trip)); }
+      if (trip) { el.textContent = cdText(trip); el.className = cd(trip); }
     });
+    const first = firstOpen();
+    document.querySelectorAll("#r-list .con").forEach((el) => el.classList.toggle("first", +el.dataset.i === first));
     mark();
   }, 10000);
 }

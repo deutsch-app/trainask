@@ -33,9 +33,9 @@ export function createAlerts() {
       if (next >= 0 && legs[next] && where.state !== "done") {
         const leg = legs[next], id = idOf(leg), track = trackText(leg.track), was = tracks[id];
         if (track) {
-          if (moved?.id === id && moved.from === track) moved = null; // back to where you still stand: nothing to do
+          if (moved?.id === id && moved.at === track) moved = null; // back to where you still stand: nothing to do
           else if (was && was !== track && (!riding || fired[`ready|${idOf(legs[li])}`])) { // on the way there it's just the platform; once you were told, it's news
-            moved = { id, from: moved?.id === id ? moved.from : was, to: track };
+            moved = { id, at: moved?.id === id ? moved.at : was, from: was, to: track }; // at: where you stood when it first moved. from: what you were told last
             events.push({ kind: "track", id, li: next, from: was, to: track });
           }
           tracks[id] = track;
@@ -45,8 +45,8 @@ export function createAlerts() {
 
       // ---- your stop ----
       let stage = "";
-      if (riding && !(where.offRoute && where.stopsLeft === 0)) {
-        const leg = legs[li], id = idOf(leg), lead = leadTimes(leg, fresh), last = where.stopsLeft === 1;
+      if (riding && !where.far && !(where.offRoute && where.stopsLeft === 0)) {
+        const leg = legs[li], id = idOf(leg), lead = leadTimes(leg, fresh), last = where.stopsLeft === 1 && where.clear !== false; // not while it rolls into the stop before yours
         const sched = (Date.parse(leg.arr) - now) / SEC;
         const gps = last && fresh && metersLeft != null && speed > 5 ? metersLeft / speed : null; // no more stops: distance and speed know best
         const eta = gps ?? sched;

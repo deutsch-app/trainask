@@ -1,9 +1,11 @@
-// The search area: example questions, the Fastest / Fewest changes / Deutschlandticket buttons, and voice input.
+// The search area: stations while you type, example questions, the Fastest / Fewest changes / Deutschlandticket buttons, and voice input.
 
-import { $, esc, storage } from "./util.js";
+import { $, esc, short, storage } from "./util.js";
 import { state } from "./state.js";
 import { t, getLang } from "./i18n.js";
 import { onView } from "./views.js";
+import { toast } from "./dialog.js";
+import { suggestions, partOf, putStop, validPicks } from "./suggest.js";
 
 const EXAMPLES = ["ex.1", "ex.2", "ex.3"]; // text keys
 
@@ -57,6 +59,28 @@ export function fitQuestion() {
   q.style.height = `${q.scrollHeight}px`;
 }
 
+// ---- stations while you type ----
+let picks = {}, list = null; // the stations you tapped: { fromPick, toPick }
+/** A station was tapped: its name goes where you were typing. As soon as the destination is there, the search starts. */
+function takeStop(stop, ask) {
+  const q = $("q"), name = short(stop.name), done = putStop(q.value, name);
+  if (!done) return;
+  picks[`${done.role}Pick`] = stop.lat == null ? null : { name, place: `${stop.lat},${stop.lon}`, kind: "station" }; // the built-in big stations are found by their name
+  q.value = done.text;
+  list.shut();
+  fitQuestion();
+  if (done.ready) { q.blur(); ask(validPicks(picks, q.value)); } else { q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
+}
+function initStops(ask) {
+  list = suggestions($("q"), $("q-hits"), {
+    say: $("q-say"), pick: (stop) => takeStop(stop, ask), near: () => state.pos,
+    text: () => partOf($("q").value)?.part ?? null, most: () => (innerHeight < 700 ? 3 : 4),
+    drawn: (n) => $("finder").classList.toggle("typing", n > 0),
+  });
+  $("q").setAttribute("aria-controls", "q-hits");
+  onView((v) => { if (v !== "home") list.shut(); });
+}
+
 /** Speak your question (Chrome, Edge, Safari). The button only shows where the browser supports it. */
 function initVoice(ask) {
   const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -64,13 +88,17 @@ function initVoice(ask) {
   const mic = $("mic");
   mic.hidden = false;
   let rec = null;
+  const over = () => { mic.classList.remove("on"); mic.setAttribute("aria-pressed", false); rec = null; };
+  over();
   mic.addEventListener("click", () => {
     if (rec) { rec.stop(); return; }
+    list.shut();
     rec = new Recognition();
     rec.lang = getLang() === "de" ? "de-DE" : "en-US"; // listen in the page's language
     rec.interimResults = true;
     rec.continuous = true; // don't stop at the first short pause
     mic.classList.add("on");
+    mic.setAttribute("aria-pressed", true);
     // Search only after ~2.5 s of silence (or when the mic is tapped again), not at the first pause.
     let quiet = null, heard = false;
     const me = rec;
@@ -83,20 +111,25 @@ function initVoice(ask) {
     };
     rec.onend = () => {
       clearTimeout(quiet);
-      mic.classList.remove("on");
-      rec = null;
+      if (rec !== me) return;
+      over();
       if (heard && $("q").value.trim()) ask();
     };
-    rec.onerror = () => { heard = false; };
-    rec.start();
+    rec.onerror = (e) => { // it always says why; silence and "I tapped it off" are no trouble
+      heard = false;
+      if (rec === me) over();
+      if (/not-allowed/.test(e.error)) toast(t("mic.blocked"), "warn"); // also "service-not-allowed"
+      else if (!["no-speech", "aborted"].includes(e.error)) toast(t("mic.none"), "warn");
+    };
+    try { rec.start(); } catch { over(); toast(t("mic.none"), "warn"); }
   });
 }
 
 /**
- * @param {Function} ask       new search with the text in the box
+ * @param {Function} ask  (picks): new search with the text in the box and the stations tapped for it
  */
 export function initSearch(ask) {
-  $("f").addEventListener("submit", (e) => { e.preventDefault(); $("q").blur(); ask(); });
+  $("f").addEventListener("submit", (e) => { e.preventDefault(); $("q").blur(); list.shut(); ask(validPicks(picks, $("q").value)); });
   // The box grows with the text so the whole question stays visible; Enter searches, Shift+Enter is a new line.
   const q = $("q");
   q.addEventListener("input", fitQuestion);
@@ -104,7 +137,8 @@ export function initSearch(ask) {
   onView((v) => { if (v === "home") fitQuestion(); });
   document.fonts?.ready.then(fitQuestion); // the web font changes the text width
   // ✕ empties the box so you can type a new place right away.
-  $("clearq").addEventListener("click", () => { q.value = ""; fitQuestion(); q.focus(); });
+  $("clearq").addEventListener("click", () => { q.value = ""; picks = {}; list.shut(); fitQuestion(); q.focus(); });
+  initStops(ask);                                  // before the Enter key below: a chosen row takes it first
   q.addEventListener("keydown", (e) => {
     if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); $("f").requestSubmit(); }
   });

@@ -5,6 +5,10 @@
 //
 // A value can be a string with {placeholders} or a function (for plurals).
 
+import home from "./text-home.js";
+import trip from "./text-trip.js";
+import live from "./text-live.js";
+
 const LANGS = ["de", "en"];
 /** Picks the first text for 1, the second for any other number; {placeholders} work in both. */
 const plural = (one, many) => ({ n }) => (Number(n) === 1 ? one : many);
@@ -856,6 +860,7 @@ const TEXT = {
     "und.leaveAt": "Leave at",
   },
 };
+for (const more of [home, trip, live]) for (const lang of LANGS) Object.assign(TEXT[lang], more[lang]); // newer texts, one file per part of the app
 
 function load() {
   try {

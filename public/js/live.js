@@ -3,13 +3,14 @@
 
 import { metersBetween, hm, mins } from "./util.js";
 import { t } from "./i18n.js";
-import { isWalk, lateBy, tripKey, previousRide, stopWord } from "./transport.js";
+import { isWalk, lateBy, tripKey, previousRide, stopWordInline } from "./transport.js";
 import { state, currentTrip, liveTrip } from "./state.js";
 import { statusServer, refreshServer } from "./api.js";
 import { changePace, walkSpeed } from "./pace.js";
 import { cancelText } from "./journey.js";
 import { isCancelled, firstRide } from "./results.js";
 import { toast } from "./dialog.js";
+import { notesOn } from "./notify.js";
 import { now } from "./clock.js";
 
 const EVERY = 30_000;
@@ -37,7 +38,8 @@ export function startLive() {
   stopLive();
   lastCheck = 0;          // nothing is "checked" before the first answer
   failed = noData = false;
-  timer = setInterval(() => { if (!document.hidden) check(); }, EVERY);
+  let looks = 0; // app in the background: nobody looks, unless you asked to be told about a new platform. Then every minute
+  timer = setInterval(() => { if (!document.hidden || (notesOn() && ++looks % 2)) check(); }, EVERY);
   check();
   loadLast();
 }
@@ -66,7 +68,7 @@ function whatChanged(before, after, from) {
     if (li > from || Date.parse(leg.dep) > now()) {
       if (late >= old + 2) messages.push(["warn", t("live.late", { line: leg.line, n: late, time: hm(leg.dep) })]);
       else if (old >= 2 && late === 0) messages.push(["good", t("live.ontime", { line: leg.line })]);
-      if (leg.track && was.track && was.track !== leg.track) messages.push(["bad", t("live.track", { line: leg.line, word: stopWord(leg), track: leg.track, was: was.track })]);
+      if (leg.track && was.track && was.track !== leg.track) messages.push(["bad", t("live.track", { line: leg.line, word: stopWordInline(leg), track: leg.track, was: was.track })]);
     }
     const pace = changePace(after.legs, li), oldPace = changePace(before.legs, li);
     if (pace?.i === 4 && oldPace && oldPace.i < 4) messages.push(["bad", t("live.missed", { line: leg.line }), "board"]);
@@ -166,7 +168,6 @@ export async function check({ shown = false } = {}) {
       for (const s of new Set([state, state.run])) if (s?.trips[sel] === trip) s.trips[sel] = fresh;
       if (messages.length && (mine || fresh === currentTrip())) toast(messages.map((m) => m[1]).join(" "), messages[0][0]);
     }
-    if (state.live && brokenRide(liveTrip()) >= 0 && !state.alt) loadAlternatives();
   } catch { if (mine) failed = true; } finally { busy.delete(trip); onChange(); }
 }
 
@@ -187,9 +188,9 @@ export async function loadAlternatives() {
   const base = { ...state.run.lastQuery };
   let head = [], from, time = now();
   // nothing new found: a later connection you were already shown is still a way on
-  const loaded = (error) => {
+  const loaded = (error, errorKey) => { // the key: so it follows a language switch
     const b = head.length || state.where?.state === "onboard" ? null : backupTrip();
-    return b && Date.parse(firstRide(b.trip).dep) > now() ? { trips: [b.trip], query, keep: 0 } : { error, trips: [] };
+    return b && Date.parse(firstRide(b.trip).dep) > now() ? { trips: [b.trip], query, keep: 0 } : { error, errorKey, trips: [] };
   };
   if (keep >= 0) {
     head = legs.slice(0, keep + 1);
@@ -208,8 +209,8 @@ export async function loadAlternatives() {
     const found = trips.map((x) => (head.length ? withHead(head, x) : x))
       .filter((x) => !isCancelled(x) && tripKey(x) !== old && x.legs.slice(head.length).some((l) => !isWalk(l)))
       .sort((a, b) => Date.parse(a.end) - Date.parse(b.end));
-    state.alt = found.length ? { trips: found, query, keep: head.length } : loaded(t("live.noOther"));
-  } catch (e) { if (state.alt === job) state.alt = loaded(e.message); }
+    state.alt = found.length ? { trips: found, query, keep: head.length } : loaded("", "live.noOther");
+  } catch (e) { if (state.alt === job) state.alt = loaded(e.message, e.offline && "err.offline"); }
   onChange();
 }
 

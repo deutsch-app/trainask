@@ -33,6 +33,9 @@ export function initMap() {
     was = height;
   }).observe($("map"));
 
+  map.on("zoomanim", () => { flying = true; });
+  map.on("zoomend", () => { flying = false; if (again) { again = false; shown?.(); } });
+
   // you moved the map yourself: it stays as you left it for a while
   const pause = () => { ownUntil = Date.now() + 20_000; };
   map.on("dragstart", pause);
@@ -97,6 +100,7 @@ export function drawTrip(trip, { keep = false, activeLeg = null } = {}) {
   if (!map) return;
   routeLayer.clearLayers();
   legLayers = [];
+  if (!keep) tapped = null;
   const all = [];
 
   trip.legs.forEach((leg, li) => {
@@ -151,22 +155,40 @@ export function setMeIcon(name) {
 }
 
 let shown = null; // what the map was last asked to show, so it can be fitted again when the map changes size
-const refit = () => shown?.();
+let flying = false, again = false; // Leaflet drops whatever it is asked for while it zooms: ask again at the end
+const refit = () => { if (flying) again = true; else shown?.(); };
+/** Show something, now and after every change of size. */
+function look(go) {
+  shown = () => go(false);
+  if (flying) again = true; else go(!quick());
+}
 const quick = () => matchMedia("(prefers-reduced-motion:reduce)").matches;
+
+/** Free space around the route. On the trip screen of a phone the back and share buttons lie in the upper corners: stay below or between them. */
+function edges(bounds) {
+  const strip = isPhone() && document.body.dataset.view === "trip" && !document.body.classList.contains("mapbig");
+  if (!strip) return [[30, 34], [30, 24]];
+  const top = Math.max(0, map.getSize().y - 150), zoom = ([a, b]) => map.getBoundsZoom(bounds, false, L.point(a).add(b)); // top: the status bar
+  const below = [[30, top + 70], [30, 24]], between = [[78, top + 24], [78, 22]];
+  return zoom(below) >= zoom(between) ? below : between;
+}
 
 /** Fit an area into the map. */
 export function fitArea(bounds, maxZoom = 18) {
   if (!map || !bounds) return;
-  const go = (animate) => { if (map.getSize().y) map.fitBounds(bounds, { paddingTopLeft: [30, 34], paddingBottomRight: [30, 24], maxZoom, animate }); };
-  shown = () => go(false);
-  go(!quick());
+  const go = (animate) => {
+    if (map.getSize().y !== $("map").clientHeight) map.invalidateSize({ pan: false }); // the big map was closed just now
+    if (!map.getSize().y) return;
+    const [paddingTopLeft, paddingBottomRight] = edges(bounds);
+    map.fitBounds(bounds, { paddingTopLeft, paddingBottomRight, maxZoom, animate });
+  };
+  look(go);
 }
 
 /** Move to a point. */
 export function flyTo(point, zoom) {
   if (!map || !point) return;
-  shown = () => map.setView(point, zoom, { animate: false });
-  map.setView(point, zoom, { animate: !quick() });
+  look((animate) => map.setView(point, zoom, { animate }));
 }
 
 let ownUntil = 0, aim = "";   // until when your own view stays; what the live map shows now
@@ -181,6 +203,7 @@ function follow() {
   const off = p.x < size.x * 0.2 || p.x > size.x * 0.8 || p.y < size.y * 0.2 || p.y > size.y * 0.8;
   if (Date.now() < ownUntil || (key === aim && !(off && p.distanceTo(map.latLngToContainerPoint(aimedAt)) > Math.min(size.x, size.y) / 4))) return true;
   aim = key; aimedAt = me;
+  tapped = null; // it looks at the way again, not at the step you tapped
   fitArea(L.latLngBounds([me, goal]).pad(0.08), riding ? 13 : 17);
   return true;
 }
@@ -212,6 +235,20 @@ export function focusLeg(leg, li, mode) {
     const pts = pointsOf(leg);
     if (pts.length) fitArea(L.latLngBounds(pts), 18);
   }
+}
+
+let tapped = null; // the step you tapped
+/** A step was tapped: look at it. On computers a second tap leads back to the whole route (on phones closing the map does). */
+export function tapLeg(leg, li) {
+  if (tapped === li && !isPhone()) return untapLeg();
+  focusLeg(leg, li, "walk");
+  tapped = li;
+}
+export function untapLeg() {
+  if (tapped == null) return;
+  tapped = null;
+  ownUntil = 0;
+  showWholeRoute();
 }
 
 const meDivIcon = (name) => name

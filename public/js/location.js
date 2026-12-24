@@ -19,7 +19,8 @@ export const setFakeGps = (on) => { faked = on; if (on) { state.fixes = []; stat
 
 /** key: text key, so the line follows language changes (applyStatic re-reads data-i18n). */
 function setStatus(ok, key) {
-  $("loc").className = ok ? "ok" : "";
+  $("loc").className = ok ? "ok" : key === "loc.ask" ? "ask" : "";
+  $("loc").setAttribute("aria-disabled", ok || !navigator.geolocation); // known: nothing left to tap
   const span = $("loc").querySelector("span");
   span.dataset.i18n = key;
   span.textContent = t(key);
@@ -27,6 +28,7 @@ function setStatus(ok, key) {
 
 /** One GPS reading, real or simulated. */
 export function handleFix({ lat, lon, accuracy = 30, speed = null, t: at = now() }) {
+  if (accuracy > 300 && state.accuracy < 150 && at - state.lastFix?.t < 90000) return; // a phone mast in between: the good point from just now says more
   const fix = { lat, lon, t: at };
   state.accuracy = accuracy; // metres – rough inside stations and trains
   if (state.lastFix) trackSpeed(fix, speed); else state.lastFix = fix;
@@ -39,15 +41,36 @@ export function handleFix({ lat, lon, accuracy = 30, speed = null, t: at = now()
   listeners.forEach((fn) => fn());
 }
 
-export function initLocation() {
-  const off = () => { if (!state.pos) setStatus(false, "loc.off"); };
-  if (!navigator.geolocation) return off();
-  navigator.geolocation.watchPosition(
-    (p) => {
-      if (faked) return;
-      handleFix({ lat: p.coords.latitude, lon: p.coords.longitude, accuracy: p.coords.accuracy, speed: p.coords.speed, t: p.timestamp || now() });
-    },
-    off,
+let watching = false;
+let delays = []; // how old the last readings were by the phone's clock
+/** When was this reading taken, by the phone's own clock? GPS has its own time: on a phone that is a minute fast, everything would look a minute old. */
+export function takenAt(stamp, at) {
+  if (!stamp) return at;
+  delays = [...delays, at - stamp].slice(-10);
+  return stamp + Math.min(...delays);
+}
+const reading = (p) => { if (!faked) handleFix({ lat: p.coords.latitude, lon: p.coords.longitude, accuracy: p.coords.accuracy, speed: p.coords.speed, t: takenAt(p.timestamp, now()) }); };
+const off = () => { if (!state.pos) setStatus(false, "loc.ask"); };
+function watch() {
+  if (watching) return;
+  watching = true;
+  navigator.geolocation.watchPosition(reading, (e) => { if (e.code === 1) watching = false; off(); }, { timeout: 10000, enableHighAccuracy: true, maximumAge: 5000 }); // refused: the browser has stopped watching
+}
+
+/** You tapped "location": ask for it now. "ok" | "blocked" | "slow" */
+export function locate() {
+  if (!navigator.geolocation) return Promise.resolve("blocked");
+  if (state.pos) return Promise.resolve("ok");
+  setStatus(false, "loc.finding");
+  return new Promise((done) => navigator.geolocation.getCurrentPosition(
+    (p) => { reading(p); watch(); done(state.pos ? "ok" : "slow"); },
+    (e) => { setStatus(false, e.code === 1 ? "loc.blocked" : "loc.ask"); done(e.code === 1 ? "blocked" : "slow"); },
     { timeout: 10000, enableHighAccuracy: true, maximumAge: 5000 },
-  );
+  ));
+}
+
+export function initLocation() {
+  if (!navigator.geolocation) return setStatus(false, "loc.off");
+  $("loc").addEventListener("click", () => { if (!state.pos) locate(); });
+  watch();
 }

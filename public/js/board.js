@@ -15,6 +15,7 @@ import { metersToPath } from "./tracker.js";
 import { now, clockRate } from "./clock.js";
 import { flaps } from "./flip.js";
 import { railTrain, span, stopStrip } from "./rails.js";
+import { mayClaim } from "./rights.js";
 
 const DETOUR = 1.3; // real paths are ~30% longer than a straight line
 const RIDING = ["onboard", "alight"];
@@ -26,8 +27,19 @@ const depTime = (ride) => realTime(ride.dep, ride.depPlanned);
 const fact = (big, unit, label) => `<div class="b-fact"><p class="b-num"><b data-flip="num">${flaps(big)}</b>${unit ? `<span>${unit}</span>` : ""}</p><p class="b-label">${label}</p></div>`;
 const plat = (label, value, note = "") => (value ? `<div class="b-plat"><small>${esc(label)}</small><b data-flip="plat">${flaps(value)}</b>${note ? `<small class="new">${esc(note)}</small>` : ""}</div>` : "");
 const strip = (ic, html, cls = "") => `<p class="b-strip ${cls}">${icon(ic, 22)}<span>${html}</span></p>`;
+/** The stop in big letters. Long German words get smaller letters and a hyphen, never a cut in the middle. */
+const stopName = (name) => `<p class="b-stop${/[^\s-]{13}/.test(name) ? " long" : ""}" lang="de">${esc(name)}</p>`;
 const button = (act, label, cls = "main") => `<button type="button" class="b-btn ${cls}" data-do="${act}">${label}</button>`;
 const sign = (ride) => plat(stopWord(ride), trackText(ride.track), trackMoved(ride) ? t("new") : "");
+/** This train is divided on the way, and part of it goes somewhere else: until that stop is behind you (HTML, or ""). */
+export function splitStrip(ride, where) {
+  if (!ride.split?.at) return "";
+  const riding = RIDING.includes(where.state), ahead = (ride.stops || []).slice(where.next ? ride.stops.findIndex((s) => s.name === where.next.name) : Infinity);
+  if (riding && !ahead.some((s) => s.name === ride.split.at)) return "";
+  return strip("split", t("b.split", { at: esc(short(ride.split.at)), to: esc(short(ride.split.to)) }), "warn split");
+}
+/** Buses only stop if someone wants to get off. Not before the bus has left the stop in front of yours (HTML, or ""). */
+export const pressStop = (ride, where) => (ride.mode === "BUS" && where.stopsLeft === 1 && where.clear !== false && !where.ask && !where.doubt && !where.offRoute ? strip("bell", t("b.pressStop"), "stop") : "");
 /** What went wrong with a ride: cancelled, or the change to it no longer works. */
 export const trouble = (ride) => (ride.cancelled ? cancelText(ride) : t("b.changeBroken", { line: ride.line }));
 
@@ -59,9 +71,10 @@ export function atSpot(ride, where) {
   state.spot = there ? key : null;
   return there;
 }
+const placeOf = (ride) => `<strong>${ride.track ? `${esc(stopWord(ride))} ${esc(trackText(ride.track))}` : esc(ride.from)}</strong>`;
 /** "Platform 6, 250 m ahead" / "Darmstadt Hbf, 250 m ahead". */
 function notThere(ride) {
-  const away = awayFrom(ride), place = `<strong>${ride.track ? `${esc(stopWord(ride))} ${esc(trackText(ride.track))}` : esc(ride.from)}</strong>`;
+  const away = awayFrom(ride), place = placeOf(ride);
   return away == null ? place : t("b.ahead", { place, m: Math.max(10, Math.round((away * DETOUR) / 10) * 10) });
 }
 
@@ -69,13 +82,24 @@ function notThere(ride) {
 function waiting(ride, where) {
   return ["blue", top(ride, depTime(ride)) + `<div class="b-main">${until(ride.dep, t("b.untilLeaves"), t("b.leavesAt"))}${sign(ride)}</div>`
     + (!atSpot(ride, where) ? strip("walk", notThere(ride)) : (Date.parse(ride.dep) - now()) < 60_000 ? strip("go", `<strong>${t("b.getOn")}</strong>`, "warn") : isRoad(ride) ? strip("check", t("b.rightStop", { to: esc(ride.headsign || ride.to) }))
-      : strip("pin", `${t("al.sayStation")} ${t(ride.track ? "al.checkTrack" : "al.checkSign", { track: `<strong>${esc(trackText(ride.track))}</strong>` })}`))]; // GPS can't tell two platforms apart: never "right place"
+      : strip("pin", `${t("al.sayStation")} ${t(ride.track ? "al.checkTrack" : "al.checkSign", { track: `<strong>${esc(trackText(ride.track))}</strong>` })}`)) + splitStrip(ride, where)]; // GPS can't tell two platforms apart: never "right place"
 }
 
 const chase = createChase();
+let gaveUp = "";  // the ride that can't be made any more: the advice stays when its time has come, you're still on the way
+
+/** Running after it only hurts: say so, and show the way that works. i: the pace it would take (4 = none will do). */
+function hopeless(ride, i) {
+  return ["blue", top(ride, depTime(ride)) + lead(t(i === 4 ? "run.calm" : "run.calmWalk", { line: esc(ride.line) })) + other(state.alt)
+    + (i === 4 ? `<p class="b-gps">${t("b.mayBeLate")}</p>` : "")
+    + (state.moreTime || Date.parse(ride.dep) < now() ? "" : `<div class="b-acts">${button("run-try", t("run.try"), "ghost")}</div>`), { calm: true }];
+}
+/** Its time has come and you're still far away: no question whether you're on it. */
+const tooFar = (ride, where) => where.state === "heading" && gaveUp === (ride.tripId || ride.line) && where.movedAs !== "vehicle" && Date.parse(ride.dep) <= now() && awayFrom(ride) > 300;
 
 function heading(ride, legs, where) {
   if (atSpot(ride, where)) return waiting(ride, where); // already there: no "run", also not in the front car far from the stop's point
+  if (tooFar(ride, where)) return hopeless(ride, 4);
   const li = where.li, secs = (Date.parse(ride.dep) - now()) / 1000, stop = esc(ride.from);
   const straight = state.pos && ride.fromPos ? metersBetween([state.pos.lat, state.pos.lon], ride.fromPos) : null;
   const near = straight != null && straight < 5000;
@@ -93,16 +117,17 @@ function heading(ride, legs, where) {
   const gone = !state.lastFix || now() - state.lastFix.t > 60_000 * Math.max(1, clockRate() / 10); // underground: you may be at the platform long ago
   if (gone) line = strip("walk", t("b.noGps", { place: `<strong>${ride.track ? `${esc(stopWordInline(ride))} ${esc(trackText(ride.track))}` : stop}</strong>` }));
   else if (near && secs > 0 && where.movedAs === "vehicle") line = strip("walk", t("b.toGo", { m: meters, stop })); // still in the bus or car
+  else if (near && secs > 0 && rough) line = strip("walk", placeOf(ride)); // somewhere within half a kilometre: no distance, and never "hardly possible"
   else if (near && secs > 0) {
     const key = ride.tripId || ride.line;
     const c = chase.update({ key, meters, secs, speed: state.mySpeed, at: now(), vague, norun: state.norun || state.moreTime, force: state.tryRun === key && !state.moreTime });
     c.norun = state.norun;
-    if (c.calm) { // running after it only hurts: say so, and show the way that works
-      return ["blue", top(ride, depTime(ride)) + lead(t(c.i === 4 ? "run.calm" : "run.calmWalk", { line: esc(ride.line) })) + other(state.alt)
-        + (c.i === 4 ? `<p class="b-gps">${t("b.mayBeLate")}</p>` : "")
-        + (state.moreTime ? "" : `<div class="b-acts">${button("run-try", t("run.try"), "ghost")}</div>`), { calm: true }];
-    }
-    if (c.i > 0 && !rough && !state.moreTime) { // "more time": a line of text, no race
+    // a rough position: you may be much closer than it looks, then nobody can say "hardly possible"
+    if (c.calm && blur > 50 && (Math.max(0, straight - blur) * DETOUR) / Math.max(1, secs - 20) < (state.moreTime || state.norun ? 1.3 : 2.8)) c.calm = false, c.i = 0, c.unsure = true;
+    gaveUp = c.calm ? key : "";
+    if (c.calm) return hopeless(ride, c.i);
+    if (c.unsure) line = strip("walk", placeOf(ride));
+    else if (c.i > 0 && !state.moreTime) { // "more time": a line of text, no race
       const place = ride.track ? `${stopWordInline(ride)} ${trackText(ride.track)}` : ride.from.replace(/,? ?Hauptbahnhof/, " Hbf");
       return ["run", top(ride, depTime(ride)), { ...c, key, place, sign: trackText(ride.track).match(/^\w{1,3}(?=\s|$)/)?.[0] || "" }];
     }
@@ -131,7 +156,7 @@ function onboard(ride, where) {
     : strip("exit", `<strong>${t("b.nextIsYours")}</strong>`, "warn"));
   return ["blue", top(ride, realTime(ride.arr, ride.arrPlanned, `${t("arr")} `))
     + `<div class="b-main">${fact(n, t("b.stops", { n }), t("b.getOffAt", { stop: `<strong>${esc(ride.to)}</strong>` }))}${plat("min", String(Math.max(0, left)))}</div>`
-    + `<div class="b-ride" role="img" aria-label="${esc(t("b.progress", { a: done, b: all }))}">${stopStrip({ ride, stops: calls(ride) })}</div>` + late + mark];
+    + `<div class="b-ride" role="img" aria-label="${esc(t("b.progress", { a: done, b: all }))}">${stopStrip({ ride, stops: calls(ride) })}</div>` + late + mark + splitStrip(ride, where)];
 }
 
 /** The change after ride `li`, before you get there: platform, minutes, metres, floors, pace (HTML). */
@@ -151,7 +176,7 @@ function ready(ride, legs, li, where) {
   const s = (Date.parse(ride.arr) - now()) / 1000, m = Math.max(0, Math.ceil(s / 60));
   return ["blue ready", top(ride, realTime(ride.arr, ride.arrPlanned, `${t("arr")} `))
     + `<div class="g-hero"><div class="g-ring"><i></i><i></i><b data-flip="num">${flaps(m > 0 ? String(m) : t("b.now"))}</b>${m > 0 ? "<span>min</span>" : ""}</div>
-      <div class="g-what"><p class="g-word">${t("al.ready")}</p><p class="b-stop">${esc(short(ride.to))}</p>${ride.measured ? `<p class="b-gps">${icon("pin", 18)}${t("ms.late", { n: ride.measured })}</p>` : ""}</div></div>` + question(ride, where) + changeCard(legs, li, where.risk)];
+      <div class="g-what"><p class="g-word">${t("al.ready")}</p>${stopName(short(ride.to))}${ride.measured ? `<p class="b-gps">${icon("pin", 18)}${t("ms.late", { n: ride.measured })}</p>` : ""}</div></div>` + question(ride, where) + pressStop(ride, where) + splitStrip(ride, where) + changeCard(legs, li, where.risk)];
 }
 
 /** Your train leaves from somewhere else now. Stays until you say you're there, or you're on the train. */
@@ -166,8 +191,8 @@ function movedBoard(ride, moved, leaving) {
 function alight(ride, legs, li, bad, where) {
   const next = nextRide(legs, li), left = Math.round((Date.parse(ride.arr) - now()) / 60000);
   return ["yellow", `<div class="b-top">${lineBadge(ride)}<span class="b-to">${left > 0 ? t("b.inMin", { n: left }) : t("b.now")}</span></div>
-    <div class="b-main"><div class="b-fact"><p class="b-label big">${t("b.getOff")}</p><p class="b-stop">${esc(ride.to)}</p></div></div>`
-    + question(ride, where)
+    <div class="b-main"><div class="b-fact"><p class="b-label big">${t("b.getOff")}</p>${stopName(ride.to)}</div></div>`
+    + question(ride, where) + pressStop(ride, where)
     + (bad >= 0 ? strip("alert", esc(trouble(legs[bad]))) : next ? strip("swap", `${t("b.then")} ${lineBadge(next)} <strong>${hm(next.dep)}</strong>${next.track ? `, ${stopWordInline(next)} <strong>${esc(trackText(next.track))}</strong>${trackMoved(next) ? ` (${t("new")})` : ""}` : ` ${esc(short(towards(next)))}`}`) : strip("flag", t("b.lastRide")))];
 }
 
@@ -185,15 +210,18 @@ export function plannedEnd(trip) {
   return last?.arrPlanned ? new Date(Date.parse(trip.end) - (Date.parse(last.arr) - Date.parse(last.arrPlanned))).toISOString() : trip.end;
 }
 
+/** When you arrived: measured by GPS, if that is later than the live times. */
+export const arrivedAt = (trip) => (state.reached > trip.end ? state.reached : trip.end);
 /** You're there: your train at the buffer stop, when you arrived, and how that compares with the plan you started with. */
 function arrived(trip) {
-  const go = state.promise, end = state.reached > trip.end ? state.reached : trip.end; // measured by GPS, if later than the live times
+  const go = state.promise, end = arrivedAt(trip);
   const plan = go?.planned || plannedEnd(trip), n = mins(plan, end), rides = trip.legs.filter((l) => !isWalk(l));
   const stations = rides.reduce((sum, l) => sum + (l.stops || []).filter((s) => !s.cancelled).length + 1, 0);
   const verdict = n === 0 ? t("fin.onTime") : t(n < 0 ? "fin.early" : "fin.late", { n: Math.abs(n) });
   return ["white done", `<div class="d-scene" aria-hidden="true"><span class="d-train"><i></i><i></i><i></i></span><span class="d-stop"></span></div>
     <p class="b-label">${t("b.done")}</p><p class="b-stop">${esc(goalName(trip.legs.at(-1)))}</p>
     <p class="d-time" data-plan="${hm(plan)}">${flaps(hm(end))}</p><p class="b-label d-say ${n < 0 ? "ok" : lateLook(n)}">${verdict}</p>
+    ${mayClaim(go, end) ? `<button type="button" class="d-claim" data-do="claim"><span>${t("mb.btn")}</span>${icon("right", 20)}</button>` : ""}
     <p class="d-facts">${[dur(Math.max(1, mins(go?.start || trip.start, end))), t("fin.stations", { n: stations }), changesText(Math.max(0, rides.length - 1))].map((x) => `<span>${esc(x)}</span>`).join("")}</p>
     <div class="b-acts">${button("end", t("b.finish"))}</div>`];
 }
@@ -202,7 +230,7 @@ function arrived(trip) {
 function other(alt) {
   if (alt?.loading) return strip("clock", t("b.searching"));
   const trip = alt?.trips?.[0];
-  if (!trip) return (alt?.error ? strip("alert", esc(alt.error)) : "") + `<div class="b-acts">${button("alt", t("b.findOther"))}</div>`;
+  if (!trip) return (alt?.error || alt?.errorKey ? strip("alert", esc(alt.errorKey ? t(alt.errorKey) : alt.error)) : "") + `<div class="b-acts">${button("alt", t("b.findOther"))}</div>`;
   const ride = trip.legs.slice(alt.keep || 0).find((l) => !isWalk(l)) || firstRide(trip);
   return `<div class="b-alt">${lineBadge(ride)}<span><b>${hm(ride.dep)}</b> ${esc(ride.from)}${ride.track ? `, ${stopWordInline(ride)} ${esc(trackText(ride.track))}` : ""}<small>${t("b.arrives", { time: hm(trip.end) })}</small></span></div>
     <div class="b-acts">${button("take", t("b.take", { line: esc(ride.line), time: hm(ride.dep) }))}</div>`;
@@ -254,10 +282,16 @@ function whichBoard(trip, where, bad) {
     const broken = legs[bad], keep = RIDING.includes(where.state) ? ride : null;
     return ["red", top(broken, `<s>${hm(broken.depPlanned || broken.dep)}</s>`)
       + lead(esc(trouble(broken)))
-      + (keep ? strip("train", t("b.stay", { stop: esc(keep.to), time: hm(keep.arr) })) : "") + other(state.alt)];
+      + (keep ? strip("train", t("b.stay", { stop: esc(keep.to), time: hm(keep.arr) })) : broken !== ride ? strip("walk", t("b.first", { line: lineBadge(ride), time: hm(ride.dep) }) + (ride.track ? `, ${stopWordInline(ride)} <strong>${esc(trackText(ride.track))}</strong>` : "")) : "") // a later ride broke: the first one still counts
+      + other(state.alt)];
   }
   if (where.moved && where.moved.li === where.li && !where.ask && (["atStop", "boarding"].includes(where.state) || (where.state === "heading" && atSpot(ride, where)))) return movedBoard(ride, where.moved, where.state === "boarding");
-  if (where.ask && !RIDING.includes(where.state) && where.state !== "missed") {
+  if (where.waits) { // "No" to "Are you on it?" at the stop, and nobody knows where it is
+    return ["blue", top(ride, depTime(ride)) + `<p class="b-label big">${t("b.waits", { line: esc(ride.line) })}</p>
+      <div class="b-acts two">${button("aboard", t("b.imOn"))}${button("gone", t("b.gone"), "ghost")}</div>`
+      + (ride.track ? strip("pin", `${esc(stopWord(ride))} <strong>${esc(trackText(ride.track))}</strong>`) : "")];
+  }
+  if (where.ask && !RIDING.includes(where.state) && where.state !== "missed" && !tooFar(ride, where)) {
     return ["blue", top(ride, depTime(ride)) + `<p class="b-label big">${t("b.areYouOn", { line: esc(ride.line) })}</p>
       <div class="b-acts two">${button("aboard", t("b.yesOn"))}${button("missed", t("b.noMissed"), "ghost")}</div>`
       + strip("clock", [ride.track && `${esc(stopWord(ride))} <strong>${esc(trackText(ride.track))}</strong>`, lateBy(ride) ? t("b.lateNow", { n: lateBy(ride), time: hm(ride.dep) }) : t("b.mayBeLate")].filter(Boolean).join(" · "))];
@@ -282,6 +316,7 @@ export function sayReady(legs, li) {
   return t(n === 1 ? "al.sayReady1" : "al.sayReady", { stop: ride.to, n }) + (next ? ` ${t("al.sayThen", { line: next.line, time: hm(next.dep), place: next.track ? `${stopWordInline(next)} ${trackText(next.track)}` : t("al.checkSign") })}` : "");
 }
 
+let toldSplit = ""; // that the train is divided: once, when you start waiting
 /**
  * What screen readers hear when the situation changes: where you are, the question the board asks
  * and what went wrong with a later ride. None of them hides another.
@@ -289,12 +324,14 @@ export function sayReady(legs, li) {
 export function spoken(trip, where, bad = -1) {
   const legs = trip.legs, ride = legs[where.li];
   if (!ride) return state.arrived || !lastMetres(trip) ? t("b.done") : t("b.lastWalk");
-  const riding = RIDING.includes(where.state), past = pastStop(where);
+  const riding = RIDING.includes(where.state), past = pastStop(where), off = !riding && bad === where.li; // off: it doesn't run, so nothing about how to catch it
   const asks = where.ask && where.state !== "missed" && !(riding && where.offRoute);
   const v = { line: ride.line, stop: ride.to, n: where.stopsLeft || 1, from: ride.from, time: hm(ride.dep), place: ride.track ? `, ${stopWordInline(ride)} ${trackText(ride.track)}` : "" };
   const say = [];
   const track = trackText(ride.track);
   if (past) say.push(t("b.past", v));
+  else if (off && where.state !== "missed") { /* what went wrong comes below */ }
+  else if (where.waits) say.push(t("b.waits", v));
   else if (where.state === "missed") say.push(t(where.offRoute ? "b.leftEarly" : "b.missed", v));
   else if (where.state === "alight" || (riding && where.stage === "off")) say.push(t("say.alight", v));
   else if (riding && where.stage === "ready") say.push(sayReady(legs, where.li));
@@ -303,7 +340,8 @@ export function spoken(trip, where, bad = -1) {
   else if (!asks && where.state === "atStop" && atSpot(ride, where) && !isRoad(ride)) say.push(t("al.sayStation", v), t(track ? "al.checkTrack" : "al.checkSign", { track }));
   else if (!asks && where.state === "atStop" && !atSpot(ride, where)) say.push(notThere(ride).replace(/<[^>]+>/g, ""));
   else if (!asks) say.push(t({ heading: "say.heading", atStop: "say.atStop", boarding: "say.boarding", onboard: "say.onboard" }[where.state], v));
-  if (asks && !past) say.push(t("b.areYouOn", v));
+  if (where.state === "atStop" && !off && ride.split?.at && toldSplit !== ride.tripId) { toldSplit = ride.tripId; say.push(t("b.split", ride.split).replace(/<[^>]+>/g, "")); }
+  if (asks && !past && !off) say.push(t("b.areYouOn", v));
   if (bad >= 0 && !(bad === where.li && where.state === "missed")) say[past || where.state === "missed" ? "unshift" : "push"](trouble(legs[bad])); // "Your next option:" stays last
   return say.map((x) => (/[.?!:]$/.test(x) ? x : `${x}.`)).join(" ");
 }

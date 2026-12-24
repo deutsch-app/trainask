@@ -1,0 +1,31 @@
+// Texts of the search, the first screen and the start question. Loaded into i18n.js.
+export default {
+  de: {
+    "hs.label": "Vorschläge", "hs.count": ({ n }) => (n === 1 ? "1 Vorschlag" : "{n} Vorschläge"),
+    "loc.ask": "Standort einschalten", "loc.blocked": "Standort ist im Browser gesperrt. Tipp deinen Start ein.", "loc.finding": "Standort wird gesucht …",
+    "sw.title": "Wo startest du?", "sw.ph": "Haltestelle oder Adresse", "sw.go": "Weiter", "sw.here": "Meinen Standort nutzen",
+    "err.again": "Nochmal versuchen", "err.edit": "Frage ändern",
+    "ld.busy": "Suche Verbindungen …", "ld.slow": "Dauert etwas länger …",
+    "rt.pin": "Als meine Strecke merken", "rt.pinned": "Meine Strecke", "rt.saved": "Gemerkt. Du findest die Strecke auf der Startseite.", "rt.replaced": "Gemerkt statt {from} → {to}.", "rt.removed": "Strecke entfernt.",
+    "rt.title": "Meine Strecke", "rt.swap": "Richtung tauschen", "rt.all": "Alle Verbindungen von {from} nach {to}", "rt.loading": "Verbindungen werden geladen …",
+    "rt.none": "Gerade keine Verbindung gefunden.", "rt.offline": "Keine Verbindung, Stand {time}", "rt.failed": "Das hat gerade nicht geklappt.", "rt.again": "Neu laden",
+    "rt.arr": "an {time}", "rt.gone": "{line} um {time} fällt aus",
+    "sg.around": "Rund um {name}",
+    "place.missing": "Speicher zuerst deine Adresse für {place}, dann reicht ein Satz.", "choose.lead": "In deiner Frage stecken mehrere Fahrten. Welche meinst du?",
+    "mic.blocked": "Das Mikrofon ist gesperrt. Erlaube es in den Einstellungen der Seite oder tipp deine Frage.", "mic.none": "Das Mikrofon geht gerade nicht. Tipp deine Frage.",
+  },
+  en: {
+    "hs.label": "Suggestions", "hs.count": ({ n }) => (n === 1 ? "1 suggestion" : "{n} suggestions"),
+    "loc.ask": "Turn on location", "loc.blocked": "Your browser blocks the location. Type where you start.", "loc.finding": "Finding your location …",
+    "sw.title": "Where do you start?", "sw.ph": "Stop or address", "sw.go": "Continue", "sw.here": "Use my location",
+    "err.again": "Try again", "err.edit": "Change the question",
+    "ld.busy": "Looking for connections …", "ld.slow": "Taking a little longer …",
+    "rt.pin": "Save as my route", "rt.pinned": "My route", "rt.saved": "Saved. You'll find it on the first screen.", "rt.replaced": "Saved instead of {from} → {to}.", "rt.removed": "Route removed.",
+    "rt.title": "My route", "rt.swap": "Swap direction", "rt.all": "All connections from {from} to {to}", "rt.loading": "Loading connections …",
+    "rt.none": "No connection found right now.", "rt.offline": "No connection, as of {time}", "rt.failed": "That didn't work just now.", "rt.again": "Reload",
+    "rt.arr": "arr. {time}", "rt.gone": "{line} at {time} is cancelled",
+    "sg.around": "Around {name}",
+    "place.missing": "Save your address for {place} first, then one sentence is enough.", "choose.lead": "Your question has several trips in it. Which one do you mean?",
+    "mic.blocked": "The microphone is blocked. Allow it in the site settings, or type your question.", "mic.none": "The microphone isn't working right now. Type your question.",
+  },
+};

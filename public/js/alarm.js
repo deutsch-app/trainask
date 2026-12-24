@@ -102,6 +102,24 @@ export function hush() {
   try { window.speechSynthesis?.cancel(); } catch { /* none */ }
   return was;
 }
+/** "Wake me" on or off: for its switch and for the bar at the bottom of the screen. Returns true if it's on now. */
+export function toggleWake() { flick("wake"); return isOn("wake"); }
+/** Flick one switch, with what belongs to it. */
+function flick(k) {
+  const on = !isOn(k);
+  storage.set(`al.${k}`, on ? "1" : "0");
+  if (k === "wake" && on) storage.set("al.sound", "1");      // waking you without a sound is no alarm
+  if (k === "sound" && !on) { storage.set("al.wake", "0"); hush(); }
+  if (k === "wake" && !on) hush();
+  unlock();
+  showSwitches();
+  if (on && k !== "voice") setTimeout(() => chime("ready"), 60); // so you know what to listen for
+  if (on && k === "voice") speak(t("al.voiceOn"));
+}
+function showSwitches() {
+  $("l-alarm").querySelectorAll("[data-al]").forEach((b) => b.setAttribute("aria-pressed", isOn(b.dataset.al)));
+  $("lt-wake").setAttribute("aria-pressed", isOn("wake"));
+}
 export function silence() { hush(); muted = ""; try { ctx?.suspend(); } catch { /* none */ } }
 
 /** The switches on the live screen. onPocket: opens pocket mode. */
@@ -112,6 +130,7 @@ export function renderAlarm() {
     <div class="al-two"><button type="button" class="btn" id="l-test">${ICONS.sound}<span>${esc(t("al.test"))}</span></button>
       <button type="button" class="btn" id="l-pocket">${ICONS.pocket}<span>${esc(t("pk.open"))}</span></button></div>
     <p class="al-note">${esc(t("al.note"))}</p>`;
+  showSwitches();
 }
 export function initAlarm(onPocket) {
   $("l-alarm").addEventListener("click", (e) => {
@@ -131,16 +150,7 @@ export function initAlarm(onPocket) {
       });
     }
     const k = e.target.closest("[data-al]")?.dataset.al;
-    if (!k) return;
-    const on = !isOn(k);
-    storage.set(`al.${k}`, on ? "1" : "0");
-    if (k === "wake" && on) storage.set("al.sound", "1");      // waking you without a sound is no alarm
-    if (k === "sound" && !on) { storage.set("al.wake", "0"); hush(); }
-    if (k === "wake" && !on) hush();
-    unlock();
-    $("l-alarm").querySelectorAll("[data-al]").forEach((b) => b.setAttribute("aria-pressed", isOn(b.dataset.al)));
-    if (on && k !== "voice") setTimeout(() => chime("ready"), 60); // so you know what to listen for
-    if (on && k === "voice") speak(t("al.voiceOn"));
+    if (k) flick(k);
   });
   // after a reload nobody tapped "Start": the first touch anywhere allows sound again
   addEventListener("pointerdown", () => { if (ctx?.state !== "running" && document.body.dataset.view === "live") unlock(); });

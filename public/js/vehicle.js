@@ -11,9 +11,10 @@ import { state } from "./state.js";
 import { locate } from "./vehpos.js";
 import { stopStrip, observeStrip } from "./rails.js";
 import { now } from "./clock.js";
+import { layer as overScreen } from "./views.js";
 
 let box = null, fetchTimer = null, tickTimer = null, lmap = null, layer = null, marker = null;
-let v = null, fetchedAt = 0, part = "";
+let v = null, fetchedAt = 0, part = "", step = null;
 
 function close() {
   clearInterval(fetchTimer);
@@ -23,6 +24,8 @@ function close() {
   box = lmap = layer = marker = v = null;
   if (old?.open) old.close(); // gives the focus back to the button that opened it
   old?.remove();
+  step?.(); // the phone's back button has nothing to close any more
+  step = null;
 }
 
 function statusText(w) {
@@ -37,6 +40,7 @@ function statusText(w) {
 /** Every second: move the vehicle along its line by the live times (no server call). */
 function tick() {
   if (!box || !v) return;
+  box.querySelector(".vnote").hidden = !v.realTime; // "worked out from the live times": only if there are any
   const w = locate(v.stops, v.path, now());
   const ago = Math.round((Date.now() - fetchedAt) / 1000);
   box.querySelector(".vtxt").innerHTML = statusText(w)
@@ -89,11 +93,12 @@ export async function openVehicle(leg) {
   box.setAttribute("aria-labelledby", "vname");
   box.innerHTML = `<div class="vhead"><b id="vname">${esc(leg.line)}</b><button type="button" class="vx round" aria-label="${t("veh.close")}">${icon("x")}</button></div>
     <div class="vstrip"></div><div class="vmap"></div><div class="vtxt">${t("veh.loading")}</div>
-    <small class="vnote">${t("veh.note")}</small>`;
+    <small class="vnote" hidden>${t("veh.note")}</small>`;
   box.addEventListener("click", (e) => { if (e.target === box || e.target.closest(".vx")) close(); });
   box.addEventListener("close", (e) => { if (e.target === box) close(); }); // also Escape
   document.body.append(box);
   box.showModal();
+  step = overScreen(close);
   if (window.L) {
     lmap = L.map(box.querySelector(".vmap"), { zoomControl: false, attributionControl: false });
     addTiles(lmap);
@@ -106,9 +111,10 @@ export async function openVehicle(leg) {
       const fresh = await vehicleServer({ tripId: leg.tripId });
       if (box !== self) return;
       v = fresh; fetchedAt = Date.now();
+      if (box.classList.contains("none")) { box.classList.remove("none"); lmap?.invalidateSize(); }
       drawLine(mine, leg);
       tick();
-    } catch (e) { if (box === self && !v) box.querySelector(".vtxt").textContent = e.message; }
+    } catch (e) { if (box === self && !v) { box.classList.add("none"); box.querySelector(".vtxt").textContent = e.message; } }
   };
   await load();
   if (box !== self) return;

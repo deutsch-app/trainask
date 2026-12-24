@@ -40,7 +40,7 @@ export function drawRun(c) {
   if (box.dataset.vague !== vague) box.dataset.vague = vague;   // no speed to aim for when GPS can't measure one (live.css)
   put(".r-word", t(`run.${name}`));
   flip(box.querySelector(".r-kmh"), String(c.kmh));
-  const text = { ok: t("run.ok"), slow: c.gap >= 90 ? t("run.slowMin", { n: Math.round(c.gap / 60) }) : t("run.slow", { n: c.gap }), go: t("run.go"), away: t("run.away", { place: c.place }) }[c.verdict] || t(c.vague ? "run.vague" : "run.measuring");
+  const text = { ok: t("run.ok"), slow: c.gap == null ? t("run.slowOnly") : c.gap >= 90 ? t("run.slowMin", { n: Math.round(c.gap / 60) }) : t("run.slow", { n: c.gap }), go: t("run.go"), away: t("run.away", { place: c.place }) }[c.verdict] || t(c.vague ? "run.vague" : "run.measuring");
   const line = `${icon({ ok: "check", away: "alert" }[c.verdict] || "run", 22)}<span>${esc(text)}</span>`, v = box.querySelector(".r-verdict");
   if (v.dataset.t !== text) { v.dataset.t = text; v.innerHTML = line; }
   put(".r-left", fmtSec(c.secs).replace(" min", ""));

@@ -31,6 +31,13 @@ function addDays(ymd, n) {
   return d.toISOString().slice(0, 10);
 }
 
+/** "28.12." without a year: the AI guesses one, often a past one. They mean the next 28 December. */
+function comingDate(monthDay, today) {
+  const year = Number(today.slice(0, 4));
+  const days = [0, 1, 2, 3, 4].map((n) => `${year + n}-${monthDay}`); // 29 February: not every year has one
+  return days.find((x) => x >= today && !Number.isNaN(Date.parse(x)) && new Date(x).toISOString().startsWith(x)) || today;
+}
+
 /**
  * Turn what the AI understood ("monday" + "08:00") into an exact moment.
  * The AI never does date maths itself – it got that wrong too often.
@@ -48,7 +55,7 @@ export function whenFrom(day, clock) {
   d = GERMAN_DAYS[d] || d;
 
   let ymd = today;
-  if (/^\d{4}-\d{2}-\d{2}$/.test(d)) ymd = d;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(d)) ymd = d < today ? comingDate(d.slice(5), today) : d;
   else if (d === "tomorrow") ymd = addDays(today, 1);
   else if (d === "day after tomorrow") ymd = addDays(today, 2);
   else if (d !== "today") {
@@ -67,6 +74,25 @@ export function whenFrom(day, clock) {
   // "at 7:00" when it's already 20:00 -> they mean tomorrow
   if (!day && new Date(moment) < Date.now() - 30 * 60000) moment = berlinMoment(addDays(today, 1), hhmm);
   return moment;
+}
+
+// "in 20 min", "in half an hour", "in anderthalb Stunden": plain sums, no AI needed
+const HOW_MANY = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, ten: 10, fifteen: 15, twenty: 20, thirty: 30,
+  eine: 1, einer: 1, ner: 1, zwei: 2, drei: 3, vier: 4, "fünf": 5, sechs: 6, zehn: 10, "fünfzehn": 15, zwanzig: 20, "dreißig": 30,
+  anderthalb: 1.5, eineinhalb: 1.5, zweieinhalb: 2.5, dreieinhalb: 3.5 };
+const COUNT = `(\\d{1,3}(?:[.,]\\d)?|${Object.keys(HOW_MANY).join("|")})`, MINUTES = "min(?:ute[ns]?|s|\\.)?", HOURS = "(?:h|hrs?|hours?|std\\.?|stunden?)";
+const WHILE = new RegExp(`(?<!\\p{L})in\\s+(?:(?:about|around|ca\\.?|circa|etwa|ungefähr|rund)\\s+)?(?:${[
+  "(?<half>half\\s+an?\\s+hour|(?:einer\\s+|ner\\s+)?halben\\s+stunde)", "(?<long>an\\s+hour\\s+and\\s+a\\s+half|one\\s+and\\s+a\\s+half\\s+hours)",
+  "(?<three>(?:einer\\s+|ner\\s+)?dreiviertelstunde)", "(?<quarter>a\\s+quarter\\s+of\\s+an\\s+hour|(?:einer\\s+|ner\\s+)?viertelstunde)",
+  `(?<hours>${COUNT})\\s*${HOURS}(?:\\s*(?:and|und)?\\s*(?<rest>\\d{1,2})\\s*${MINUTES})?`, `(?<minutes>${COUNT})\\s*${MINUTES}`].join("|")})(?!\\p{L})`, "iu");
+
+/** "nach Mainz in 20 Minuten" -> { minutes: 20, text: "nach Mainz" }, or null. At most a day ahead. */
+export function inAWhile(text) {
+  const m = text.match(WHILE);
+  if (!m) return null;
+  const g = m.groups, count = (x) => HOW_MANY[x.toLowerCase()] ?? Number(x.replace(",", "."));
+  const minutes = g.half ? 30 : g.long ? 90 : g.three ? 45 : g.quarter ? 15 : g.hours ? count(g.hours) * 60 + Number(g.rest || 0) : count(g.minutes);
+  return minutes <= 24 * 60 ? { minutes: Math.round(minutes), text: text.replace(m[0], " ") } : null;
 }
 
 /** "08:15" in German time. */

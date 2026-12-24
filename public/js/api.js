@@ -4,7 +4,8 @@ import { t, getLang } from "./i18n.js";
 import { state } from "./state.js";
 
 async function post(url, body) {
-  const res = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...body, lang: getLang(), ...(state.moreTime ? { moreTime: true } : {}) }) });
+  const res = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...body, lang: getLang(), ...(state.moreTime ? { moreTime: true } : {}) }) }).catch(() => null);
+  if (!res) throw Object.assign(new Error(t("err.offline")), { offline: true }); // never the browser's own "Failed to fetch"
   const data = await res.json().catch(() => ({ error: t("err.server") }));
   return { ok: res.ok, status: res.status, data };
 }
@@ -56,6 +57,11 @@ export async function statusServer(rides) {
   const { ok, data } = await post("/api/status", { rides });
   if (!ok) throw new Error(data.error || t("err.refresh"));
   return data;
+}
+
+/** Is this train divided on the way? { at, to, others } or null. Never throws. */
+export async function splitServer(ride) {
+  try { const { ok, data } = await post("/api/split", ride); return ok ? data.split || null : null; } catch { return null; }
 }
 
 /** Which bus / tram / train are you in? From your last GPS fixes. */

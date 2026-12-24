@@ -42,7 +42,7 @@ function whereTo(train) {
   if (town && name.startsWith(`${town} `) && !name.startsWith(`${town} (`)) name = name.slice(town.length + 1);
   return name;
 }
-const why = (e) => (e instanceof TypeError || navigator.onLine === false ? t("err.offline") : e.message);
+const why = (e) => (e.offline || navigator.onLine === false ? t("err.offline") : e.message);
 const active = () => !document.hidden && (getView() === "home" || (getView() === "results" && !isPhone()));
 
 // ---- the frame (once, and after a language change) ----
@@ -56,8 +56,8 @@ function frame() {
     </header>
     <div class="s-row">
       <dl class="quotes">
-        <div><dd id="s-ok"></dd><dt>${esc(t("st.ontime"))}</dt></div>
-        <div><dd id="s-avg"></dd><dt>${esc(t("st.avg"))}</dt></div>
+        <div class="q-ok"><dd id="s-ok"></dd><dt>${esc(t("st.ontime"))}</dt></div>
+        <div class="q-avg"><dd id="s-avg"></dd><dt>${esc(t("st.avg"))}</dt></div>
         <div><dd id="s-off"></dd><dt id="s-offt"></dt></div>
       </dl>
       <div class="seg" role="group" aria-label="${esc(t("st.kind"))}">${["rail", "road"].map((k) => `<button type="button" data-kind="${k}" aria-pressed="${k === kind}">${icon(k === "rail" ? "train" : "bus", 20)}${esc(t(`st.${k}`))}</button>`).join("")}</div>
@@ -202,7 +202,7 @@ function quotes() {
   flip(el("avg"), live.length ? `+${average.toLocaleString(document.documentElement.lang || "de", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}` : "–");
   flip(el("off"), String(off));
   put(el("offt"), t("st.cancelled", { n: off }));
-  el("off").parentElement.classList.toggle("bad", off > 0);
+  el("off").parentElement.className = off ? "bad" : "zero";
 }
 
 function ticker() {
@@ -393,7 +393,7 @@ function remember(answer) {
 function choose() {
   const recent = recentStations();
   const [lat, lon] = (data?.place || "").split(",").map(Number), around = state.pos || (data?.place ? { lat, lon } : null);
-  let hints = null;
+  let hints = null;                                    // the list under the box
   const pick = async (b, hit = null) => {
     if (b.dataset.pick === "near") {
       chosen = null;
@@ -402,8 +402,7 @@ function choose() {
       closeDialog();
       return load(true);
     }
-    if (b.dataset.pick === "hit") hit = hints.at(+b.dataset.i);
-    else if (b.matches("form")) hit = hints.best();
+    if (!hit && b.matches("form")) hit = hints.best();
     // a suggestion: exactly this stop; one without trains is shown with its buses and trams
     const known = hit ? { ask: hit.lat != null ? { lat: hit.lat, lon: hit.lon } : { name: hit.name } } : b.dataset.pick === "recent" && recent[+b.dataset.i];
     const name = $("st-name")?.value.trim(), go = b.matches("form") || hit ? $("st-go") : b, want = hit && !hit.rail ? "road" : kind;
@@ -430,7 +429,12 @@ function choose() {
       <ul id="st-list" role="listbox" aria-label="${esc(t("st.pick"))}"></ul><p id="st-say" class="sr" role="status"></p><p id="st-err" class="late" role="alert"></p><button class="btn main" id="st-go">${esc(t("st.show"))}</button></form>
     <div id="st-others">${recent.length ? `<div class="chips">${recent.map((s, i) => `<button type="button" class="chip" data-pick="recent" data-i="${i}">${esc(short(s.name))}</button>`).join("")}</div>` : ""}
     ${state.pos ? `<div class="stack"><button type="button" class="btn" data-pick="near">${icon("pin", 20)}${esc(t("st.near"))}</button></div>` : ""}</div>`, (b) => pick(b));
-  hints = suggestions(around, (hit) => pick($("st-go"), hit));
+  hints = suggestions($("st-name"), $("st-list"), {
+    say: $("st-say"), pick: (hit) => pick($("st-go"), hit), near: () => around, none: true,
+    // the distances are yours only if we know where you are; otherwise these are the stops around the station you look at
+    mine: () => !!state.pos, head: () => (state.pos ? t("sg.near") : t("sg.around", { name: short(data?.stop) })),
+    drawn: () => { if ($("st-others")) $("st-others").hidden = !!$("st-name").value.trim(); },
+  });
   $("st-name").focus();
 }
 

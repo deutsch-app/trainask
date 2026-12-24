@@ -11,6 +11,7 @@
 //   done      – every ride is over
 //
 // While riding it also says: `lag`, how many minutes later than its live times the vehicle really is (GPS, null = not sure),
+// `clear`, has it left the last stop before yours (null = GPS can't tell): before that nobody is told to get off,
 // and `doubt`, { why: "skipped" | "early", stop }: it drove past a planned stop or runs early, so it may be another train.
 //
 // Trains are up to 400 m long, so "at the station" is a zone along the track, never one point.
@@ -61,6 +62,8 @@ function zoneOf(mode) {
   if (mode === "FERRY") return 200;
   return 450; // trains
 }
+/** How far past a stop's point you can be while the vehicle stands there: half its length and a blurred stop. */
+const halfOf = (mode) => (["BUS", "COACH"].includes(mode) ? 30 : mode === "TRAM" ? 45 : mode === "SUBWAY" ? 80 : mode === "SUBURBAN" ? 130 : 220);
 const isRoadMode = (mode) => ["BUS", "COACH", "TRAM"].includes(mode);
 
 // ---- the line of a ride, measured once per leg ----
@@ -111,8 +114,8 @@ function project(shape, p, expected = null) {
     hits.push({ off, along: cum[i - 1] + f * len, slack: shape.real ? Math.min(400, Math.max(0, len - 500) * 0.1) : 1500 });
   }
   const near = hits.filter((h) => h.off <= min + 25);
-  if (expected == null) return near.reduce((a, b) => (b.off < a.off ? b : a));
-  return near.reduce((a, b) => (Math.abs(b.along - expected) < Math.abs(a.along - expected) ? b : a));
+  const hit = near.reduce(expected == null ? (a, b) => (b.off < a.off ? b : a) : (a, b) => (Math.abs(b.along - expected) < Math.abs(a.along - expected) ? b : a));
+  return { ...hit, min }; // min: how far from the line at all, the fitting piece may be a little further
 }
 
 /** When the vehicle should be at `along` metres. */
@@ -180,6 +183,7 @@ const freshRide = (li, key) => ({
   li, key,
   aboard: null,        // null | "guess" | "likely" | "sure" | "user"
   missed: null,        // null | "seen" | "user"
+  waits: false,        // you said "I'm not on it" at the stop, and nobody knows whether it has left: you wait on
   wasNear: false,      // you were in the station zone
   there: null,         // where you reached the boarding area ([lat, lon])
   quietSince: 0,       // since when you aren't taking steps
@@ -194,12 +198,13 @@ const freshRide = (li, key) => ({
   steady: [],                        // spots along the line over the last 2 min, for slow buses: { t, along, steps }
   stepSince: 0,                      // since when the sensor feels steps
   exitSteps: 0,                      // steps felt at your exit
-  reachedExit: false, pastExit: false, pastSince: 0,
+  reachedExit: false, halted: false, pastExit: false, pastSince: 0,
   awaySince: 0,                      // since when you're off the line, not riding
   left: false,                       // you got off before your stop
   track: [],                         // fixes along the line in the last 3 min, while surely on board: { t, along, v, acc }
   lagArr: 0,                         // the arrival time that `lag` was measured against
   lag: null,                         // minutes later than the live times, once that is sure
+  stood: null, clear: "",            // the last stop before yours: where it stood there, and which one it has left
   judged: 0,                         // up to where (metres) planned stops were looked at
   doubt: null, doubted: false,       // may be another train: { why, stop }, once per ride
 });
@@ -310,18 +315,46 @@ export function createTracker() {
   }
 
   /**
+   * Has the vehicle left the last stop before yours? It counts as "passed" on the display while the train still rolls in,
+   * and in the next minute the doors open there: "get off now" would send you out one stop too early.
+   * True: it stood there and drove on, went through without braking, or is far behind it. Null: GPS can't tell now.
+   */
+  function hasLeft(r, sh, leg, along, onLine, reported, now) {
+    const mark = sh.marks.findLast((x) => x.i != null);
+    if (!mark || r.clear === leg.stops[mark.i].name) return true;
+    const last = trail[trail.length - 1], hop = sh.total - mark.along, past = along - mark.along, road = isRoadMode(leg.mode), half = halfOf(leg.mode);
+    let speed = reported >= 0 ? reported : null;
+    const exact = speed != null, before = exact ? null : trail.findLast((x) => last.t - x.t >= 7 * SEC);
+    if (before && last.t - before.t <= 15 * SEC) { // the phone reports no speed: from the last 10 seconds, a stop is too short for speedNow()
+      const d = metersBetween(before.p, last.p);
+      speed = d <= Math.max(8, (before.acc + last.acc) * 0.35) ? 0 : d / ((last.t - before.t) / SEC);
+    }
+    if (!onLine || !last || now - last.t > (speed < 1 ? 45 : 12) * SEC) return null; // a phone that lies still sends nothing new
+    if (speed != null && speed < 1 && Math.abs(past) <= half + 60) r.stood = Math.min(r.stood ?? along, along);
+    const start = Math.min(road ? 15 : 60, hop * 0.3);
+    // it stood well before the stop: held at a signal, it still has to call there. A bus also waits at the red light just before its stop
+    const held = r.stood < mark.along - half * 0.6;
+    const drove = r.stood != null && along > r.stood + (speed > 2 ? 30 : 60) && past > (held ? Math.min(half + 20, hop * 0.45) : road ? start : 0);
+    const through = past > start && past + (speed * speed) / 2.4 > half + 30 + (exact ? 0 : speed * 8); // too fast to stop at this platform (not exact: that was its speed a few seconds ago)
+    if (drove || through || past > Math.min(half * 1.6 + 60, hop * 0.5)) { r.clear = leg.stops[mark.i].name; r.stood = null; return true; }
+    return false;
+  }
+
+  /**
    * Did you really walk away? Steps alone don't count (you may walk to the door), nor does creeping forwards (the train may).
    * Needs GPS to show a walk: with steps in any direction, without them sideways or backwards, or a long one.
    */
-  function walkedOff(foot, acc, dir, gpsSpeed, activity) {
+  function walkedOff(foot, acc, dir, gpsSpeed, activity, { min: off, along }) {
     if (!foot) return null;
     const last = trail[trail.length - 1], time = (last.t - foot.t) / SEC, way = movement(foot.p, last.p, dir);
     const pace = way.dist / Math.max(1, time);
     if (foot.steps >= foot.n * 0.5) {
       return time >= 10 && foot.n >= 3 && !foot.gap && pace > 0.4 && pace < (activity === "run" ? 5 : 2.4) && way.dist >= (gpsSpeed ? Math.max(20, 15 + acc * 0.35) : 25 + acc * 0.7) ? way : null;
     }
-    const across = Math.max(way.side, -way.fwd);
-    return (time >= 15 && across >= Math.max(30, 10 + acc)) || (time >= 75 && way.dist >= 120 + acc && pace <= 2) ? way : null;
+    if (activity === "vehicle" || pace > 2) return null;                          // a train creeping into the station
+    const on = foot.along == null ? way.fwd : along - foot.along;                 // metres along the line, also round a corner
+    const across = Math.max(Math.min(way.side, off), -on);                   // where the track bends, the train goes sideways too, but stays on it
+    return (time >= 15 && across >= Math.max(30, 10 + acc)) || (time >= 75 && way.dist >= 120 + acc && (off > 30 + acc * 0.3 || on < way.dist * 0.5)) ? way : null;
   }
 
   /** First look (app just opened): which ride is it about? */
@@ -360,7 +393,7 @@ export function createTracker() {
       : m?.aboard && m.aboard !== "guess" ? "vehicle" : s.activity === "vehicle" ? "still" : s.activity ?? (speed != null ? "still" : null);
 
     const out = (state, li, extra = {}) =>
-      ({ state, li, sure: false, ask: null, progress: 0, next: null, stopsLeft: 0, offRoute: false, movedAs, lag: null, doubt: null, ...extra });
+      ({ state, li, sure: false, ask: null, waits: false, clear: null, progress: 0, next: null, stopsLeft: 0, offRoute: false, movedAs, lag: null, doubt: null, ...extra });
     const DONE = () => { finished = true; return out("done", -1, { sure: true, progress: 1 }); };
 
     // A ride was ended, but you're still rolling towards its exit: take it back.
@@ -453,9 +486,9 @@ export function createTracker() {
       else m.steady = [];
 
       // the walk you're on (a red light or a bad fix doesn't end it)
-      const pace = speed != null && speed >= 0.5 && speed <= (s.activity === "walk" ? 2.6 : 4.8);
+      const pace = speed != null && speed >= 0.5 && speed <= (s.activity === "walk" ? 2.6 : 4.8) && s.activity !== "vehicle"; // creeping into the station is no walk
       if (pace) {
-        m.foot ||= { t: last.t, p: here, n: 0, steps: 0, gap: 0 };
+        m.foot ||= { t: last.t, p: here, along: pr.along, n: 0, steps: 0, gap: 0 };
         m.foot.n++; m.foot.gap = 0;
         if (steps) m.foot.steps++;
       } else if (m.foot && (++m.foot.gap > 2 || speed > 4.8)) m.foot = null;
@@ -467,8 +500,10 @@ export function createTracker() {
     const ridden = m.hits >= 2 ? pr ? pr.along - m.hitAlong : 0 : 0;
 
     // ---- are you on it? ----
+    if (now < dep && !m.left) { m.missed = null; m.waits = false; }        // it's only late: the new time hasn't come yet
+    if (m.waits && (leg.realTime || now > dep + 15 * MIN || (here && !inZone))) { m.waits = false; m.missed = "user"; }
     if (m.missed) {
-      const need = m.missed === "user" ? { hits: 5, time: 60 * SEC, lag: 6 * MIN } : { hits: 3, time: 10 * SEC, lag: 20 * MIN };
+      const need = m.missed === "user" ? { hits: 5, time: 60 * SEC, lag: (leg.realTime ? 6 : 20) * MIN } : { hits: 3, time: 10 * SEC, lag: 20 * MIN };
       if (m.hits >= need.hits && last.t - m.hitSince >= need.time && ridden > 200 && lag < need.lag) { m.missed = null; m.left = false; m.aboard = "sure"; }
       else return out("missed", li, { sure: true, offRoute: m.left });
     }
@@ -503,11 +538,13 @@ export function createTracker() {
       const stopsLeft = ahead.length + 1;
       const nearExit = (toExit <= zone + acc || (onLine && left <= zone)) && (!onLine || along > sh.total * 0.5);
 
-      if (isNew && nearExit) m.reachedExit = true;
+      if (isNew && nearExit) { m.reachedExit = true; if (speed != null && speed < 0.8) m.halted = true; }
       const atExit = toExit <= Math.min(zone, 200) + acc;                // surely at the platform, not waiting outside the station
       if (isNew && nearExit && steps && !inVehicle) m.exitSteps++;
 
-      const way = here && !inVehicle ? walkedOff(m.foot, acc, directionAt(sh, along), s.speed != null, s.activity) : null;
+      let way = here && !inVehicle ? walkedOff(m.foot, acc, directionAt(sh, along), s.speed != null, s.activity, pr) : null;
+      // you walk to the door while the train creeps in: steps, and forwards along the line, but it hasn't stood at the platform yet
+      if (way && onLine && nearExit && !m.halted && m.foot.along != null && pr.along - m.foot.along > way.dist * 0.6 && last.t - m.foot.t < 60 * SEC) way = null;
       if (way) {
         if (nearExit) return finishRide();
         if (!onLine && toExit < 2500 && now > arr) return finishRide();
@@ -547,6 +584,11 @@ export function createTracker() {
       const leave = () => { m.aboard = null; m.missed = "seen"; m.left = true; m.hits = 0; return out("missed", li, { sure: true, offRoute: true }); };
       if (off && ((!inVehicle && now - m.offSince >= 90 * SEC) || now - m.offSince >= 10 * MIN)) return leave();
 
+      // the phone slept through your stop and GPS now shows you kilometres beyond the end of the ride: never "get off now" by the timetable
+      const far = !!here && !onLine && now > arr + MIN && toExit > Math.max(2500, zone + 1000) + acc;
+      const beyond = far ? movement(sh.line[sh.line.length - 1], here, directionAt(sh, sh.total)) : null;
+      if (far && (sh.total - pr.along < zone + 300 || beyond.fwd > beyond.dist * 0.6)) return out("onboard", li, { progress: 1, stopsLeft: 0, offRoute: true });
+
       // staying put while the vehicle should be far away: you got off early, or it's stuck. Ask first, decide later.
       let stuck = false;
       if (here && !inVehicle && !nearExit && vehicleAway > Math.min(1500, sh.total * 0.3)) {
@@ -560,8 +602,9 @@ export function createTracker() {
       else if (m.stay && m.stuckAt === m.stay.t && !inVehicle) stuck = true;
 
       const sure = !off && !stuck && !m.doubt && (m.aboard === "sure" || m.aboard === "user");
+      const clear = hasLeft(m, sh, leg, along, !!here && onLine, s.speed ?? -1, now);
       const info = {
-        sure, offRoute: off, ask: off || stuck || m.doubt || m.aboard === "likely" ? "aboard" : null,
+        clear, sure, far, offRoute: off || far, ask: off || stuck || m.doubt || m.aboard === "likely" ? "aboard" : null,
         lag: m.lag, doubt: m.doubt,
         progress: sh.total ? Math.min(1, Math.max(0, along / sh.total)) : 0,
         next: nextMark ? { name: nextMark.name, time: m.lag ? new Date(ms(nextMark.time) + m.lag * MIN).toISOString() : nextMark.time } : null, stopsLeft,
@@ -570,7 +613,7 @@ export function createTracker() {
       const close = isRoadMode(leg.mode) ? 350 : 1500;
       const soon = here && onLine ? left <= Math.min(close, sh.total * 0.4) || nearExit && along > sh.total * 0.5
         : now >= arr - MIN && (m.along == null || now - Math.max(0, m.alongT - timeAt(sh, m.along)) >= arr - MIN);
-      return out(stopsLeft === 1 && soon ? "alight" : "onboard", li, info);
+      return out(stopsLeft === 1 && soon && !far && clear !== false ? "alight" : "onboard", li, info);
     }
 
     // ================= not on it (yet) =================
@@ -589,21 +632,24 @@ export function createTracker() {
 
     const offRoute = inVehicle && !onLine;                               // riding something that isn't on this line
     const near = inZone || (!here && (m.wasNear || !everGps)) || (onLine && pr.along <= zone * 3 && !onFoot);
-    return out(near ? "boarding" : "heading", li, { ask: now > dep + 45 * SEC ? "aboard" : null, offRoute });
+    return out(near ? "boarding" : "heading", li, { ask: now > dep + 45 * SEC && !m.waits ? "aboard" : null, waits: m.waits, offRoute });
   }
 
   /**
-   * The rider tapped an answer: "aboard" (I'm on it), "missed" (I'm not), or "off" (I got off).
-   * "I'm not on it" at your own exit means you got off there.
+   * The rider tapped an answer: "aboard" (I'm on it), "missed" (I'm not), "gone" (it left without me) or "off" (I got off).
+   * "I'm not on it" at your own exit means you got off there; at the stop it may still come, without live data nobody knows.
    */
   function answer(what, now) {
     if (!m) return;
     if (what === "missed" && m.aboard && (shown === "alight" || m.reachedExit)) what = "off";
+    if (what === "missed" && !m.aboard && m.wasNear && shown === "boarding") { m.waits = true; m.hits = 0; return; }
+    if (what === "gone") what = "missed";
     if (what === "aboard") {
+      m.waits = false;
       Object.assign(m, { aboard: "user", doubt: null, missed: null, left: false, offFixes: 0, offSince: 0, pastExit: false, pastSince: 0, foot: null, awaySince: 0 });
       if (m.stay) m.stay.t = now ?? m.stay.t;
     }
-    if (what === "missed") { m.left = !!m.aboard; m.missed = "user"; m.aboard = null; m.hits = 0; }
+    if (what === "missed") { m.waits = false; m.left = !!m.aboard; m.missed = "user"; m.aboard = null; m.hits = 0; }
     if (what === "off") m.over = now ?? true;
   }
 

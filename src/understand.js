@@ -6,7 +6,7 @@
 //   3. a cache, so the same question never goes to the AI twice in a day
 
 import { readTripWithAI, hasAI } from "./ai.js";
-import { berlinNow, whenFrom } from "./dates.js";
+import { berlinNow, whenFrom, inAWhile } from "./dates.js";
 import { DTICKET_WORDS } from "./routing.js";
 import { msg, UserError } from "./i18n.js";
 import { onlySaid } from "./places.js";
@@ -39,10 +39,11 @@ const WANT = /^(?:(?:i|we)(?:\s+am|'m|\s+are|'re)?\s+(?:need|want|looking for|se
 // Signs the sentence is more than the quick reader can handle safely:
 //   "to X from Y" (start said last), "work: …", "my location", "home", long rambling place names.
 const COMPLEX = new RegExp(`[:;]|(^|\\s)(${TO_WORDS})\\s.+\\s(from|von|ab)\\s|\\b(work|office|home|my location|arbeit|büro|zuhause|nach hause|mein standort)\\b`, "i");
+const TWO_TRIPS = new RegExp(`(^|\\s)(${TO_WORDS})\\s.+(?:[,;]|\\s(?:und|and|dann|then|danach|anschließend))\\s+(?:dann\\s+|then\\s+|danach\\s+|weiter\\s+|on\\s+)*(?:${TO_WORDS})\\s`, "i");
 const looksBroken = (q) => [q.from, q.to].some((x) => x && (x.split(/\s+/).length > 6 || /^(i|we|ich|wir)\b|\b(want|will|möchte)\b/i.test(x)));
 
 export function needsAI(text) {
-  return (!HAS_TO.test(text) && !WANT.test(text.trim())) || NEEDS_AI.test(text) || COMPLEX.test(text) || looksBroken(readSimple(text));
+  return (!HAS_TO.test(text) && !WANT.test(text.trim())) || NEEDS_AI.test(text) || COMPLEX.test(text) || TWO_TRIPS.test(text) || looksBroken(readSimple(text));
 }
 
 /**
@@ -50,6 +51,14 @@ export function needsAI(text) {
  *   "from X to Y", "X to Y", "to Y", "i want to go to Y", "how do i get to Y", "take me to Y",
  *   "von X nach Y", "X nach Y", "nach Y", "ich will nach Y", "wie komme ich zum Y", "bring mich zur Y".
  */
+// "jetzt nach Mainz", "next train to Mainz", "hey can you bring me to Mainz": nothing here is a start, though Zug and Train are towns
+const NO_START = new RegExp(`^(?:(?:${[
+  "hey|hi|hello|hallo|ok|okay|bitte|please|jetzt|now|sofort|schnell|can|could|you|kannst|könntest|du|i|we|me|us|ich|wir|mich|uns|bring|take|get|need|want",
+  "a|an|the|der|die|das|den|dem|ein|eine|einen|next|nächste[rnms]?|naechste[rnms]?|best|beste[rnms]?|direct|direkte[rnms]?|return|trip|fahrt|reise|ticket",
+  "wann|wo|wie|when|where|which|what|welche[rsnm]?|gibt|gibts|es|there|is|are|does|do|goes|go|leaves?|leaving|runs?|departs?|fährt|fahren|geht|gehen|kommt|kommen|zurück|back|mir|mal|noch|nochmal|show|zeig|zeige|find|finde|such|suche",
+  "zug|züge|bus|busse|(?:[su]-?\\s?)?bahn|tram|straßenbahn|strassenbahn|trains?|connections?|verbindung(?:en)?|route|weg|way",
+].join("|")})(?:[\\s,!.]+|$))+$`, "iu");
+
 export function readSimple(text) {
   let t = text.replace(/[?.!]+$/, "").trim().replace(WANT, "");
 
@@ -86,6 +95,7 @@ export function readSimple(text) {
   if (!m) return { ...base, from: null, to: tidy(t) };
 
   let from = tidy(m[1]?.replace(/^(from|von|ab)\s+/i, "")) || null;
+  if (from && !/^(from|von|ab)\s/i.test(t) && NO_START.test(from)) from = null;
   if (from && /^(here|my location|me|hier|meinem standort|mein standort)$/i.test(from)) from = null;
   return { ...base, from, to: tidy(m[2]) };
 }
@@ -98,6 +108,9 @@ function placeAfterLabel(text) {
     || text.match(/\b(?:work|office|job|arbeit|büro)\b[\s,]+(?:is|ist|at|bei|also|=)\s+(.+?)(?:\s+(?:from|von|ab)\s+.*)?$/i);
   return m ? m[1].replace(/[,.;]+$/, "").trim() : null;
 }
+
+/** Only a label, nothing to look up on the map: the page knows the address, we don't. */
+export const isLabel = (name) => /^((my|to|at|nach|zu[mr]?|im|ins?|von|the|der|die|das|dem|meine[mr]?)\s+)*(home|haus|hause|zuhause|daheim|work|job|office|arbeit|arbeitsplatz|büro)$/iu.test(String(name || "").trim()) && !/^((the|das|im|zum|der|die|dem|ins?)\s+)?haus$/i.test(String(name).trim());
 
 /** Safety net: if the AI's answer is missing or misplaces something, repair it from the sentence. */
 // "here" / "my current location (in Darmstadt)" = where the phone is
@@ -146,16 +159,51 @@ async function readWithAI(text, who) {
   return q;
 }
 
+// ---- things plain code reads better than the AI, taken out before anyone looks for places ----
+const END = "(?=\\s+(?:nach|zu[mr]?|to|from|von|ab|at|by|um|in|bis|gegen|and|und|with|mit|ohne|without|via|über|morgen|heute|jetzt|tomorrow|today|tonight|now|please|bitte)(?!\\p{L})|\\s*[,;.?!]|\\s*$)";
+const NO_ICE = /(?<!\p{L})(?:(?:aber\s+|but\s+)?(?:ohne|without|kein(?:e[nr]?)?|no|nicht\s+(?:mit|im)|not\s+(?:by|with|on|via))\s+(?:an?\s+|the\s+|de[nm]\s+|einen\s+|einem\s+)?ices?|(?:nur|only)\s+(?:mit\s+|with\s+|by\s+)?(?:dem\s+)?regional(?:verkehr|züge?n?|bahn(?:en)?)?(?:\s+trains?)?|regional\s+(?:trains?\s+)?only)(?!\p{L})/iu;
+const BACK = /(?<!\p{L})(?:(?:hin\s+|there\s+)?(?:und|and)\s+(?:(?:wieder|then)\s+)?(?:zurück|back(?:\s+again)?))(?!\p{L})/iu;
+const LAST = /(?<!\p{L})(?:(?:when\s+(?:is|does)|wann\s+(?:ist|fährt|geht|kommt))\s+)?(?:(?:mit\s+|with\s+)?(?:dem\s+|der\s+|die\s+|the\s+))?(?:letzte[nr]?|last)\s+(?:zug|bus|bahn|s-bahn|u-bahn|tram|straßenbahn|train|connection|verbindung)(?!\p{L})/iu;
+const VIA = new RegExp(`(?<!\\p{L})(?:via|über)\\s+(?!(?:nacht|mittag|weihnachten|ostern|pfingsten|silvester|neujahr|das|die|den|dem)(?!\\p{L})|\\d)\\p{L}[^,;?!]*?${END}`, "iu");
+
+/**
+ * The question without "in 20 min", "ohne ICE", "über Koblenz" …, and put(q) to add them to what was read from the rest.
+ * What we can't plan is reported in q.ignored instead of being searched as part of a place name.
+ */
+export function peel(text) {
+  const ignored = [], cut = (re, what) => { if (!re.test(rest)) return false; rest = rest.replace(re, " "); if (what) ignored.push(what); return true; };
+  let rest = text;
+  const later = inAWhile(rest);
+  if (later) rest = later.text;
+  const slow = cut(NO_ICE);
+  cut(BACK, "back");
+  cut(LAST, "last");
+  // "über" is only a way there if a destination is named too
+  if (/\s(nach|zu[mr]?|to)\s|^\s*(nach|zu[mr]?|to)\s/i.test(rest.replace(VIA, " "))) cut(VIA, "via");
+  if (rest !== text) rest = rest.replace(/\s+/g, " ").replace(/\s+([,;.?!])/g, "$1").replace(/,(?:\s*,)+/g, ",").replace(/^[\s,;.]+|[\s,;]+$/g, "");
+  const put = (q) => {
+    for (const x of [q, ...(q.trips || [])]) {
+      if (later) Object.assign(x, { time: new Date(Date.now() + later.minutes * 60000).toISOString(), arriveBy: false });
+      if (slow) x.prefer = "no_highspeed";
+      if (ignored.length) x.ignored = ignored;
+    }
+    return q;
+  };
+  return { text: rest, put };
+}
+
 // Same question on the same day -> same answer, no new AI call.
 const cache = new Map();
-export async function readWithAICached(text, who) {
+const copy = (q) => ({ ...q, ...(q.trips ? { trips: q.trips.map((x) => ({ ...x })) } : {}) }); // "in 20 min" is added to the copy, never kept
+export const readAgain = async (text, who) => { const p = peel(text); return p.put(await readWithAICached(p.text, who)); };
+async function readWithAICached(text, who) {
   const key = berlinNow().slice(0, 10) + "|" + text.trim().toLowerCase();
-  if (cache.has(key)) return { ...cache.get(key) };
+  if (cache.has(key)) return copy(cache.get(key));
   const q = await readWithAI(text, who);
   if (!q.to) return q; // don't remember a broken answer
   if (cache.size > 500) cache.delete(cache.keys().next().value);
   cache.set(key, q);
-  return { ...q };
+  return copy(q);
 }
 
 /**
@@ -165,8 +213,13 @@ export async function readWithAICached(text, who) {
  * @param {object} who  { userKey, report }: the visitor's own AI key, see ai.js
  */
 export async function understand(text, lang = "de", who = {}) {
+  const p = peel(text);
+  return p.put(await read(p.text, lang, who));
+}
+async function read(text, lang, who) {
   const ai = hasAI(who.userKey);
   const simple = () => ({ ...readSimple(text), usedQuickReader: ai }); // no AI to ask later: search places less strictly right away
+  if (!text || (!/[:;,]/.test(text) && !NEEDS_AI.test(text) && isLabel(readSimple(text).to))) return { ...readSimple(text), to: null }; // "take me home": the AI doesn't know where that is either
   if (!needsAI(text)) return simple();
   try {
     if (!ai) throw new Error("no key");

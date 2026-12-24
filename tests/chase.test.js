@@ -58,3 +58,14 @@ test("numbers around a limit don't make the pace jump", () => {
   for (let s = 0; s < 40; s++) seen.add(c.update({ key: "a", meters: 360 + (s % 2 ? 6 : -6), secs: 220, at: s * 1000 }).i);
   assert.equal(seen.size, 1);
 });
+
+test("never short by more than the time left; walking beside the platform there is no number at all", () => {
+  for (const v of [0.1, 0.3, 0.55, 1, 2]) for (const meters of [120, 180, 400]) {
+    const c = createChase();
+    for (let s = 0; s <= 60; s++) {
+      const r = c.update({ key: "x", meters: Math.round(meters - v * s), secs: 150 - s, speed: Math.max(1.3, v), at: s * 1000 });
+      assert.ok(r.gap == null || r.gap <= 150 - s, `${r.gap} s short with ${150 - s} s left`);
+      if (v < 0.5 && s > 15) assert.ok(r.gap == null, `${v} m/s closer: ${r.gap}`);
+    }
+  }
+});

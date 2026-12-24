@@ -13,7 +13,7 @@ const WINDOW = 15_000;              // your real progress is measured over the l
  *   i        pace you need: 0 easy walk, 1 fast walk, 2 jog, 3 run
  *   calm     don't chase it: it can't be made (or not without running, and you can't run)
  *   kmh      speed you need · you: speed at which you come closer now (km/h, null = not known yet)
- *   verdict  "ok" | "slow" (gap = seconds missing) | "go" (you're standing) | "away" (you get further away) | "" (not known yet)
+ *   verdict  "ok" | "slow" (gap = seconds missing, null = no sensible number) | "go" (you're standing) | "away" (you get further away) | "" (not known yet)
  *   done/due 0..1 of the way: where you are, and where you'd have to be by now
  */
 export function createChase() {
@@ -47,13 +47,15 @@ export function createChase() {
       const span = (at - trail[0].at) / 1000, closing = span >= 6 ? (trail[0].meters - meters) / span : null;
       const v = vague ? null : closing ?? speed, own = vague ? null : speed ?? closing; // coming closer decides whether it will do; your own speed, whether you move at all
       const gap = v == null ? null : Math.round(meters / Math.max(0.3, v) - left);      // (along a platform you walk without coming much closer)
+      const aside = closing != null && closing < 0.5 && own > 0.6;                       // you walk, but not towards it: metres / almost nothing says nothing
+      const round = Math.max(5, Math.ceil(gap / 5) * 5), missing = gap == null || aside || round > secs ? null : round; // never "10 min short" with 3 minutes left
       let verdict = v == null ? "" : closing != null && closing < -0.5 ? "away" : own <= 0.6 ? "go" : gap > (said === "ok" ? 8 : 3) ? "slow" : "ok";
       if (verdict !== said && said && at - saidAt < 3000) verdict = said; // no flicker
       else if (verdict !== said) { said = verdict; saidAt = at; }
 
       const share = (x) => Math.max(0, Math.min(1, x));
       return {
-        i, calm, verdict, vague, meters, secs, gap: Math.max(5, Math.ceil((gap ?? 0) / 5) * 5),
+        i, calm, verdict, vague, meters, secs, gap: missing,
         kmh: Math.min(20, Math.max(1, Math.ceil((meters / Math.max(1, left)) * 3.6))),
         you: own == null ? null : Math.max(0, Math.round(own * 3.6)),
         done: start ? share(1 - meters / start.meters) : 0, due: start ? share(1 - left / start.left) : 0,

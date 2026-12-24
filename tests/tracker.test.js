@@ -122,11 +122,33 @@ test("your answer counts at once, and a wrong 'missed' heals", () => {
   const on = replay(a, one, 35, 300, () => ({ p: pt(20), speed: 0, act: "still" }));
   assert.deepEqual(states(on), ["onboard"]);
 
-  const b = start();
-  replay(b, one, -60, 30, () => ({ p: pt(20), speed: 0 }));
+  const b = start(), known = [one[0], { ...train, realTime: true }];
+  replay(b, known, -60, 30, () => ({ p: pt(20), speed: 0 }));
   b.answer("missed", T0 + 30000);
-  assert.equal(last(replay(b, one, 35, 60, () => ({ p: pt(20), speed: 0 }))).state, "missed");
-  assert.equal(last(replay(b, one, 65, 400, riding(60))).state, "onboard");
+  assert.equal(last(replay(b, known, 35, 60, () => ({ p: pt(20), speed: 0 }))).state, "missed");
+  assert.equal(last(replay(b, known, 65, 400, riding(60))).state, "onboard");
+});
+
+test("'No' for a late train: you wait on, a new departure time brings it back, and it's noticed when you get on", () => {
+  const stand = () => ({ p: pt(20), speed: 0, act: "still" });
+  // no live data: nobody knows whether it has left
+  const a = start();
+  replay(a, one, -60, 60, stand);
+  a.answer("missed", T0 + 60000);
+  const wait = replay(a, one, 65, 500, stand);
+  assert.deepEqual([states(wait), wait.every((x) => x.waits && !x.ask)], [["boarding"], true]);
+  assert.equal(last(replay(a, one, 505, 900, riding(500))).state, "onboard");
+  // you say it's gone, or walk away: then it is
+  const b = start();
+  replay(b, one, -60, 60, stand);
+  b.answer("gone", T0 + 60000);
+  assert.equal(last(replay(b, one, 65, 90, stand)).state, "missed");
+  // live data said it had left, then it says 12 min late
+  const c = start(), live = (dep) => [one[0], { ...train, realTime: true, dep: iso(dep), arr: iso(dep + 20) }];
+  replay(c, live(0), -60, 60, stand);
+  c.answer("missed", T0 + 60000);
+  assert.equal(last(replay(c, live(0), 65, 120, stand)).state, "missed");
+  assert.equal(last(replay(c, live(12), 125, 300, stand)).state, "atStop");
 });
 
 test("arriving: get off, and walking away from a standing train ends the ride", () => {
@@ -347,6 +369,19 @@ test("walking off a tram is noticed when the phone gives a fix every second, but
 test("leaving the exit by car is arriving, not 'carried past your stop'", () => {
   const at = (s) => (s <= 1200 ? riding()(s) : s < 1215 ? { p: pt(20000), speed: 1, act: "walk" } : { p: pt(20000, (s - 1215) * 12), speed: 12, act: "vehicle" });
   often(one, -60, 1500, at, (seen, k) => assert.equal(last(seen).state, "done", `#${k}`));
+});
+
+test("the phone slept through your stop and wakes kilometres past it, off to the side: never 'get off now'", () => {
+  for (let deg = 0; deg < 360; deg += 30) for (const speed of [0, 25]) { // 0: straight on, 180: back where it came from, but not on the line
+    const a = (deg * Math.PI) / 180, side = deg % 180 ? 0 : 900;
+    const at = (s) => { const d = 5200 + speed * (s - 1560); return s <= 600 ? riding()(s) : s < 1560 ? {} : { p: pt(20000 + d * Math.cos(a), d * Math.sin(a) + side), speed, act: speed ? "vehicle" : "still" }; };
+    const seen = replay(start(), one, -60, 2100, at), woke = seen.slice((1560 + 60) / 5);
+    assert.ok(woke.every((x) => x.state !== "alight"), `${deg}°, ${speed} m/s: ${states(woke)}`);
+    if (deg <= 60 || deg >= 300) assert.ok(woke[0].offRoute && woke[0].stopsLeft === 0, `${deg}°, ${speed} m/s: past your stop`);
+  }
+  // far from the line in the middle of a late ride: that isn't past your stop
+  const late = replay(start(), one, -60, 1300, (s) => (s <= 600 ? riding()(s) : s < 1280 ? {} : { p: pt(13000, 4000), speed: 20, act: "vehicle" }));
+  assert.notEqual(last(late).stopsLeft === 0 && last(late).offRoute, true);
 });
 
 test("GPS running speed turns 'walk' from the sensor into 'run'", () => {

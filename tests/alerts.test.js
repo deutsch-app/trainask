@@ -120,3 +120,17 @@ test("rough or old GPS: no speed is claimed", () => {
   const c = createChase().update({ key: "x", meters: 400, secs: 180, speed: 3, at: 0, vague: true });
   assert.deepEqual([c.you, c.verdict], [null, ""]);
 });
+
+test("the platform changes twice: the sign keeps where you stood, the voice says what it said last", () => {
+  const a = createAlerts(), look = (track, s) => a.update({ legs: [leg("A", 600, 1200, { track })], where: { state: "atStop", li: 0 }, now: T0 + s * 1000 });
+  look("6", 0); look("9", 2);
+  const r = look("11", 4);
+  assert.deepEqual([r.events.map((e) => [e.from, e.to]), [r.moved.from, r.moved.to]], [[["9", "11"]], ["9", "11"]]);
+  assert.equal(look("6", 6).moved, null); // back to where you still stand
+});
+
+test("rolling into the stop before yours: no 'get off' before it has left", () => {
+  const a = createAlerts(), go = (clear) => a.update({ legs: [leg("A", 0, 600)], where: { state: "onboard", li: 0, stopsLeft: 1, clear }, now: T0 + 590_000, metersLeft: 300, speed: 10 });
+  assert.notEqual(go(false).stage, "off");
+  assert.equal(go(true).stage, "off");
+});

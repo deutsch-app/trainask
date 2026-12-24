@@ -11,11 +11,12 @@ import { handleStatus } from "./status.js";
 import { handleDetect } from "./detect.js";
 import { handleStation } from "./station.js";
 import { handleSuggest } from "./suggest.js";
+import { handleSplit } from "./split.js";
 import { msg, pickLang, UserError } from "./i18n.js";
 
 const PUBLIC = path.join(ROOT, "public");
 const API = { "/api/ask": handleAsk, "/api/key": handleKey, "/api/refresh": handleRefresh, "/api/departures": handleDepartures, "/api/switch": handleSwitch, "/api/vehicle": handleVehicle,
-  "/api/status": handleStatus, "/api/detect": handleDetect, "/api/station": handleStation, "/api/suggest": handleSuggest };
+  "/api/status": handleStatus, "/api/detect": handleDetect, "/api/station": handleStation, "/api/suggest": handleSuggest, "/api/split": handleSplit };
 const TYPES = { ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8",
   ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon", ".json": "application/json",
   ".webmanifest": "application/manifest+json" };
@@ -56,7 +57,7 @@ function readJson(req) {
 }
 
 /** What the page should know about the AI, see handleAsk. */
-const about = (e) => ({ ...(e.noAI ? { noAI: true } : {}), ...(e.keyRefused ? { keyRefused: true } : {}) });
+const about = (e) => ({ ...(e.noAI ? { noAI: true } : {}), ...(e.keyRefused ? { keyRefused: true } : {}), ...(e.needStart ? { needStart: true } : {}), ...(e.justWalk ? { justWalk: e.justWalk } : {}) });
 
 async function handleApi(req, res, route) {
   const visitor = visitorIp(req);

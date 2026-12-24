@@ -95,3 +95,28 @@ test("another one soon, no answer, an error, or daytime: say nothing", async () 
   assert.deepEqual((await evening([240], { hour: 12 })).slice(0, 2), [null, 0]);
 });
 
+test("the app is in the background: it goes on looking, half as often, only with notifications on", async () => {
+  const { mock } = await import("node:test"), kept = {}, was = globalThis.localStorage, nav = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+  const T = Date.now(), trip = tripAt(T + 600000);
+  Object.defineProperty(globalThis, "localStorage", { value: { getItem: (k) => kept[k] ?? null, setItem: (k, v) => { kept[k] = v; } }, configurable: true, writable: true });
+  Object.defineProperty(globalThis, "navigator", { value: { serviceWorker: {} }, configurable: true });
+  globalThis.Notification = { permission: "granted" };
+  try {
+    for (const [on, want] of [["1", 5], ["0", 0]]) {
+      kept["al.note"] = on;
+      mock.timers.enable({ apis: ["setInterval"] });
+      await withServer(() => ({ rides: [{ found: true }, { found: true }] }), async (calls) => {
+        ride(trip); startLive(); await soon();
+        document.hidden = true;
+        calls.length = 0;
+        for (let s = 0; s < 300; s += 30) { mock.timers.tick(30_000); await soon(); }
+        assert.equal(calls.filter(([u]) => u === "/api/status").length, want);
+      });
+      mock.timers.reset();
+    }
+  } finally {
+    document.hidden = false; delete globalThis.Notification;
+    Object.defineProperty(globalThis, "localStorage", { value: was, configurable: true, writable: true });
+    if (nav) Object.defineProperty(globalThis, "navigator", nav);
+  }
+});

@@ -37,8 +37,10 @@ function askWhere(d) {
     const b = form.querySelector("button");
     b.disabled = true;
     // the search finds the place; the route itself is planned from the vehicle
-    const { ok, data } = await askServer({ text: state.pos ? t("q.to", { to }) : t("q.fromTo", { from: d.stop, to }), dticket: state.dticket, ...(state.pos || {}) });
+    const { ok, data } = await askServer({ text: state.pos ? t("q.to", { to }) : t("q.fromTo", { from: d.stop, to }), dticket: state.dticket, ...(state.pos || {}) })
+      .catch((e) => ({ ok: false, data: { error: e.message } })); // no internet: what you typed stays, and you can try again
     b.disabled = false;
+    if (!b.isConnected || !document.getElementById("dialog").open) return; // closed meanwhile
     const place = data.query?.to || (data.understood?.to && { name: data.understood.to.name, place: data.understood.to.place });
     if (!place?.place) { const el = document.getElementById("on-err"); if (el) el.textContent = data.error || t("err.generic"); return; }
     if (!ok || place) go(d, place);
@@ -54,9 +56,12 @@ async function go(d, to = state.run?.lastQuery?.to || null) {
   try {
     const data = await switchServer({ tripId: d.tripId, stopId: d.stopId, dep: d.planned || d.dep, to, prefer: state.lastQuery?.prefer, dticket: state.lastQuery?.dticket ?? state.dticket });
     closeDialog();
+    const same = !!liveTrip() && to === state.run.lastQuery?.to; // another train on the same journey: "later than planned" still means your first plan
     Object.assign(state, { trips: data.trips, sel: 0, lastQuery: data.query, lastUnderstood: null });
-    startRide({ aboard: true });
-  } catch (e) { openDialog(`${d.line} → ${d.headsign}`, `<p>${esc(e.message)}</p>`); }
+    startRide({ aboard: true, same });
+  } catch (e) {
+    openDialog(`${d.line} → ${d.headsign}`, `<p role="alert">${esc(e.message)}</p><div class="stack"><button type="button" class="btn main" data-pick="again">${esc(t("err.again"))}</button></div>`, () => go(d, to));
+  }
 }
 
 const pick = (b) => {
@@ -94,7 +99,7 @@ function draw() {
     !only && s.looking && found.length ? `<p class="hint">${t("on.improving")}</p>` : "",
     likely.length ? (near.length ? `<h3>${t("on.likely")}</h3>` : "") + list(likely, 0) : "",
     near.length ? `<h3>${esc(t("on.fromStop", { stop: s.stop }))}</h3>` + list(near, likely.length) : "",
-    !state.pos && !s.waiting ? stopForm(s) : !found.length ? (s.waiting ? loading(t("on.detecting")) : `<p>${esc(s.error || t("on.needGps"))}</p>`) : "",
+    !state.pos && !s.waiting ? stopForm(s) : !found.length ? (s.waiting ? loading(t("on.detecting")) : `<p>${esc(s.error || t("on.noneNear"))}</p>`) : "",
     only ? `<div class="stack"><button type="button" class="btn" data-pick="all" data-key="all">${icon("clock")}${t("on.showList")}</button></div>` : "",
     answers(myRide()),
   ].join("");
@@ -126,7 +131,7 @@ async function useStop(place, typed) {
   const s = search;
   s.typed = typed;
   if (!place) { // the normal search knows every stop: ask it for this name (no AI needed for "from X to X")
-    const { data } = await askServer({ text: t("q.fromTo", { from: typed, to: typed }) }).catch(() => ({ data: {} }));
+    const { data } = await askServer({ text: t("q.fromTo", { from: typed, to: typed }) }).catch((e) => ({ data: { error: e.message } }));
     const found = data.understood?.from?.place;
     if (search !== s) return;
     if (!found) { s.error = data.error || t("err.generic"); s.body = null; return draw(); }

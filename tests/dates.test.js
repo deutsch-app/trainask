@@ -38,3 +38,12 @@ test("German day words work too", () => {
   assert.equal(berlin(whenFrom("morgen", "09:30")), berlin(whenFrom("tomorrow", "09:30")));
   assert.equal(whenFrom("heute", null), null);
 });
+
+test("a date with a past year (the AI guessed it): the next time that day comes", () => {
+  const today = berlinNow().slice(0, 10), year = Number(today.slice(0, 4));
+  const day = (d) => berlin(whenFrom(d, "09:30")).slice(0, 10);
+  assert.equal(day(`2024-${today.slice(5)}`), today);
+  assert.equal(day("2024-12-31"), `${year}-12-31`);
+  assert.equal(day("2020-01-01"), today.endsWith("01-01") ? today : `${year + 1}-01-01`);
+  assert.match(day("2024-02-29"), /-02-29$/);
+});

@@ -2,9 +2,9 @@
 //   POST /api/ask      a question  -> understood trip + connections + summary
 //   POST /api/refresh  live update -> the same trip planned again with fresh data (no AI)
 
-import { understand, readWithAICached } from "./understand.js";
+import { understand, readAgain, isLabel } from "./understand.js";
 import { findPlace } from "./places.js";
-import { plan, routerGet, tripKey, cancelledLast } from "./routing.js";
+import { plan, routerGet, tripKey, cancelledLast, isCancelled } from "./routing.js";
 import { verifyTrips } from "./status.js";
 import { summarize } from "./summary.js";
 import { minutesBetween } from "./dates.js";
@@ -59,31 +59,40 @@ async function answer(body, who) {
   if (!text) throw new UserError(msg(lang, "noText"));
 
   let q = await understand(text, lang, who);
+  if (isLabel(q.to)) q.to = null; // "home" is no place on the map
   if (!q.to) throw Object.assign(new UserError(msg(lang, "noDestination")), q.noAI ? { noAI: true } : {});
-  if (q.trips) { // several trips in one message: plan the one the user picked, or ask which one
+  /** Several trips in one message: plan the one the user picked, or ask which one. */
+  const which = () => {
+    if (!q.trips) return null;
     const pick = q.trips[Number(body.trip)];
     if (!pick) return { choose: q.trips.map((x) => ({ from: x.from || null, to: x.to })) };
     q = { ...pick };
-  }
+    return null;
+  };
+  const choose = which();
+  if (choose) return choose;
 
   const understood = { from: null, to: null, time: null, arriveBy: false, prefer: null, dticket: false };
   const fail = failWith(understood);
   const here = check.position(body), gps = here && `${here.lat},${here.lon}`;
   const fromPick = check.place(body.fromPick), toPick = check.place(body.toPick);
+  const typedStart = check.text(body.fromText, 200), fromText = isLabel(typedStart) ? null : typedStart; // typed after "Where do you start?"
 
   // ---- 1. places ----
   async function resolvePlaces() {
     q.dticket = !!(body.dticket || q.dticket); // button on the page, or said in the question
     q.moreTime = body.moreTime === true;               // "More time" button: longer changes
-    q.prefer = check.prefer(body.prefer) || q.prefer;  // "Fastest" / "Fewest changes" buttons
+    q.prefer = q.prefer === "no_highspeed" ? q.prefer : check.prefer(body.prefer) || q.prefer; // "Fastest" / "Fewest changes" buttons; "ohne ICE" was said just now
+    if (fromText || isLabel(q.from)) q.from = fromText;
     Object.assign(understood, {
       time: q.time, arriveBy: !!q.arriveBy, prefer: q.prefer || null, dticket: q.dticket,
       lateOk: q.arriveBy && q.time ? clampLateOk(q) : null, early: q.early || null,
+      ...(q.ignored ? { ignored: q.ignored } : {}),
     });
 
     const strict = !!q.usedQuickReader;
     /** Not found: the page shows what was searched and what is close to it. */
-    const look = (which, name, near) => findPlace(name, { strict, near, lang }).catch((e) => {
+    const look = (which, name, near) => findPlace(name, { strict: strict && !(which === "from" && fromText), near, lang }).catch((e) => {
       if (e.options) understood[which] = { name, kind: "place", place: null, unknown: true, options: e.options };
       throw e;
     });
@@ -91,7 +100,10 @@ async function answer(body, who) {
     if (fromPick) from = { ...fromPick, options: [] };              // tapped "Did you mean…"
     else if (q.from) from = await look("from", q.from, gps);
     else if (gps) from = { name: msg(lang, "currentLocation"), kind: "gps", place: gps, options: [] };
-    else throw Object.assign(new UserError(msg(lang, "needStart")), { needStart: true });
+    else {
+      understood.to = toPick ? { ...toPick, options: [] } : { name: q.to, kind: "place", place: null }; // the page asks for the start and keeps the rest
+      throw Object.assign(new UserError(msg(lang, "needStart")), { needStart: true });
+    }
     understood.from = from;
 
     const to = toPick ? { ...toPick, options: [] } : await look("to", q.to, from.place);
@@ -103,17 +115,21 @@ async function answer(body, who) {
   try {
     [from, to] = await resolvePlaces();
   } catch (e) {
+    if (e.needStart) throw fail(e); // the AI can't know where you are
     // The quick reader's places didn't work (maybe a typo) -> ask the AI once and try again
-    const silent = () => { if (!e.needStart) who.report.noAI = true; }; // a missing start is not the AI's fault
+    const silent = () => { who.report.noAI = true; };
     if (q.noAI || !hasAI(who.userKey)) silent();
     if (!q.usedQuickReader || q.noAI || !(e instanceof UserError)) throw fail(e);
-    try { q = await readWithAICached(text, who); } catch { silent(); throw fail(e); } // no AI right now: what we know already
-    if (!q.to) throw fail(e);
+    try { q = await readAgain(text, who); } catch { silent(); throw fail(e); } // no AI right now: what we know already
+    if (!q.to || isLabel(q.to)) throw fail(e);
+    const several = which();
+    if (several) return several;
     try { [from, to] = await resolvePlaces(); } catch (e2) { throw fail(e2); }
   }
 
   // ---- 2. connections ----
   let trips = await plan(from.place, to.place, q);
+  const onFoot = trips.direct;
   if (!trips.length && !trips.walk) trips = await fromStops(from, to, q);
   if (!trips.length && !trips.walk && !toPick) { // a shop no bus goes to (a motorway stop): the next one with the same name
     const same = (o) => o.name.split(",")[0].toLowerCase() === to.name.split(",")[0].toLowerCase(), next = to.kind === "place" && to.options.find(same);
@@ -124,7 +140,8 @@ async function answer(body, who) {
   if (q.arriveBy && q.time) trips = await addSlightlyLateOptions(trips, from, to, q);
 
   if (!trips.length) {
-    throw fail(trips.walk ? msg(lang, "justWalk", { n: trips.walk }) : msg(lang, q.dticket ? "noDticketTrips" : "noTrips"));
+    if (trips.walk) throw fail(Object.assign(new UserError(msg(lang, "justWalk", { n: trips.walk })), { justWalk: trips.walk }));
+    throw fail(msg(lang, q.dticket ? "noDticketTrips" : "noTrips"));
   }
 
   // ---- 3. order, summary, and what the page needs for live updates ----
@@ -141,6 +158,7 @@ async function answer(body, who) {
     to: to.name,
     trips: ordered,
     cancelledDepartures,
+    walk: walkFirst(onFoot, ordered, q),
     answer: summarize(ordered, { ...said, lang }),
     answers: { de: summarize(ordered, { ...said, lang: "de" }), en: summarize(ordered, { ...said, lang: "en" }) },
     ai: hasAI(who.userKey) && !q.usedQuickReader,
@@ -148,6 +166,13 @@ async function answer(body, who) {
 }
 
 const summaryOptions = (q) => ({ dticket: q.dticket, arriveBy: q.arriveBy ? q.time : null });
+
+/** Minutes on foot if that gets you there before the first train or bus does, else null. */
+export function walkFirst(minutes, trips, q, now = Date.now()) {
+  if (!(minutes > 0 && minutes <= 45) || q.arriveBy) return null;
+  const go = Math.max(now, q.time ? Date.parse(q.time) : 0), first = Math.min(...trips.filter((t) => !isCancelled(t)).map((t) => Date.parse(t.end)));
+  return go + minutes * 60000 <= first ? minutes : null;
+}
 
 /** "Arrive by 8:00": also look for connections arriving a bit later, and label each one early/late (vsTarget). */
 async function addSlightlyLateOptions(trips, from, to, q) {
@@ -174,12 +199,18 @@ export function orderTrips(trips, q) {
   return [...trips].sort(fewest); // same number of changes: keeps the planner's order (by time)
 }
 
-/** Live updates: plan the same trip again with fresh real-time data. */
+const SHOWS = [1, 2, 3, 4, 5];
+/**
+ * Live updates: plan the same trip again with fresh real-time data. Two wishes make it lighter for the free planner:
+ * show: only the first n trips; gone: false = don't look for cancelled departures.
+ */
 export async function handleRefresh(body) {
   const from = check.place(body.from), to = check.place(body.to), time = check.time(body.time);
   const q = { time, arriveBy: !!body.arriveBy, prefer: check.prefer(body.prefer), dticket: !!body.dticket, moreTime: body.moreTime === true };
   if (!from || !to) throw new UserError(msg(body.lang, "nothingToRefresh"));
-  const trips = await plan(from.place, to.place, q);
-  const [, cancelledDepartures] = await Promise.all([verifyTrips(trips, { wait: EXTRAS_WAIT }), cancelledSoon(trips, { time: q.arriveBy ? null : time, dticket: q.dticket })]);
+  const all = await plan(from.place, to.place, q);
+  const trips = SHOWS.includes(body.show) ? cancelledLast(all).slice(0, body.show) : all; // fewer trips: fewer vehicles to look up
+  const gone = body.gone === false ? [] : cancelledSoon(trips, { time: q.arriveBy ? null : time, dticket: q.dticket });
+  const [, cancelledDepartures] = await Promise.all([verifyTrips(trips, { wait: EXTRAS_WAIT }), gone]);
   return { trips: cancelledLast(trips), cancelledDepartures, checked: new Date().toISOString() };
 }

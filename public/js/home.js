@@ -7,6 +7,7 @@ import { state } from "./state.js";
 import { openDialog, closeDialog } from "./dialog.js";
 import { findMyRide } from "./onboard.js";
 import { initStation, renderStation } from "./station.js";
+import { renderRoute, hasRoute } from "./route.js";
 import { onView } from "./views.js";
 
 const read = (key, empty) => { try { return JSON.parse(storage.get(key)) ?? empty; } catch { return empty; } };
@@ -19,7 +20,7 @@ function renderPlaces() {
     : `<span class="place empty"><button type="button" class="placego" data-set="${k}">${icon(k, 26)}<span><b>${t(`place.${k}`)}</b><small>${t("place.add")}</small></span></button></span>`).join("");
   $("h-recent").innerHTML = recent.map((r, i) => `<li><button type="button" class="rec" data-recent="${i}">${icon("clock", 22)}<span><b>${esc(r.to.name)}</b>${r.from ? `<small>${t("und.from")} ${esc(r.from.name)}</small>` : ""}</span>${icon("right", 20)}</button></li>`).join("");
   $("h-recentbox").hidden = !recent.length;
-  $("ex").hidden = recent.length > 0;
+  $("ex").hidden = recent.length > 0 || hasRoute(); // you know how it works
 }
 
 /** Remember where you went (the last 4 places). */
@@ -32,13 +33,16 @@ export function rememberTrip(understood) {
   renderPlaces();
 }
 
-function setPlace(k) {
+export const savedPlaces = () => read("places", {});
+/** The address of "home" or "work". then(): the question that needed it can go on. */
+export function setPlace(k, then = null) {
   const saved = read("places", {});
-  openDialog(t("place.title", { place: t(`place.${k}`) }), `<form class="ask1"><input id="placein" autocomplete="street-address" value="${esc(saved[k] || "")}" placeholder="${esc(t("place.ph"))}" aria-label="${esc(t("place.ph"))}"><button class="btn main">${t("save")}</button></form>`, (form) => {
+  openDialog(t("place.title", { place: t(`place.${k}`) }), `${then ? `<p class="lead">${esc(t("place.missing", { place: t(`place.${k}`) }))}</p>` : ""}<form class="ask1"><input id="placein" autocomplete="street-address" value="${esc(saved[k] || "")}" placeholder="${esc(t("place.ph"))}" aria-label="${esc(t("place.ph"))}"><button class="btn main">${t("save")}</button></form>`, (form) => {
     const v = form.querySelector?.("#placein")?.value.trim();
     storage.set("places", JSON.stringify({ ...read("places", {}), [k]: v || undefined }));
     closeDialog();
     renderPlaces();
+    if (v) then?.();
   });
   $("placein").focus();
 }
@@ -52,6 +56,7 @@ function renderScreen() {
   renderPlaces();
   showWishes();
   $("h-resume").hidden = !state.live;
+  renderRoute();
 }
 
 /** Redraw after a language change. */

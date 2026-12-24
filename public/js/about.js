@@ -69,6 +69,7 @@ async function save(form, after) {
 export function showAIHint(refused) {
   $("r-aitext").textContent = t(refused ? "ai.refused" : state.aiKey ? "ai.bothDown" : "ai.down");
   $("r-aikey").textContent = t(state.aiKey ? "key.change" : "key.use");
+  $("r-aikey").classList.add("main"); // the way on from here
   $("r-ai").hidden = false;
   $("toast").hidden = true; // "key saved" would contradict it
 }

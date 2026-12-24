@@ -27,7 +27,10 @@ export const isCancelled = (trip) => rides(trip).some((l) => l.cancelled);
 /** Working connections first, cancelled ones at the end (shown, so you know they don't run). */
 export const cancelledLast = (trips) => [...trips.filter((t) => !isCancelled(t)), ...trips.filter(isCancelled)];
 const coveredByDticket = (trip) =>
-  trip.legs.every((l) => !isRide(l) || (!LONG_DISTANCE_MODES.includes(l.mode) && !LONG_DISTANCE_LINES.test(l.line)));
+  trip.legs.every((l) => !isRide(l) || (!l.noDticket && !LONG_DISTANCE_MODES.includes(l.mode) && !LONG_DISTANCE_LINES.test(l.line)));
+// Buses with their own fares. The planner calls them "BUS" like any other, so only the name tells. An ordinary airport bus stays.
+const OWN_FARE = /lufthansa|flix\s*(bus|train)|blablacar|nicht in .* integriert/i;
+const ownFare = (l) => ["BUS", "COACH"].includes(l.mode) && [l.displayName, l.routeShortName, l.agencyName].some((x) => OWN_FARE.test(x || ""));
 
 /** A key that identifies a connection (same trains = same key), used to match a refreshed trip to the one on screen. */
 export const tripKey = (trip) => trip.legs.filter(isRide).map((l) => l.tripId || `${l.line}@${l.depPlanned}`).join("|");
@@ -47,7 +50,8 @@ export async function plan(fromPlace, toPlace, q = {}) {
   const ask = async () => {
     const r = await routerGet(`/api/v5/plan?${params}`);
     const all = (r.itineraries || []).map(toTrip), trips = q.dticket ? all.filter(coveredByDticket) : all; // double-check: no long-distance trains
-    const walk = trips.length ? 0 : Math.round((r.direct?.find((d) => d.legs?.every((l) => l.mode === "WALK"))?.duration || 0) / 60);
+    const direct = Math.round((r.direct?.find((d) => d.legs?.every((l) => l.mode === "WALK"))?.duration || 0) / 60), walk = trips.length ? 0 : direct;
+    if (direct) Object.defineProperty(trips, "direct", { value: direct }); // the whole way on foot, in minutes
     if (walk && walk <= 30) Object.defineProperty(trips, "walk", { value: walk }); // so close that no bus is worth it
     return trips;
   };
@@ -103,11 +107,22 @@ export const toStop = (s) => ({
   cancelled: !!s.cancelled, // the vehicle doesn't stop here today
 });
 
+/** Notices come with HTML in them. Plain text with line breaks; the page still escapes it. */
+export function plainText(html) {
+  const NAMED = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", auml: "ä", ouml: "ö", uuml: "ü", Auml: "Ä", Ouml: "Ö", Uuml: "Ü", szlig: "ß", ndash: "–", mdash: "–", euro: "€", bull: "•", hellip: "…" };
+  const code = (n) => (n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : "");
+  return String(html || "")
+    .replace(/<(script|style)\b[\s\S]*?(<\/\1\s*>|$)/gi, "")
+    .replace(/<br\s*\/?>|<\/(p|li|div|tr|h\d)\s*>/gi, "\n").replace(/<li\b[^>]*>/gi, "• ").replace(/<\/?[a-z][^>]*>/gi, "")
+    .replace(/&(?:#(\d+)|#x([\da-f]+)|([a-z]+));/gi, (all, dec, hex, name) => (dec ? code(+dec) : hex ? code(parseInt(hex, 16)) : NAMED[name] ?? all))
+    .replace(/[^\S\n]+/g, " ").replace(/ *\n */g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+}
+
 /** Official notices ("building work …") for this ride and its two stops, without repeats. */
 function toAlerts(l) {
   const all = [...(l.alerts || []), ...(l.from?.alerts || []), ...(l.to?.alerts || [])];
   const seen = new Set();
-  return all.map((a) => ({ title: String(a.headerText || "").trim(), text: String(a.descriptionText || "").trim().slice(0, 500) }))
+  return all.map((a) => ({ title: plainText(a.headerText).replace(/\n+/g, " "), text: plainText(a.descriptionText).slice(0, 500).trim() }))
     .filter((a) => (a.title || a.text) && !seen.has(a.title + a.text) && seen.add(a.title + a.text)).slice(0, 5);
 }
 
@@ -136,6 +151,7 @@ export function toLeg(l) {
     toTrack: l.to?.track || "",
     realTime: !!l.realTime,
     ...cancelState(l),
+    ...(ownFare(l) ? { noDticket: true } : {}),     // the Deutschlandticket isn't valid here, although it's a bus
     alerts: toAlerts(l),
     minutes: Math.round((l.duration || 0) / 60),
     meters: Math.round(l.distance || 0),

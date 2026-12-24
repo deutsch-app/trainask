@@ -3,9 +3,10 @@
 
 import { esc } from "./util.js";
 import { t } from "./i18n.js";
+import { layer } from "./views.js";
 
 const HOLD = 1100; // ms
-let box = null, timer = null, onOpen = () => {}, shown = "", before = null;
+let box = null, timer = null, onOpen = () => {}, shown = "", before = null, step = null;
 
 export const inPocket = () => !!box;
 let waiting = null;
@@ -38,6 +39,7 @@ export function enterPocket(opened) {
   box.querySelector(".pk-hold").focus({ preventScroll: true });
   shown = "";
   document.documentElement.requestFullscreen?.().catch(() => {});
+  step = layer(leavePocket); // "back" only leaves the dark screen
 }
 
 export function leavePocket() {
@@ -45,6 +47,8 @@ export function leavePocket() {
   clearTimeout(timer);
   box.remove();
   box = null;
+  step?.();
+  step = null;
   document.querySelector(".app").inert = false;
   document.body.classList.remove("in-pocket");
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});

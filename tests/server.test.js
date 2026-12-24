@@ -8,7 +8,7 @@ import { config, proxyFrom } from "../src/config.js";
 import { sliceRide, handleStatus, verifyTrips } from "../src/status.js";
 import { handleDepartures, handleSwitch, bestStops } from "../src/switch.js";
 import { cancelledFor } from "../src/cancelled.js";
-import { handleRefresh } from "../src/handlers.js";
+import { handleRefresh, handleAsk, walkFirst } from "../src/handlers.js";
 
 /** Answer planner requests with `reply(url)` while `run` is going. */
 async function withPlanner(reply, run) {
@@ -291,4 +291,47 @@ test("more time: 10 extra minutes per change reach the planner from plan, refres
   await withPlanner(reply, async (calls) => { await plan(from.place, to.place, { moreTime: true }); await plan(from.place, to.place, {}); assert.deepEqual(extra(calls), ["10", null]); });
   await withPlanner(reply, async (calls) => { await handleRefresh({ from, to, time: soon(3), moreTime: true }); assert.deepEqual(new Set(extra(calls)), new Set(["10"])); });
   await withPlanner(reply, async (calls) => { await handleSwitch({ tripId: "more-time", stopId: place("A", 0).stopId, to, moreTime: true }).catch(() => {}); assert.ok(extra(calls).length); assert.deepEqual(new Set(extra(calls)), new Set(["10"])); });
+});
+
+test("no start and no location: asked for it at once, nobody else is asked, and the destination is kept", async () => {
+  await withPlanner(() => [], async (calls) => {
+    const body = { text: "nach Mainz in 20 min ohne ICE", lang: "de" };
+    await assert.rejects(handleAsk(body), (e) => e.needStart === true && e.understood.to.name === "Mainz" && e.understood.to.place === null && !!e.understood.time && e.understood.prefer === "no_highspeed" && !e.noAI);
+    await assert.rejects(handleAsk({ ...body, toPick: { name: "Mainz Hbf", place: "50,8.2", kind: "station" } }), (e) => e.understood.to.name === "Mainz Hbf");
+    await assert.rejects(handleAsk({ text: "von zu Hause nach Mainz" }), (e) => e.needStart === true);
+    await assert.rejects(handleAsk({ text: "nach Hause", lat: 50, lon: 8 }), (e) => !e.needStart);
+    assert.equal(calls.length, 0);
+  });
+});
+
+test("a start typed after the question: the same question with it", async () => {
+  const map = (url) => (url.pathname.includes("geocode") ? [{ type: "STOP", name: url.searchParams.get("text"), lat: 50, lon: 8, country: "DE", areas: [] }] : url.pathname.includes("plan") ? { itineraries: [itinerary(ride("RE1"))], direct: [] } : null);
+  await withPlanner(map, async () => {
+    const a = await handleAsk({ text: "nach Mainz", fromText: "Worms" });
+    assert.deepEqual([a.understood.from.name, a.understood.to.name, a.trips.length], ["Worms", "Mainz", 1]);
+  });
+});
+
+test("refresh, lighter: fewer trips and no search for cancelled ones, only when asked", async () => {
+  const reply = (url) => (url.pathname.includes("plan") ? { itineraries: ["a", "b", "c", "d"].map((x) => itinerary(ride(`${x}${url.searchParams.get("time")}`))) } : url.pathname.includes("stoptimes") ? { stopTimes: [] } : null);
+  const run = (more) => withPlanner(reply, async (calls) => {
+    const time = soon(5 + Math.random());
+    const r = await handleRefresh({ from: { place: `50.${Math.random()}`, name: "A" }, to: { place: "51,8", name: "D" }, time, ...more });
+    return { trips: r.trips.length, gone: r.cancelledDepartures, vehicles: calls.filter((c) => c.includes("/trip?")).length, boards: calls.filter((c) => c.includes("stoptimes")).length };
+  });
+  assert.deepEqual(await run({ show: 2, gone: false }), { trips: 2, gone: [], vehicles: 2, boards: 0 });
+  assert.equal((await run({ show: 1 })).trips, 1);
+  for (const wrong of [{}, { show: 0 }, { show: "2" }, { show: 9 }, { show: null, gone: "no" }]) assert.equal((await run(wrong)).trips, 4, JSON.stringify(wrong));
+});
+
+test("walking is only suggested when you are there before the first train", () => {
+  const now = Date.parse("2026-12-24T10:00:00Z"), trip = (end, cancelled = false) => ({ end, cancelled, legs: [{ mode: "BUS", cancelled }] });
+  const at = (min) => new Date(now + min * 60000).toISOString();
+  assert.equal(walkFirst(12, [trip(at(30))], {}, now), 12);
+  assert.equal(walkFirst(12, [trip(at(10))], {}, now), null);
+  assert.equal(walkFirst(12, [trip(at(10), true), trip(at(30))], {}, now), 12);
+  assert.equal(walkFirst(12, [trip(at(70))], { time: at(60) }, now), null);
+  assert.equal(walkFirst(12, [trip(at(30))], { arriveBy: true }, now), null);
+  assert.equal(walkFirst(46, [trip(at(90))], {}, now), null);
+  assert.equal(walkFirst(undefined, [trip(at(30))], {}, now), null);
 });

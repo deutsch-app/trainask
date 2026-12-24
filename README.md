@@ -40,14 +40,18 @@
 | What it does | How that helps you |
 |---|---|
 | 🔎 **Finds the exact place** | Shops, addresses, stations, "the airport" or "a pharmacy" near you. If it can't find something, it says so and offers similar places. |
-| 🕘 **Understands wishes** | "Tomorrow at 9", "be there by 8", "fewest changes", Deutschlandticket. |
+| 🕘 **Understands wishes** | "Tomorrow at 9", "be there by 8", "in 20 minutes", "without ICE", "fewest changes", Deutschlandticket. |
+| ⭐ **Remembers your route** | Pin the way you travel most: its next three departures are on the first screen, in the right direction. |
 | 🚉 **Live station** | Every platform with its trains, or buses and trams. Type "lu" and matching stops near you appear. |
 | 📍 **Knows where you are** | GPS, motion and the timetable tell walking, running, waiting and riding apart, even in a tunnel. If it isn't sure, it asks. |
 | ❌ **Shows cancellations clearly** | Crossed out in red, with another way already loaded. |
 | 🔄 **Checks every 30 seconds** | Delays, platform changes, and changes that no longer work. |
 | 🧭 **Tells you where to stand** | Platform, stop sign, side of the street, floor in big stations. |
+| ⏭️ **Knows plan B** | For a tight change you see beforehand how you get on if you miss it. |
+| ✂️ **Warns when a train is divided** | Some trains split on the way. If yours seems to, it tells you before you sit in the wrong part. |
 | 🔔 **Stays quiet** | Notifications are off. Switch them on and you get only two: platform changed, and get off. |
 | 😴 **Wakes you up** | Sound, voice or "Wake me" before your stop, while the app is open. |
+| 🆘 **Helps when something goes wrong** | Where you are, a German sentence to show someone, and emergency numbers, even without internet. An hour late? It explains how to ask for money back. |
 
 > [!TIP]
 > Want to see a trip without leaving your desk? Open [trainask.de/?demo](https://trainask.de/?demo), search a trip, choose a connection and press **Play**.
@@ -155,6 +159,7 @@ src/                      backend
   suggest.js              /api/suggest: station names while you type
   station.js              /api/station: platforms and trains of the next 30 minutes
   routing.js              route planner calls, trip shape, Deutschlandticket filter
+  split.js                /api/split: is this train divided on the way?
   cancelled.js            finds cancelled trains the route planner leaves out
   status.js               /api/status: is my train still running?
   detect.js               /api/detect: which train am I in?
@@ -165,10 +170,12 @@ src/                      backend
   i18n.js                 server messages in German / English
 public/                   what the browser shows
   index.html              page layout
-  css/app.css             general styles; live.css: the trip; station.css: the station
+  css/app.css             general styles; home.css: first screen and search;
+                          live.css: the trip; station.css: the station
   js/main.js              starts the page, runs a search (read this first)
   js/state.js             everything the page remembers
-  js/i18n.js              all page texts in German / English, DE | EN switch
+  js/i18n.js              page texts in German / English, DE | EN switch
+  js/text-*.js            more page texts: home (search, first screen), trip, live
   js/pwa.js               "install as app" button, starts the service worker
   sw.js                   service worker: offline copy of the page (never of timetables)
   manifest.webmanifest    app name, colours, icons for the home screen
@@ -176,16 +183,21 @@ public/                   what the browser shows
   js/search.js            search box, buttons, voice
   js/about.js             "About TrainAsk", your own AI key
   js/home.js              Home / Work, recent trips
+  js/route.js             "My route": its next departures on the first screen
+  js/start.js             "Where do you start?" when there is no location
   js/station.js           the live station
   js/rails.js, flip.js    moving trains, flipping numbers
   js/results.js           list of connections, cancelled ones crossed out
   js/journey.js           timeline of one trip
+  js/ifmissed.js          "Missed it? Go on at …" for tight changes
+  js/split.js             warning when a train is divided
   js/ride.js              the live screen: looks where you are every second
   js/board.js             what the big board says in each situation
   js/tracker.js           waiting, on board, get off …? (pure maths, tested)
   js/sensors.js           walking / running / riding from the motion sensor
   js/live.js              checks your trains every 30 s, finds another way
   js/onboard.js           "Which one are you on?"
+  js/help.js, rights.js   help sheet; money back after a long delay
   js/vehicle.js, vehpos.js  "Where is it now?"
   js/map.js               map, route drawing, zooming
   js/pace.js, chase.js    walk / jog / run, and will you make it?
@@ -224,7 +236,7 @@ TrainAsk is open source, and every bit of help makes it better:
 
 - **Found a bug or have an idea?** Open an [issue](https://github.com/deutsch-app/trainask/issues/new). For a wrong result, include the sentence you typed.
 - **Want to write code?** Fork the repository, make your change on a branch, run `npm test` and open a pull request. [What each file does](#how-it-works) is listed above.
-- **Speak German or English?** All page texts are in `public/js/i18n.js`. Better wording is welcome too.
+- **Speak German or English?** All page texts are in `public/js/i18n.js` and `public/js/text-*.js`. Better wording is welcome too.
 
 ## Contact
 

@@ -15,13 +15,14 @@ export const state = {
   dticket: false,       // Deutschlandticket button
   moreTime: false,      // "More time" button: longer changes, slower paces, never told to run
   aiKey: null,          // your own Groq key (about.js)
-  picks: {},            // places chosen with "Did you mean…" { fromPick, toPick } or a saved place
+  picks: {},            // places chosen for it { fromPick, toPick }, or a typed start { fromText }
   lastUnderstood: null, // what the server understood
   lastQuery: null,      // places + time, used for live updates
 
   // the results
   trips: [],            // connections
   cancelled: [],        // cancelled departures between them, shown in the list
+  walk: null,           // minutes on foot, if that is faster than the first connection
   sel: 0,               // which connection is shown
 
   // the trip you're on

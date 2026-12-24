@@ -20,7 +20,7 @@
 .quotes dd{margin:0;font:700 1.5rem/1.1 var(--num);font-variant-numeric:tabular-nums}
 .quotes dt{font-size:.875rem;color:var(--mute);line-height:1.2}
 .quotes .bad dd{color:var(--bad)}
-.seg{display:flex;flex-wrap:wrap;padding:3px;border-radius:15px;background:rgb(0 0 0/.24);border:1px solid var(--ed)}
+.seg{margin-left:auto;display:flex;flex-wrap:wrap;padding:3px;border-radius:15px;background:rgb(0 0 0/.24);border:1px solid var(--ed)}
 .seg button{flex:1 1 auto;display:flex;align-items:center;justify-content:center;gap:7px;min-height:44px;padding:0 13px;border-radius:12px;font-weight:600;font-size:1rem;color:var(--mute);white-space:nowrap}
 .seg [aria-pressed=true]{background:rgb(255 255 255/.13);color:var(--ink);box-shadow:inset 0 1px 0 rgb(255 255 255/.18)}
 
@@ -77,7 +77,7 @@
 .l-to{flex:1 1 7rem;font-weight:600;font-size:1.0625rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .l-state{flex:none;font-size:.9375rem;color:var(--mute)}
 .l-when{position:relative;flex:none;display:inline-flex;align-items:baseline;gap:7px;font:700 1.1875rem/1.1 var(--num);font-variant-numeric:tabular-nums}
-.l-when:not([data-was=""])::before{content:attr(data-was);text-decoration:line-through;font-size:.8125em;color:var(--mute)}.l-when.bit::before{order:1;text-decoration:none;color:var(--bad)}
+.l-when:not([data-was=""])::before{content:attr(data-was);text-decoration:line-through;font-size:.8125em;color:var(--mute)}.l-when.bit::before{order:1;text-decoration:none;color:var(--mute)}
 .l-time.late{color:var(--bad)}
 /* the train of the result you point at */
 .lane::after{content:"";position:absolute;inset:0;border:2px solid var(--yellow);border-radius:16px;opacity:0;transition:opacity .15s;pointer-events:none}.lane.wish::after{opacity:1}

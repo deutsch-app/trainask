@@ -1,7 +1,7 @@
 // Run all tests with:  npm test   (or: node --test tests/)
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readSimple, needsAI, repairAIAnswer } from "../src/understand.js";
+import { readSimple, needsAI, repairAIAnswer, peel, isLabel, understand } from "../src/understand.js";
 
 test("quick reader understands simple questions", () => {
   const cases = {
@@ -122,4 +122,51 @@ test("needing or looking for a place makes it the destination, without AI", () =
   }
   assert.equal(needsAI("i want to go home"), true);
   assert.equal(readSimple("ich will nach Berlin").to, "Berlin");
+});
+
+test("a time from now is read without the AI", () => {
+  const cases = { "nach Mainz in 20 min": 20, "in 2 hours to Mainz": 120, "in half an hour to Mainz": 30, "to Mainz in an hour": 60, "in 20 Minuten nach Mainz": 20, "nach Mainz in 2 Stunden": 120,
+    "in einer Stunde nach Mainz": 60, "in einer halben Stunde nach Mainz": 30, "nach Mainz in anderthalb Stunden": 90, "nach Mainz in 1,5 h": 90, "nach Mainz in 2 h 15 min": 135 };
+  for (const [text, minutes] of Object.entries(cases)) {
+    const p = peel(text), q = p.put(readSimple(p.text));
+    assert.equal(q.to, "Mainz", text);
+    assert.ok(Math.abs((Date.parse(q.time) - Date.now()) / 60000 - minutes) < 0.1, text);
+    assert.equal(q.arriveBy, false);
+    assert.equal(needsAI(p.text), false, text);
+  }
+  for (const text of ["nach Rust in Darmstadt", "Museum in 2 Städten", "in 30 hours to Mainz"]) assert.equal(peel(text).put({}).time, undefined, text);
+});
+
+test("wishes in plain code: no ICE; what can't be planned is said instead of searched", () => {
+  const read = (text) => { const p = peel(text), q = p.put(readSimple(p.text)); return [q.from, q.to, q.prefer, (q.ignored || []).join()]; };
+  for (const text of ["nach Köln ohne ICE", "to Köln without ICE", "nach Köln, kein ICE", "nur Regionalverkehr nach Köln", "nach Köln nur Regional", "nach Köln nicht mit dem ICE", "to Köln not by ICE"]) assert.deepEqual(read(text), [null, "Köln", "no_highspeed", ""], text);
+  assert.deepEqual(read("von Mainz über Bingen nach Koblenz"), ["Mainz", "Koblenz", null, "via"]);
+  assert.deepEqual(read("to Köln via Koblenz"), [null, "Köln", null, "via"]);
+  assert.deepEqual(read("wann fährt der letzte Bus nach Mainz?"), [null, "Mainz", null, "last"]);
+  assert.deepEqual(read("last train from Darmstadt to Mainz"), ["Darmstadt", "Mainz", null, "last"]);
+  assert.deepEqual(read("nach Mainz und zurück"), [null, "Mainz", null, "back"]);
+  assert.equal(peel("über Nacht nach Berlin").text, "über Nacht nach Berlin");
+  assert.equal(peel("nach Überlingen").text, "nach Überlingen");
+});
+
+test("home and work are labels, not places on the map", async () => {
+  for (const x of ["home", "nach Hause", "zu Hause", "Zuhause", "work", "Arbeit", "ins Büro", "my office"]) assert.ok(isLabel(x), x);
+  for (const x of ["Hausen", "Homburg", "Haus der Kunst", "Büro Müller", "Work & Travel", "", null]) assert.ok(!isLabel(x), String(x));
+  const real = globalThis.fetch;
+  globalThis.fetch = () => { throw new Error("nobody is asked"); };
+  try { for (const x of ["take me home", "nach Hause", "zur Arbeit", "in 20 min"]) assert.equal((await understand(x)).to, null, x); } finally { globalThis.fetch = real; }
+});
+
+test("'now', 'train' or 'can you bring me' before the destination is not a start", () => {
+  for (const text of ["jetzt nach Mainz Hbf", "Zug nach Mainz Hbf", "next train to Mainz Hbf", "S-Bahn nach Mainz Hbf", "nächster Zug nach Mainz Hbf", "the next bus to Mainz Hbf",
+    "hey can you bring me to Mainz Hbf", "bitte jetzt nach Mainz Hbf", "return trip to Mainz Hbf", "train connection to Mainz Hbf",
+    "Wann fährt der nächste Zug nach Mainz Hbf?", "when is the next train to Mainz Hbf", "wann kommt die nächste S-Bahn nach Mainz Hbf", "gibt es einen Zug nach Mainz Hbf", "welcher Zug fährt nach Mainz Hbf",
+    "which train goes to Mainz Hbf", "is there a train to Mainz Hbf", "zurück nach Mainz Hbf"]) {
+    const q = readSimple(text);
+    assert.deepEqual([q.from, q.to], [null, "Mainz Hbf"], text);
+  }
+  assert.equal(readSimple("von Zug nach Mainz Hbf").from, "Zug"); // a town in Switzerland
+  assert.equal(readSimple("from Train to Mainz Hbf").from, "Train");
+  assert.equal(readSimple("Bad Homburg nach Mainz Hbf").from, "Bad Homburg");
+  assert.equal(readSimple("Darmstadt to Frankfurt").from, "Darmstadt");
 });

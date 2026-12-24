@@ -4,13 +4,14 @@
 // the saved copy is only used when the network fails. Questions and live updates (/api/…) are never saved –
 // timetables must always be fresh. Map tiles and other sites are left alone.
 
-const CACHE = "trainask-v29";
+const CACHE = "trainask-v30";
 const SHELL = [
-  "/", "/css/app.css", "/css/station.css", "/css/live.css", "/manifest.webmanifest", "/icons/icon-192.png",
+  "/", "/css/app.css", "/css/station.css", "/css/live.css", "/css/home.css", "/manifest.webmanifest", "/icons/icon-192.png",
   "/js/about.js", "/js/alarm.js", "/js/alerts.js", "/js/api.js", "/js/board.js", "/js/chase.js", "/js/clock.js", "/js/demo.js", "/js/dialog.js", "/js/flip.js", "/js/home.js", "/js/i18n.js",
   "/js/icons.js", "/js/journey.js", "/js/live.js", "/js/location.js", "/js/main.js", "/js/map.js", "/js/notify.js",
   "/js/onboard.js", "/js/pace.js", "/js/pocket.js", "/js/pwa.js", "/js/rails.js", "/js/results.js", "/js/ride.js", "/js/run.js", "/js/search.js", "/js/sensors.js",
   "/js/share.js", "/js/sim.js", "/js/state.js", "/js/station.js", "/js/suggest.js", "/js/tracker.js", "/js/transport.js", "/js/util.js", "/js/vehicle.js",
+  "/js/text-home.js", "/js/text-trip.js", "/js/text-live.js", "/js/route.js", "/js/start.js", "/js/ifmissed.js", "/js/split.js", "/js/help.js", "/js/rights.js",
   "/js/vehpos.js", "/js/views.js",
 ];
 

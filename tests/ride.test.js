@@ -32,8 +32,9 @@ set({
 });
 const status = make(); $("loc").querySelector = () => status;
 const { state } = await import("../public/js/state.js");
+(await import("../public/js/views.js")).initViews();
 const { startRide, endRide, tick } = await import("../public/js/ride.js");
-const { handleFix } = await import("../public/js/location.js");
+const { handleFix, takenAt } = await import("../public/js/location.js");
 
 const iso = (min) => new Date(T0 + min * 60000).toISOString(), pt = (km) => [50 + km / 111.32, 8];
 /** 20 km in 20 minutes with one stop halfway; `skip`: how far along the drawn stops are. */
@@ -124,4 +125,18 @@ test("underground, last fix a minute old: no race, just the platform", async () 
   assert.equal(at(20)[0], "run");
   for (const age of [90, 300]) { const [color, html, run] = at(age); assert.deepEqual([color, run], ["blue", undefined]); assert.match(html, /No GPS: go to <strong>platform 3/); }
   state.live = false;
+});
+
+test("'Wake me' in the bar: switches the sound on with it, and off again stops the ringing but keeps the sound", async () => {
+  const { toggleWake, isOn } = await import("../public/js/alarm.js");
+  store["al.sound"] = "0"; store["al.wake"] = "0";
+  assert.deepEqual([toggleWake(), isOn("sound")], [true, true]);
+  assert.deepEqual([toggleWake(), isOn("sound")], [false, true]);
+});
+
+test("a phone whose clock is wrong: a new GPS reading still counts as new, a late one as old", () => {
+  const at = 1_800_000_000_000, ahead = 50_000;
+  for (let s = 0; s < 5; s++) assert.equal(takenAt(at + s * 1000 - ahead, at + s * 1000), at + s * 1000);
+  assert.equal(takenAt(at + 5000 - ahead, at + 25_000), at + 5000);      // reached the page 20 s late
+  assert.equal(takenAt(undefined, at), at);
 });

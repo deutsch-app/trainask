@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { handleSuggest } from "../src/suggest.js";
+import { handleSuggest, oneEach } from "../src/suggest.js";
 import { findPlace } from "../src/places.js";
 
 async function withMap(reply, run) {
@@ -53,5 +53,26 @@ test("nothing fits: an error with what is close, never a random place", async ()
 test("Munich is the city, not a hamlet with the same name closer to you", async () => {
   await withMap(() => [place("PLACE", "München", 48.137, 11.575, "München", { category: "place_6" }), place("PLACE", "München", 50.72, 14.08, "Velké Chvojno", { category: "hamlet" })], async () => {
     assert.equal((await findPlace("München", { near: "51.05,13.74" })).place, "48.137,11.575");
+  });
+});
+
+test("one station under several names is shown once, with its best name", async () => {
+  const rail = (name, lat, lon, importance = 0.07) => ({ name, lat, lon, rail: true, importance });
+  const bus = (name, lat, lon) => ({ name, lat, lon, rail: false, importance: 0.07 });
+  const names = (list) => oneEach(list).map((s) => s.name);
+  assert.deepEqual(names([rail("FRANKFURT(MAIN)HBF", 50.107, 8.664), rail("Frankfurt (M) Hbf", 50.107, 8.664), rail("Frankfurt (Main) Hauptbahnhof tief", 50.107, 8.663), rail("Frankfurt (Main) Hauptbahnhof", 50.107, 8.663), bus("Frankfurt Hbf", 50.107, 8.663), rail("Francfort sur le Main", 50.107, 8.662, 0.001)]), ["Frankfurt (Main) Hauptbahnhof"]);
+  assert.deepEqual(names([rail("Mainz Hbf", 50.0012, 8.2587), rail("Mainz Römisches Theater", 49.9937, 8.2785)]), ["Mainz Hbf", "Mainz Römisches Theater"]);
+  assert.deepEqual(names([rail("Frankfurt (Main) Hbf", 50.107, 8.663), bus("Frankfurt (Main) Hbf Südseite", 50.106, 8.664), bus("Hafenstraße", 50.107, 8.664)]).length, 3); // other stops stay
+  await withMap(() => [place("STOP", "Frankfurt Hauptbahnhof", 50.106, 8.662, "Frankfurt", { country: "DE", importance: 0.07, modes: ["REGIONAL_RAIL"] })], async () => {
+    const { stops } = await handleSuggest({ text: "frankfurt h" });
+    assert.equal(stops.filter((s) => /Frankfurt.*(Hbf|Hauptbahnhof)/.test(s.name)).length, 1);
+    assert.deepEqual([stops[0].name, stops[0].lat], ["Frankfurt (Main) Hbf", 50.106]); // the big one takes the position found on the map
+  });
+});
+
+test("what begins with your letters comes first, and small places abroad stay out", async () => {
+  await withMap(() => [place("STOP", "Luino", 46, 8.7, "Luino", { country: "IT", importance: 0.0007, modes: ["REGIONAL_RAIL"] })], async () => {
+    assert.equal((await handleSuggest({ text: "mai" })).stops[0].name, "Mainz Hbf");
+    assert.deepEqual((await handleSuggest({ text: "lui" })).stops, []);
   });
 });

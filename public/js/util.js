@@ -68,6 +68,9 @@ export const short = (name) => String(name || "").replace(/,? ?Hauptbahnhof/g, "
 export const bare = (name) => !String(name || "").trim() || /^(Hauptbahnhof|Hbf\.?|Bahnhof)$/i.test(String(name).trim());
 export const towards = (ride) => [ride.headsign, ride.last, ride.to].find((name) => !bare(name)) || ride.line || "";
 
+/** Its trains should have been looked up, but weren't. For a trip days ahead nobody knows anything yet: no need to say so. */
+export const notChecked = (trip) => trip.checked === false && new Date(trip.start) - now() < 12 * 3600e3;
+
 /** From this many minutes on, late is shown in red. Red for every single minute would make the real trouble invisible. */
 export const LATE = 3;
 /** "ok" (on time) | "few" (a minute or two, nothing to worry about) | "late" */

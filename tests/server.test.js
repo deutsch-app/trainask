@@ -304,6 +304,16 @@ test("no start and no location: asked for it at once, nobody else is asked, and 
   });
 });
 
+test("no destination: the page is told to ask for it, with what was understood; a place typed or tapped then is used", async () => {
+  const map = (url) => (url.pathname.includes("geocode") ? [{ type: "STOP", name: url.searchParams.get("text"), lat: 50, lon: 8.3, country: "DE", areas: [] }] : url.pathname.includes("plan") ? { itineraries: [itinerary(ride("RE1"))], direct: [] } : null);
+  await withPlanner(map, async () => {
+    const body = { text: "my location tomorrowe 9 am?", lang: "en", lat: 50, lon: 8 };
+    await assert.rejects(handleAsk(body), (e) => e.needTo === true && e.understood.from.kind === "gps" && e.understood.to === null && !!e.understood.time);
+    const a = await handleAsk({ ...body, toText: "Worms" }), b = await handleAsk({ ...body, toPick: { name: "Worms Hbf", place: "50,8.3", kind: "station" } });
+    assert.deepEqual([a.understood.to.name, b.understood.to.name, !!a.understood.time], ["Worms", "Worms Hbf", true]);
+  });
+});
+
 test("a start typed after the question: the same question with it", async () => {
   const map = (url) => (url.pathname.includes("geocode") ? [{ type: "STOP", name: url.searchParams.get("text"), lat: 50, lon: 8, country: "DE", areas: [] }] : url.pathname.includes("plan") ? { itineraries: [itinerary(ride("RE1"))], direct: [] } : null);
   await withPlanner(map, async () => {

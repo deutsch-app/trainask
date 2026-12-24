@@ -81,7 +81,7 @@ async function ask(picks = {}) {
     answer = data.answers || {};
     if (!ok) {
       renderResults();
-      if (data.needStart) return askStart();
+      if (data.needStart || data.needTo) return askStart(data.needTo ? "to" : "start");
       if (data.justWalk) {                             // good news, not an error
         $("err").className = "good";
         $("err").textContent = data.error;
@@ -220,6 +220,12 @@ initSearch((picks) => { // the same question again keeps its start, unless a sta
 initHome(({ text, picks }) => { $("q").value = text; fitQuestion(); ask(picks); });
 initResults(openTrip, () => repeat(), edit, (d) => go(d, state.lastQuery?.to, { inside: true }));
 initStart((more) => { // the same question, with this start instead of another one
+  const end = more.toPick?.name || more.toText;
+  if (end) { // the destination was missing: it becomes part of the question, after what was understood
+    const { toPick, toText, ...rest } = state.picks, u = state.lastUnderstood || {}, said = u.time || (u.from && u.from.kind !== "gps") || (u.dticket && !state.dticket) || (u.prefer && !state.prefer);
+    state.lastText = `${said ? `${state.lastText.replace(/[\s,;.?!]+$/, "")} ` : ""}${getLang() === "de" ? "nach" : "to"} ${end}`;
+    return repeat({ ...rest, ...more });
+  }
   const { fromPick, fromText, ...rest } = state.picks, start = more.fromPick?.name || more.fromText, text = state.lastText;
   // the start becomes part of the question, so changing it later doesn't ask for it again
   state.lastText = start && /^(nach|zu[mr]?|to)\s/i.test(text) ? `${/^to\s/i.test(text) ? "from" : "von"} ${start} ${text}` : text;

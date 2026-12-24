@@ -132,7 +132,7 @@ No app store needed. Open [trainask.de](https://trainask.de), then:
 flowchart LR
     A["💬 Your question"] --> B{"Simple?"}
     B -- yes --> D["📍 Find the exact places"]
-    B -- "no (about 1,100 tokens)" --> C["🤖 AI reads it"] --> D
+    B -- "no (about 800 tokens)" --> C["🤖 AI reads it"] --> D
     D --> E["🚆 Plan the route"]
     E --> F["📱 Guide you live"]
     F -- "every 30 s" --> F

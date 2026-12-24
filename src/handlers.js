@@ -62,7 +62,13 @@ async function answer(body, who) {
   const here = check.position(body), gps = here && `${here.lat},${here.lon}`;
   let q = await understand(text, lang, { ...who, here });
   if (isLabel(q.to)) q.to = null; // "home" is no place on the map
-  if (!q.to) throw Object.assign(new UserError(msg(lang, "noDestination")), q.noAI ? { noAI: true } : {});
+  const typedEnd = check.text(body.toText, 200), toText = isLabel(typedEnd) ? null : typedEnd; // typed after "Where do you want to go?"
+  if (toText || (!q.to && body.toPick)) q = { ...q, to: toText || q.to || "?", trips: null, pair: null };
+  if (!q.to) { // the page asks for it and keeps the rest
+    const from = body.fromPick ? check.place(body.fromPick) : q.from && !isLabel(q.from) ? { name: q.from, kind: "place", place: null } : gps ? { name: msg(lang, "currentLocation"), kind: "gps", place: gps } : null;
+    const understood = { from, to: null, time: q.time || null, arriveBy: !!q.arriveBy, prefer: check.prefer(body.prefer) || q.prefer || null, dticket: !!(body.dticket || q.dticket) };
+    throw Object.assign(new UserError(msg(lang, "noDestination")), { needTo: true, understood, ...(q.noAI ? { noAI: true } : {}) });
+  }
   /** Several trips in one message: plan the one the user picked, or ask which one. */
   const which = () => {
     if (!q.trips) return null;
@@ -134,7 +140,7 @@ async function answer(body, who) {
     // The quick reader's places didn't work (maybe a typo) -> ask the AI once and try again
     const silent = () => { who.report.noAI = true; };
     if (q.noAI || !hasAI(who.userKey)) silent();
-    if (!q.usedQuickReader || q.noAI || !(e instanceof UserError)) throw fail(e);
+    if (!q.usedQuickReader || q.noAI || toText || !(e instanceof UserError)) throw fail(e);
     try { q = await readAgain(text, who); } catch { silent(); throw fail(e); } // no AI right now: what we know already
     if (!q.to || isLabel(q.to)) throw fail(e);
     const several = which();

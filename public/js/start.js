@@ -1,4 +1,5 @@
-// "Where do you start?": asked when the question names no start and there is no location. The same place on the screen
+// "Where do you start?": asked when the question names no start and there is no location. "Where do you want to go?": when it
+// names no destination; what was understood (start, time) stays. The same place on the screen
 // also asks "which trip do you mean?" when a question has several. One tap goes on with the same question.
 
 import { $, esc, isPhone, short, storage } from "./util.js";
@@ -13,21 +14,29 @@ const read = (key) => { try { return JSON.parse(storage.get(key)); } catch { ret
 let again = () => {};      // again(picks): ask the same question with this start
 let showing = null, chips = [], list = null;
 
-/** Where you started lately, each place once. */
-function recentStarts() {
+/** Where you started (or went) lately, each place once. */
+function recentPlaces(end) {
   const seen = new Set();
-  return (read("recent") || []).map((r) => r.from).filter((p) => p?.place && !seen.has(short(p.name)) && seen.add(short(p.name))).slice(0, 3);
+  return (read("recent") || []).map((r) => r[end]).filter((p) => p?.place && !seen.has(short(p.name)) && seen.add(short(p.name))).slice(0, 3);
+}
+
+const chipRow = () => (chips.length ? `<div class="chips">${chips.map((c, i) => `<button type="button" class="chip" data-start="${i}">${c.icon ? icon(c.icon, 18) : ""}${esc(c.label)}</button>`).join("")}</div>` : "");
+const form = (title, hint) => `<h2 id="r-startt">${esc(t(title))}</h2>
+    <form><div class="sw-box"><input id="sw-in" type="text" enterkeyhint="go" autocomplete="off" autocorrect="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="sw-list" aria-autocomplete="list" placeholder="${esc(t(hint))}" aria-labelledby="r-startt"><button class="btn main" aria-label="${esc(t("sw.go"))}">${icon("go")}</button></div>
+      <ul class="hits" id="sw-list" role="listbox" aria-label="${esc(t("hs.label"))}" hidden></ul><p class="sr" id="sw-say" role="status"></p></form>`;
+function endQuestion() {
+  const saved = savedPlaces(), from = short(state.lastUnderstood?.from?.name);
+  chips = [...["home", "work"].filter((k) => saved[k]).map((k) => ({ label: t(`place.${k}`), icon: k, picks: { toText: saved[k] } })), ...recentPlaces("to").filter((p) => short(p.name) !== from).map((p) => ({ label: short(p.name), picks: { toPick: p } }))];
+  return form("sw.to", "sw.toPh") + chipRow();
 }
 
 function startQuestion() {
   const saved = savedPlaces(), first = (name) => String(name || "").split(",")[0].trim().toLowerCase();
   const toHome = saved.home && withPlaces(state.lastText, saved).text?.includes(saved.home), dest = short(state.lastUnderstood?.to?.name);
   const home = !toHome && saved.home;
-  chips = [...(home ? [{ label: t("place.home"), icon: "home", picks: { fromText: home } }] : []), ...recentStarts().filter((p) => first(p.name) !== first(saved.home) && short(p.name) !== dest).map((p) => ({ label: short(p.name), picks: { fromPick: p } }))];
-  return `<h2 id="r-startt">${esc(t("sw.title"))}</h2>
-    <form><div class="sw-box"><input id="sw-in" type="text" enterkeyhint="go" autocomplete="off" autocorrect="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="sw-list" aria-autocomplete="list" placeholder="${esc(t("sw.ph"))}" aria-labelledby="r-startt"><button class="btn main" aria-label="${esc(t("sw.go"))}">${icon("go")}</button></div>
-      <ul class="hits" id="sw-list" role="listbox" aria-label="${esc(t("hs.label"))}" hidden></ul><p class="sr" id="sw-say" role="status"></p></form>
-    ${chips.length ? `<div class="chips">${chips.map((c, i) => `<button type="button" class="chip" data-start="${i}">${c.icon ? icon(c.icon, 18) : ""}${esc(c.label)}</button>`).join("")}</div>` : ""}
+  chips = [...(home ? [{ label: t("place.home"), icon: "home", picks: { fromText: home } }] : []), ...recentPlaces("from").filter((p) => first(p.name) !== first(saved.home) && short(p.name) !== dest).map((p) => ({ label: short(p.name), picks: { fromPick: p } }))];
+  return `${form("sw.title", "sw.ph")}
+    ${chipRow()}
     ${navigator.geolocation ? `<button type="button" class="btn wide" id="sw-here">${icon("pin", 20)}<span>${esc(t("sw.here"))}</span></button><p class="sw-note" id="sw-note" role="status"></p>` : ""}`;
 }
 
@@ -36,13 +45,15 @@ function draw(html) {
   $("r-start").hidden = false;
 }
 
-/** The question has no start. */
-export function askStart() {
-  showing = { what: "start" };
-  draw(startQuestion());
+/** What was typed or tapped, for this end of the trip. */
+const answer = (s) => { const end = showing?.what === "to" ? "to" : "from"; return s.lat == null ? { [`${end}Text`]: s.name } : { [`${end}Pick`]: { name: short(s.name), place: `${s.lat},${s.lon}`, kind: "station" } }; };
+/** The question has no start, or (what = "to") no destination. */
+export function askStart(what = "start") {
+  showing = { what };
+  draw(what === "to" ? endQuestion() : startQuestion());
   list = suggestions($("sw-in"), $("sw-list"), {
     say: $("sw-say"), near: () => state.pos, most: () => (innerHeight < 700 ? 3 : 4),
-    pick: (s) => again(s.lat == null ? { fromText: s.name } : { fromPick: { name: short(s.name), place: `${s.lat},${s.lon}`, kind: "station" } }),
+    pick: (s) => again(answer(s)),
   });
   if (!isPhone()) $("sw-in").focus({ preventScroll: true }); // on a phone the keyboard would cover the quick choices
 }
@@ -65,7 +76,7 @@ export function renderStart() {
   if (!showing) return;
   const typed = $("sw-in")?.value || "";
   if (showing.what === "which") return askWhich(showing.list, showing.two);
-  askStart();
+  askStart(showing.what);
   $("sw-in").value = typed;
 }
 
@@ -89,7 +100,7 @@ export function initStart(repeat) {
     e.preventDefault();
     const text = $("sw-in").value.trim(), stop = text && list?.best(true);
     if (!text) return $("sw-in").focus();
-    again(stop?.lat != null ? { fromPick: { name: short(stop.name), place: `${stop.lat},${stop.lon}`, kind: "station" } } : { fromText: text });
+    again(answer(stop?.lat != null ? stop : { name: text }));
   });
   box.addEventListener("click", (e) => {
     const b = e.target.closest("button");

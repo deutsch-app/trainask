@@ -155,7 +155,7 @@ export function readWhen(said) {
   else if (isToday && day && part && !clock && at < soonest) time = null; // "this evening", said at 20:00
   else time = whenFrom(day, at);
   text = text.replace(/\s+/g, " ").replace(/\s+([,;.?!])/g, "$1").replace(/,(?:\s*,)+/g, ",").replace(/^[\s,;.]+|[\s,;]+$/g, "").replace(/\s+(?:am|on|um|at|in the)$/i, "");
-  return text ? { text, time, arriveBy: !!time && arriveBy, clock: !!clock } : null;
+  return { text, time, arriveBy: !!time && arriveBy, clock: !!clock };
 }
 
 /** "08:15" in German time. */

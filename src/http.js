@@ -59,7 +59,7 @@ function readJson(req) {
 }
 
 /** What the page should know about the AI, see handleAsk. */
-const about = (e) => ({ ...(e.noAI ? { noAI: true } : {}), ...(e.keyRefused ? { keyRefused: true } : {}), ...(e.needStart ? { needStart: true } : {}), ...(e.justWalk ? { justWalk: e.justWalk } : {}) });
+const about = (e) => ({ ...(e.noAI ? { noAI: true } : {}), ...(e.keyRefused ? { keyRefused: true } : {}), ...(e.needStart ? { needStart: true } : {}), ...(e.needTo ? { needTo: true } : {}), ...(e.justWalk ? { justWalk: e.justWalk } : {}) });
 
 async function handleApi(req, res, route) {
   const visitor = visitorIp(req);

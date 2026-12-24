@@ -135,7 +135,9 @@ export function rank(name, list, center = null, spot = null) {
   const sorted = list
     .map((p, i) => ({ p, gap: missing(name, p, spot) + doubt(name, p) + (away(p) > 150 ? 0.2 : 0), same: called(p).includes(typed), far: away(p), i }))
     .sort((a, b) => a.gap - b.gap || b.same - a.same || a.i - b.i);
-  const twins = sorted.filter((x) => x.same && x.gap <= sorted[0].gap + 0.25);
+  const all = sorted.filter((x) => x.same && x.gap <= sorted[0].gap + 0.25);
+  // "Frankfurt Hbf" is the station, not something on the map that is also written "Frankfurt(M)Hbf"
+  const stations = /bahnhof|\b[hb]bf\b|\bbhf\b/i.test(name) ? all.filter((x) => x.p.type === "STOP") : [], twins = stations.length ? stations : all;
   const known = twins.some((x) => wellKnown(x.p) && x.far < 150); // then a hamlet of that name next door isn't meant
   const nearest = [...twins].filter((x) => !(known && /^(hamlet|village|locality|isolated)/.test(type(x.p)))).sort((a, b) => a.far - b.far)[0], city = twins.find((x) => isCity(x.p));
   // a city alone means its main station

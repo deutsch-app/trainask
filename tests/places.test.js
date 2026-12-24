@@ -65,3 +65,9 @@ test("one word means the one right here, not the famous one elsewhere", () => {
   const far = P("STOP", "Rathaus", 48.774, 9.18, "Stuttgart", { importance: 0.013 }), next = P("PLACE", "Rathaus", 49.894, 8.611, "Weiterstadt", { category: "town_hall_16" });
   assert.equal(first("Rathaus", [far, next, P("PLACE", "Neues Rathaus", 49.872, 8.652, "Darmstadt", { category: "town_hall_16" }), P("PLACE", "Apotheke am Rathaus", 49.873, 8.651, "Darmstadt", { category: "pharmacy_14" })], HERE).name, "Neues Rathaus");
 });
+
+test("a station by name is the station, not a nearer thing on the map with the same name", () => {
+  const station = P("STOP", "Frankfurt Hauptbahnhof", 50.1063, 8.6620, "Frankfurt am Main", { importance: 0.074 });
+  const list = [station, P("PLACE", "Frankfurt(M)Hbf", 50.0966, 8.6385, "Frankfurt am Main")];
+  for (const from of [null, [49.8728, 8.6303], [50.0013, 8.2589], [50.0707, 8.2434], [50.1206, 8.929]]) assert.equal(first("Frankfurt Hbf", list, from), station, String(from));
+});
